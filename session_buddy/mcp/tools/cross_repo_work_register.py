@@ -41,6 +41,22 @@ def register_cross_repo_work_tools(mcp_server: FastMCP) -> None:
         request: StoreCrossRepoWorkRequest,
         token: str | None = None,  # populated by FastMCP auth context
     ) -> CrossRepoStoreResult:
+        """Record work performed on other repos against this conversation.
+
+        Stores a batch of per-repo work entries under the given
+        conversation id, so a caller in another repo can push what was
+        done and have it land in the shared cross-repo work table. The
+        conversation id must already exist; each repo in the request is
+        resolved to its path from the ecosystem manifest, and repos that
+        are not listed there are rejected without failing the rest of
+        the batch. Returns a result describing the outcome per repo
+        (stored, deduplicated, or rejected) along with the overall
+        status and the entry counts.
+
+        Args:
+            request: The conversation id plus the per-repo work entries.
+            token: Auth token, required when the server enforces auth.
+        """
         ecosystem_path = resolve_manifest_path()
         adapter = await require_reflection_database()
         # ``adapter.conn`` is thread-local; the adapter is initialised on

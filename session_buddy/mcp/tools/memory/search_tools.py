@@ -1381,6 +1381,23 @@ def _register_core_search_tools(mcp: Any) -> None:
         max_tokens: int,
         query: str,
     ) -> dict[str, Any]:
+        """Shrink a search-results payload to fit a token budget.
+
+        Applies the token optimizer's ``truncate_old`` strategy, dropping
+        the oldest and least important hits until the payload fits
+        ``max_tokens``. ``query`` is carried for context only. Returns a
+        dict with ``results``, an ``optimized`` flag, and either
+        ``optimization_info`` (original/optimized counts and token
+        savings) or ``token_count`` when optimization was skipped; on
+        failure the unoptimized results are returned with an ``error``
+        string.
+
+        Args:
+            results: The search-result rows to optimize.
+            optimize_tokens: Set false to skip optimization entirely.
+            max_tokens: Token budget for the returned payload.
+            query: The originating search query (context only).
+        """
         return await _optimize_search_results_impl(
             results, optimize_tokens, max_tokens, query
         )
@@ -1397,6 +1414,23 @@ def _register_core_search_tools(mcp: Any) -> None:
     async def quick_search(
         query: str, project: str | None = None, min_score: float = 0.7, limit: int = 5
     ) -> str:
+        """Fast top-hit search over stored conversations and reflections.
+
+        Searches both stores, merges the hits by relevance, and returns
+        only the total count plus a preview of the single best match --
+        a cheap way to see whether anything is on file before pulling
+        the full result set. Returns a markdown string with the hit
+        count, the top result's score and a 200-character excerpt, and a
+        pointer to ``get_more_results`` for the rest.
+
+        Args:
+            query: Free-text search query.
+            project: Restrict the search to one project.
+            min_score: Minimum similarity score (0.0-1.0) for a hit to count.
+            limit: Maximum hits fetched from each store. The wrapper
+                currently applies its own default of 5 regardless of the
+                value passed here.
+        """
         # Note: For quick search, we're using the limit to determine how many results to return,
         # but the underlying implementation may not use this parameter directly
         return await _quick_search_impl(query, project, min_score)
@@ -1405,12 +1439,41 @@ def _register_core_search_tools(mcp: Any) -> None:
     async def search_summary(
         query: str, project: str | None = None, min_score: float = 0.7
     ) -> str:
+        """Aggregate overview of the hits a query would return.
+
+        Runs the same conversation-plus-reflection search as
+        ``quick_search`` but over 20 hits per store, then reports the
+        count, the time range they span, and the most frequent key
+        terms -- without printing the individual results. Returns a
+        markdown summary, or a "No results found" line when nothing
+        matches.
+
+        Args:
+            query: Free-text search query.
+            project: Restrict the search to one project.
+            min_score: Minimum similarity score (0.0-1.0) for a hit to count.
+        """
         return await _search_summary_impl(query, project, min_score)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
     async def get_more_results(
         query: str, offset: int = 3, limit: int = 3, project: str | None = None
     ) -> str:
+        """Page further into the results of an earlier search.
+
+        Re-runs the conversation search and returns the slice starting
+        at ``offset``, so a caller that already saw the top hits can
+        walk the rest of the list. Note that only conversations are
+        searched here -- reflections are not included. Returns a
+        markdown list of the hits with their timestamps and 150-character
+        excerpts, plus a count of the hits still remaining.
+
+        Args:
+            query: The query from the earlier search.
+            offset: Index of the first hit to return.
+            limit: Maximum number of hits to return.
+            project: Restrict the search to one project.
+        """
         return await _get_more_results_impl(query, offset, limit, project)
 
 
@@ -1455,6 +1518,19 @@ def _register_indexed_search_tools(mcp: Any) -> None:
     async def search_by_file(
         file_path: str, limit: int = 10, project: str | None = None
     ) -> str:
+        """Find past conversations that discussed a given file.
+
+        Searches conversations for a file path and returns each match
+        with an excerpt centred on the path, so the caller can see what
+        was said about that file. Returns a markdown list of the
+        matching conversations, or a "No conversations found" line when
+        nothing matched.
+
+        Args:
+            file_path: The path to look for.
+            limit: Maximum number of conversations to return.
+            project: Restrict the search to one project.
+        """
         return await _search_by_file_impl(file_path, limit, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
@@ -1464,6 +1540,22 @@ def _register_indexed_search_tools(mcp: Any) -> None:
         limit: int = 10,
         project: str | None = None,
     ) -> str:
+        """Find past conversations and reflections about a concept.
+
+        Searches both stores for a concept (e.g. "retry backoff") and
+        returns the matches with their relevance scores and an excerpt
+        around the concept. With ``include_files`` set, the response
+        also lists file paths mentioned in the matching content, which
+        points at where the concept was worked on. Returns a markdown
+        list of the matches, or a "No results found" line when nothing
+        matched.
+
+        Args:
+            concept: The concept or topic to search for.
+            include_files: Also list file paths found in the results.
+            limit: Maximum number of matches to return.
+            project: Restrict the search to one project.
+        """
         return await _search_by_concept_impl(concept, include_files, limit, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
@@ -1612,10 +1704,26 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
 
     @mcp.tool()  # type: ignore[untyped-decorator]
     async def reset_reflection_database() -> str:
+        """Verify that the reflection database connection is usable.
+
+        Acquires the shared reflection-database connection so a stale or
+        failed handle can be re-established, and reports the outcome.
+        Returns a success confirmation when the connection opens, or a
+        failure message describing the error otherwise.
+        """
         return await _reset_reflection_database_impl()
 
     @mcp.tool()  # type: ignore[untyped-decorator]
     async def reflection_stats() -> str:
+        """Report counts and metadata about the reflection database.
+
+        Reads the database's own statistics -- total conversations and
+        reflections, how many conversations carry an embedding, how many
+        distinct projects are represented, plus the database path and
+        collection name -- and renders them as a markdown report.
+        Returns a formatted statistics block, or a failure message when
+        the database is unavailable.
+        """
         return await _reflection_stats_impl()
 
 
@@ -1654,6 +1762,22 @@ def _register_code_and_error_search_tools(mcp: Any) -> None:
         limit: int = 10,
         project: str | None = None,
     ) -> str:
+        """Find past conversations that hit an error and how it was fixed.
+
+        Searches conversations with the query prefixed by "error" (plus
+        the optional error type) and returns each match with the excerpt
+        around its strongest error keyword -- exception, traceback,
+        failed, fix -- so the caller sees the failure and its remedy
+        rather than the whole transcript. Returns a markdown list of the
+        matching conversations, or a "No error patterns found" line when
+        nothing matched.
+
+        Args:
+            query: The error text or symptom to look for.
+            error_type: Optional category to narrow the search.
+            limit: Maximum number of conversations to return.
+            project: Restrict the search to one project.
+        """
         return await _search_errors_impl(query, error_type, limit, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
@@ -1663,6 +1787,22 @@ def _register_code_and_error_search_tools(mcp: Any) -> None:
         limit: int = 10,
         project: str | None = None,
     ) -> str:
+        """Search stored conversations from a named time period.
+
+        Accepts a natural-language window -- "today", "yesterday",
+        "last week", "last month" -- optionally combined with a query,
+        and returns the matching conversations with their timestamps.
+        The window currently narrows the returned set rather than
+        filtering on an exact timestamp. Returns a markdown list of the
+        conversations with 150-character excerpts, or a "No
+        conversations found" line when nothing matched.
+
+        Args:
+            time_expression: The period to search, e.g. "last week".
+            query: Optional text to match within the period.
+            limit: Maximum number of conversations to return.
+            project: Restrict the search to one project.
+        """
         return await _search_temporal_impl(time_expression, query, limit, project)
 
 
