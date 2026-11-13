@@ -99,7 +99,7 @@ async def _fetch_category_memories(
         return []
 
 
-async def get_subcategories(
+async def session_buddy_get_subcategories(
     category: str,
 ) -> dict[str, Any]:
     """Get all subcategories for a top-level category.
@@ -139,7 +139,7 @@ async def get_subcategories(
     }
 
 
-async def evolve_categories(
+async def session_buddy_evolve_categories(
     category: str,
     memory_count_threshold: int = 10,
     temporal_decay_enabled: bool = True,
@@ -276,7 +276,7 @@ def _format_bytes(bytes_count: float) -> str:
     return f"{bytes_count:.1f} TB"
 
 
-async def assign_memory_subcategory(
+async def session_buddy_assign_memory_subcategory(
     memory_id: str,
     content: str,
     category: str | None = None,
@@ -352,7 +352,7 @@ async def assign_memory_subcategory(
     }
 
 
-async def category_stats(
+async def session_buddy_category_stats(
     category: str | None = None,
 ) -> dict[str, Any]:
     """Get category evolution statistics.
@@ -411,7 +411,7 @@ def register_category_tools(mcp: Any) -> None:
     Args:
         mcp: FastMCP instance to register tools with
     """
-    mcp.tool()(get_subcategories)
-    mcp.tool()(evolve_categories)
-    mcp.tool()(assign_memory_subcategory)
-    mcp.tool()(category_stats)
+    mcp.tool()(session_buddy_get_subcategories)
+    mcp.tool()(session_buddy_evolve_categories)
+    mcp.tool()(session_buddy_assign_memory_subcategory)
+    mcp.tool()(session_buddy_category_stats)

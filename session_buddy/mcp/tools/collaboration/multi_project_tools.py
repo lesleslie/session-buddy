@@ -288,7 +288,7 @@ async def _find_related_conversations_op(
 # ---------------------------------------------------------------------------
 
 
-async def create_project_group(
+async def session_buddy_create_project_group(
     name: str,
     projects: list[str],
     description: str = "",
@@ -328,7 +328,7 @@ async def create_project_group(
     return await _with_coordinator("Create project group", op)
 
 
-async def add_project_dependency(
+async def session_buddy_add_project_dependency(
     source_project: str,
     target_project: str,
     dependency_type: str = "uses",
@@ -385,7 +385,7 @@ async def add_project_dependency(
     return await _with_coordinator("Add project dependency", op)
 
 
-async def link_sessions(
+async def session_buddy_link_sessions(
     source_session_id: str,
     target_session_id: str,
     link_type: str = "related",
@@ -442,7 +442,7 @@ async def link_sessions(
     return await _with_coordinator("Link sessions", op)
 
 
-async def list_project_groups(
+async def session_buddy_list_project_groups(
     project: str | None = None,
 ) -> str:
     """List known project groups, optionally filtered by member project.
@@ -468,7 +468,7 @@ async def list_project_groups(
     return await _with_coordinator("List project groups", op)
 
 
-async def get_project_dependencies(
+async def session_buddy_get_project_dependencies(
     project: str,
     direction: str = "both",
 ) -> str:
@@ -500,7 +500,7 @@ async def get_project_dependencies(
     return await _with_coordinator("Get project dependencies", op)
 
 
-async def find_related_conversations(
+async def session_buddy_find_related_conversations(
     current_project: str,
     query: str,
     limit: int = 10,
@@ -556,9 +556,9 @@ def register_multi_project_tools(mcp: FastMCP) -> None:
     Each tool body is defined at module scope above; this function
     only wires the tools onto the FastMCP server.
     """
-    mcp.tool()(create_project_group)
-    mcp.tool()(add_project_dependency)
-    mcp.tool()(link_sessions)
-    mcp.tool()(list_project_groups)
-    mcp.tool()(get_project_dependencies)
-    mcp.tool()(find_related_conversations)
+    mcp.tool()(session_buddy_create_project_group)
+    mcp.tool()(session_buddy_add_project_dependency)
+    mcp.tool()(session_buddy_link_sessions)
+    mcp.tool()(session_buddy_list_project_groups)
+    mcp.tool()(session_buddy_get_project_dependencies)
+    mcp.tool()(session_buddy_find_related_conversations)

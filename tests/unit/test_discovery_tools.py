@@ -39,22 +39,22 @@ class TestAllToolsRegistry:
     def test_registry_has_expected_categories(self):
         """Registry should contain tools from expected categories."""
         expected_prefixes = [
-            "health_check",  # Health (ping removed — deprecated alias)
-            "start",  # Session lifecycle
-            "search",  # Search
-            "list_hooks",  # Hooks
-            "store_conversation",  # Conversation
-            "extract",  # Extraction
-            "create_entity",  # Knowledge graph
-            "clear_query_cache",  # Cache
-            "detect_intent",  # Intent detection
-            "crackerjack",  # Crackerjack integration
-            "feature_flags",  # Feature flags
-            "get_prometheus_metrics",  # Monitoring
-            "create_pool",  # Pools
-            "create_serverless_session",  # Serverless
-            "create_team",  # Team tools
-            "chat_with_llm",  # LLM tools
+            "session_buddy_health_check",  # Health (ping removed — deprecated alias)
+            "session_buddy_start",  # Session lifecycle
+            "session_buddy_search",  # Search
+            "session_buddy_list_hooks",  # Hooks
+            "session_buddy_store_conversation",  # Conversation
+            "session_buddy_extract",  # Extraction
+            "session_buddy_create_entity",  # Knowledge graph
+            "session_buddy_clear_query_cache",  # Cache
+            "session_buddy_detect_intent",  # Intent detection
+            "session_buddy_crackerjack",  # Crackerjack integration
+            "session_buddy_feature_flags",  # Feature flags
+            "session_buddy_get_prometheus_metrics",  # Monitoring
+            "session_buddy_create_pool",  # Pools
+            "session_buddy_create_serverless_session",  # Serverless
+            "session_buddy_create_team",  # Team tools
+            "session_buddy_chat_with_llm",  # LLM tools
         ]
         for prefix in expected_prefixes:
             matches = [k for k in ALL_TOOLS_REGISTRY if k.startswith(prefix)]
@@ -107,8 +107,8 @@ class TestDiscoverTools:
         # "status" matches by tool name; verify the exact tool is present
         # alongside any other description matches.
         names = [t["name"] for t in result["tools"]]
-        assert "status" in names
-        status_tool = next(t for t in result["tools"] if t["name"] == "status")
+        assert "session_buddy_status" in names
+        status_tool = next(t for t in result["tools"] if t["name"] == "session_buddy_status")
         assert "session" in status_tool["description"].lower()
 
     @pytest.mark.asyncio
@@ -208,18 +208,18 @@ class TestDiscoverTools:
         """
         important_tools = [
             # Session lifecycle
-            "health_check",
-            "start",
-            "end",
-            "status",
-            "checkpoint",
-            "quick_search",
-            "progressive_search",
-            "create_entity",
-            "create_pool",
-            "list_pools",
-            "crackerjack_run",
-            "sync_to_akosha",
+            "session_buddy_health_check",
+            "session_buddy_start",
+            "session_buddy_end",
+            "session_buddy_status",
+            "session_buddy_checkpoint",
+            "session_buddy_quick_search",
+            "session_buddy_progressive_search",
+            "session_buddy_create_entity",
+            "session_buddy_create_pool",
+            "session_buddy_list_pools",
+            "session_buddy_crackerjack_run",
+            "session_buddy_sync_to_akosha",
         ]
         for tool_name in important_tools:
             assert tool_name in ALL_TOOLS_REGISTRY, f"Tool '{tool_name}' not in registry"

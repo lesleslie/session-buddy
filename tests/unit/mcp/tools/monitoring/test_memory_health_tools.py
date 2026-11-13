@@ -425,9 +425,9 @@ class TestRegister:
         )
         server = _FakeServer()
         register_memory_health_tools(server)
-        assert "get_reflection_health" in server.tools
-        assert "get_error_hotspots" in server.tools
-        assert "get_cleanup_recommendations" in server.tools
+        assert "session_buddy_get_reflection_health" in server.tools
+        assert "session_buddy_get_error_hotspots" in server.tools
+        assert "session_buddy_get_cleanup_recommendations" in server.tools
         assert "memory_health_help" in server.prompts
 
 
@@ -454,7 +454,7 @@ class TestGetReflectionHealth:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_reflection_health"]()
+        result = await server.tools["session_buddy_get_reflection_health"]()
         assert result["success"] is True
         assert result["total_reflections"] == 100
         assert result["stale_reflections"] == 30
@@ -476,7 +476,7 @@ class TestGetReflectionHealth:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        await server.tools["get_reflection_health"](stale_threshold_days=60)
+        await server.tools["session_buddy_get_reflection_health"](stale_threshold_days=60)
         # Default 90 → call was 60 → propagated.
         analyzer.get_reflection_health.assert_awaited_once_with(
             stale_threshold_days=60
@@ -497,7 +497,7 @@ class TestGetReflectionHealth:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_reflection_health"]()
+        result = await server.tools["session_buddy_get_reflection_health"]()
         assert result["success"] is False
         assert "db down" in result["error"]
         assert (
@@ -529,7 +529,7 @@ class TestGetErrorHotspots:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_error_hotspots"]()
+        result = await server.tools["session_buddy_get_error_hotspots"]()
         assert result["success"] is True
         assert result["recent_error_rate"] == 3.0
         assert result["unresolved_errors"] == 15
@@ -551,7 +551,7 @@ class TestGetErrorHotspots:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_error_hotspots"]()
+        result = await server.tools["session_buddy_get_error_hotspots"]()
         assert result["success"] is False
         assert "query failed" in result["error"]
 
@@ -605,7 +605,7 @@ class TestGetCleanupRecommendations:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_cleanup_recommendations"]()
+        result = await server.tools["session_buddy_get_cleanup_recommendations"]()
         assert result["success"] is True
         assert result["total_recommendations"] == 4
         # by_priority has 2 highs, 1 medium, 1 low.
@@ -631,7 +631,7 @@ class TestGetCleanupRecommendations:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_cleanup_recommendations"]()
+        result = await server.tools["session_buddy_get_cleanup_recommendations"]()
         assert result["success"] is True
         assert result["total_recommendations"] == 0
         assert result["by_priority"] == {
@@ -656,7 +656,7 @@ class TestGetCleanupRecommendations:
 
         server = _FakeServer()
         register_memory_health_tools(server)
-        result = await server.tools["get_cleanup_recommendations"]()
+        result = await server.tools["session_buddy_get_cleanup_recommendations"]()
         assert result["success"] is False
         assert "rec gen failed" in result["error"]
         assert (

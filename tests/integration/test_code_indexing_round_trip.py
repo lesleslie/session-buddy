@@ -24,9 +24,9 @@ from pathlib import Path
 import pytest
 
 from session_buddy.mcp.tools.code_analysis.tools import (
-    _code_ingest_directory_impl,
-    _code_ingest_file_impl,
-    _code_search_symbols_impl,
+    session_buddy__code_ingest_directory_impl,
+    session_buddy__code_ingest_file_impl,
+    session_buddy__code_search_symbols_impl,
 )
 
 
@@ -57,14 +57,14 @@ class {marker}Class:
         target.write_text(src)
         project_name = f"round_trip_{uuid.uuid4().hex[:6]}"
 
-        ingest_result = await _code_ingest_file_impl(
+        ingest_result = await session_buddy__code_ingest_file_impl(
             str(target), project=project_name
         )
         assert ingest_result.get("status") == "success", (
             f"Ingest failed: {ingest_result}"
         )
 
-        search = await _code_search_symbols_impl(
+        search = await session_buddy__code_search_symbols_impl(
             marker, project=project_name, limit=10
         )
         # The round-trip is the assertion: a symbol that was just
@@ -88,7 +88,7 @@ class {marker}Class:
         project_name = f"persist_{uuid.uuid4().hex[:6]}"
 
         # Ingest via the MCP tool.
-        ingest = await _code_ingest_file_impl(
+        ingest = await session_buddy__code_ingest_file_impl(
             str(target), project=project_name
         )
         assert ingest.get("status") == "success", ingest
@@ -97,7 +97,7 @@ class {marker}Class:
         # the DuckDB connection). The autouse isolated_test_db_path
         # fixture makes sure we're using the same on-disk DB across
         # both tool invocations.
-        search = await _code_search_symbols_impl(
+        search = await session_buddy__code_search_symbols_impl(
             marker, project=project_name, limit=5
         )
         names = {s.get("name") for s in search.get("symbols", [])}
@@ -122,7 +122,7 @@ class {marker}Class:
         # Add a non-Python file to confirm pattern filtering.
         (tmp_path / "readme.txt").write_text("not a python file")
 
-        result = await _code_ingest_directory_impl(
+        result = await session_buddy__code_ingest_directory_impl(
             str(tmp_path), pattern="**/*.py", project=project_name, max_files=10
         )
         assert result.get("status") == "success", (
@@ -131,7 +131,7 @@ class {marker}Class:
 
         # Each marker should be findable.
         for marker in markers:
-            search = await _code_search_symbols_impl(
+            search = await session_buddy__code_search_symbols_impl(
                 marker, project=project_name, limit=5
             )
             names = {s.get("name") for s in search.get("symbols", [])}
@@ -149,7 +149,7 @@ class {marker}Class:
         just return an empty result.
         """
         bogus = f"NeverExisted_{uuid.uuid4().hex[:8]}"
-        search = await _code_search_symbols_impl(
+        search = await session_buddy__code_search_symbols_impl(
             bogus, project=f"empty_{uuid.uuid4().hex[:6]}", limit=5
         )
         assert search.get("status") == "success", search

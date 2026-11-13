@@ -463,10 +463,10 @@ def test_register_pool_execution_tools_registers_create_execute_batch_route(
     mcp = _FakeMCP()
     pools_mod._register_pool_execution_tools(mcp)
     assert set(mcp.tools) == {
-        "create_pool",
-        "execute_on_pool",
-        "execute_batch_on_pool",
-        "route_to_pool",
+        "session_buddy_create_pool",
+        "session_buddy_execute_on_pool",
+        "session_buddy_execute_batch_on_pool",
+        "session_buddy_route_to_pool",
     }
 
 
@@ -476,7 +476,7 @@ def test_register_pool_monitoring_tools_registers_list_status_health(
     """Monitoring tools block registers list_pools/get_pool_status/check_pool_health."""
     mcp = _FakeMCP()
     pools_mod._register_pool_monitoring_tools(mcp)
-    assert set(mcp.tools) == {"list_pools", "get_pool_status", "check_pool_health"}
+    assert set(mcp.tools) == {"session_buddy_list_pools", "session_buddy_get_pool_status", "session_buddy_check_pool_health"}
 
 
 def test_register_pool_management_tools_registers_delete_and_manager_status(
@@ -485,7 +485,7 @@ def test_register_pool_management_tools_registers_delete_and_manager_status(
     """Management block registers delete_pool and get_pool_manager_status."""
     mcp = _FakeMCP()
     pools_mod._register_pool_management_tools(mcp)
-    assert set(mcp.tools) == {"delete_pool", "get_pool_manager_status"}
+    assert set(mcp.tools) == {"session_buddy_delete_pool", "session_buddy_get_pool_manager_status"}
 
 
 def test_register_pool_tools_registers_all_nine() -> None:
@@ -494,17 +494,17 @@ def test_register_pool_tools_registers_all_nine() -> None:
     pools_mod.register_pool_tools(mcp)
     expected = {
         # Execution
-        "create_pool",
-        "execute_on_pool",
-        "execute_batch_on_pool",
-        "route_to_pool",
+        "session_buddy_create_pool",
+        "session_buddy_execute_on_pool",
+        "session_buddy_execute_batch_on_pool",
+        "session_buddy_route_to_pool",
         # Monitoring
-        "list_pools",
-        "get_pool_status",
-        "check_pool_health",
+        "session_buddy_list_pools",
+        "session_buddy_get_pool_status",
+        "session_buddy_check_pool_health",
         # Management
-        "delete_pool",
-        "get_pool_manager_status",
+        "session_buddy_delete_pool",
+        "session_buddy_get_pool_manager_status",
     }
     assert set(mcp.tools) == expected
 
@@ -520,7 +520,7 @@ async def test_create_pool_tool_success(
     """create_pool wrapper returns success dict when pool_create succeeds."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["create_pool"](pool_id=None)
+    result = await mcp.tools["session_buddy_create_pool"](pool_id=None)
     assert result["success"] is True
     assert result["pool_id"] == "p1"
     assert result["workers_count"] == 3
@@ -535,7 +535,7 @@ async def test_create_pool_tool_failure(
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
     with pytest.raises(ValueError, match="dup pool"):
-        await mcp.tools["create_pool"](pool_id="dup")
+        await mcp.tools["session_buddy_create_pool"](pool_id="dup")
 
 
 async def test_execute_on_pool_tool_success(
@@ -544,7 +544,7 @@ async def test_execute_on_pool_tool_success(
     """execute_on_pool wrapper returns success dict with worker_id."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["execute_on_pool"](
+    result = await mcp.tools["session_buddy_execute_on_pool"](
         pool_id="p1", prompt="x", context=None, timeout=None
     )
     assert result["success"] is True
@@ -565,7 +565,7 @@ async def test_execute_on_pool_tool_success_no_worker_id(
     manager.execute_on_pool.return_value = {"no_worker": True}
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["execute_on_pool"](pool_id="p1", prompt="x")
+    result = await mcp.tools["session_buddy_execute_on_pool"](pool_id="p1", prompt="x")
     # Key is present with None — .get('worker_id', 'unknown') still returns None
     assert result["success"] is True
     assert result["worker_id"] is None
@@ -579,7 +579,7 @@ async def test_execute_on_pool_tool_failure(
     manager.execute_on_pool.side_effect = RuntimeError("kaboom")
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["execute_on_pool"](pool_id="p1", prompt="x")
+    result = await mcp.tools["session_buddy_execute_on_pool"](pool_id="p1", prompt="x")
     assert result["success"] is False
     assert result["pool_id"] == "p1"
     assert "kaboom" in result["error"]
@@ -593,7 +593,7 @@ async def test_execute_batch_on_pool_tool_success(
     pool.execute_batch.return_value = ["r1", "r2", "r3"]
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["execute_batch_on_pool"](
+    result = await mcp.tools["session_buddy_execute_batch_on_pool"](
         pool_id="p1", prompts=["a", "b", "c"]
     )
     assert result["success"] is True
@@ -609,7 +609,7 @@ async def test_execute_batch_on_pool_tool_failure(
     manager.get_pool.return_value = None
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["execute_batch_on_pool"](pool_id="p1", prompts=["a"])
+    result = await mcp.tools["session_buddy_execute_batch_on_pool"](pool_id="p1", prompts=["a"])
     assert result["success"] is False
     assert "not found" in result["error"]
 
@@ -620,7 +620,7 @@ async def test_route_to_pool_tool_success(
     """route_to_pool wrapper reports the chosen pool and strategy via dict."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["route_to_pool"](
+    result = await mcp.tools["session_buddy_route_to_pool"](
         prompt="x", context=None, selector="least_loaded", timeout=None
     )
     assert result["success"] is True
@@ -636,7 +636,7 @@ async def test_route_to_pool_tool_failure(
     manager.route_task.side_effect = ValueError("no pools")
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["route_to_pool"](prompt="x")
+    result = await mcp.tools["session_buddy_route_to_pool"](prompt="x")
     assert result["success"] is False
     assert "no pools" in result["error"]
 
@@ -652,7 +652,7 @@ async def test_list_pools_tool_success(
     ]
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["list_pools"]()
+    result = await mcp.tools["session_buddy_list_pools"]()
     assert result["success"] is True
     assert result["pools_count"] == 2
     assert result["pools"] == [
@@ -667,7 +667,7 @@ async def test_get_pool_status_tool_success(
     """get_pool_status returns dict with pool_id and full status block."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["get_pool_status"](pool_id="p1")
+    result = await mcp.tools["session_buddy_get_pool_status"](pool_id="p1")
     assert result["success"] is True
     assert result["pool_id"] == "p1"
     assert result["status"]["running"] is True
@@ -686,7 +686,7 @@ async def test_get_pool_status_tool_failure(
     manager.get_pool.return_value = None
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["get_pool_status"](pool_id="missing")
+    result = await mcp.tools["session_buddy_get_pool_status"](pool_id="missing")
     assert result["success"] is False
     assert "not found" in result["error"]
 
@@ -704,7 +704,7 @@ async def test_check_pool_health_specific_pool(
     }
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["check_pool_health"](pool_id="p1")
+    result = await mcp.tools["session_buddy_check_pool_health"](pool_id="p1")
     assert result["success"] is True
     assert result["pool_id"] == "p1"
     assert result["health"]["status"] == "healthy"
@@ -718,7 +718,7 @@ async def test_check_pool_health_all_pools(
     """check_pool_health() with no arg returns dict with manager health."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["check_pool_health"](pool_id=None)
+    result = await mcp.tools["session_buddy_check_pool_health"](pool_id=None)
     assert result["success"] is True
     assert result["health"]["pool_manager_running"] is True
     assert result["health"]["pools_total"] == 1
@@ -733,7 +733,7 @@ async def test_check_pool_health_failure(
     manager.get_pool.return_value = None
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["check_pool_health"](pool_id="missing")
+    result = await mcp.tools["session_buddy_check_pool_health"](pool_id="missing")
     assert result["success"] is False
     assert "not found" in result["error"]
 
@@ -746,7 +746,7 @@ async def test_delete_pool_tool_deleted(
     manager.delete_pool.return_value = True
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["delete_pool"](pool_id="p1")
+    result = await mcp.tools["session_buddy_delete_pool"](pool_id="p1")
     assert result["success"] is True
     assert result["pool_id"] == "p1"
     assert result["deleted"] is True
@@ -760,7 +760,7 @@ async def test_delete_pool_tool_not_found(
     manager.delete_pool.return_value = False
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["delete_pool"](pool_id="missing")
+    result = await mcp.tools["session_buddy_delete_pool"](pool_id="missing")
     assert result["success"] is True
     assert result["pool_id"] == "missing"
     assert result["deleted"] is False
@@ -774,7 +774,7 @@ async def test_delete_pool_tool_failure(
     manager.delete_pool.side_effect = RuntimeError("err")
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["delete_pool"](pool_id="p1")
+    result = await mcp.tools["session_buddy_delete_pool"](pool_id="p1")
     assert result["success"] is False
     assert "err" in result["error"]
 
@@ -787,7 +787,7 @@ async def test_delete_pool_tool_default_timeout(
     manager.delete_pool.return_value = True
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    await mcp.tools["delete_pool"](pool_id="p1", timeout=12.0)
+    await mcp.tools["session_buddy_delete_pool"](pool_id="p1", timeout=12.0)
     manager.delete_pool.assert_awaited_once_with("p1", timeout=12.0)
 
 
@@ -797,7 +797,7 @@ async def test_get_pool_manager_status_tool(
     """get_pool_manager_status wrapper returns dict with manager_running + health."""
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["get_pool_manager_status"]()
+    result = await mcp.tools["session_buddy_get_pool_manager_status"]()
     assert result["success"] is True
     assert result["manager_running"] is True
     assert result["health"]["pools_total"] == 1

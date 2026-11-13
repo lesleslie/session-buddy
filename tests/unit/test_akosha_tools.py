@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from session_buddy.mcp.tools.memory.akosha_tools import (
-    akosha_sync_status,
+    session_buddy_akosha_sync_status,
     register_akosha_tools,
-    sync_to_akosha,
+    session_buddy_sync_to_akosha,
 )
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
 
@@ -47,7 +47,7 @@ async def test_sync_to_akosha_returns_success_with_manual_metadata() -> None:
             return_value=sync_instance,
         ) as sync_class,
     ):
-        result = await sync_to_akosha(method="cloud")
+        result = await session_buddy_sync_to_akosha(method="cloud")
 
     assert result == {**sync_result, "triggered_by": "manual"}
     sync_class.assert_called_once_with(config)
@@ -67,7 +67,7 @@ async def test_sync_to_akosha_disables_fallback_without_losing_config() -> None:
             return_value=sync_instance,
         ) as sync_class,
     ):
-        result = await sync_to_akosha(method="http", enable_fallback=False)
+        result = await session_buddy_sync_to_akosha(method="http", enable_fallback=False)
 
     rebuilt_config = sync_class.call_args.args[0]
     assert rebuilt_config == AkoshaSyncConfig(
@@ -94,7 +94,7 @@ async def test_sync_to_akosha_returns_structured_failure() -> None:
         "from_settings",
         side_effect=RuntimeError("configuration unavailable"),
     ):
-        result = await sync_to_akosha(method="auto")
+        result = await session_buddy_sync_to_akosha(method="auto")
 
     assert result == {
         "method": "auto",
@@ -108,7 +108,7 @@ async def test_akosha_sync_status_reports_resolved_configuration() -> None:
     config = _config()
 
     with patch.object(AkoshaSyncConfig, "from_settings", return_value=config):
-        result = await akosha_sync_status()
+        result = await session_buddy_akosha_sync_status()
 
     assert result == {
         "cloud_configured": True,
@@ -142,7 +142,7 @@ async def test_akosha_sync_status_propagates_configuration_errors() -> None:
         ),
         pytest.raises(ValueError, match="invalid configuration"),
     ):
-        await akosha_sync_status()
+        await session_buddy_akosha_sync_status()
 
 
 def test_register_akosha_tools_registers_both_public_tools() -> None:
@@ -152,7 +152,7 @@ def test_register_akosha_tools_registers_both_public_tools() -> None:
 
     register_akosha_tools(mcp_instance)
 
-    assert registered == [sync_to_akosha, akosha_sync_status]
+    assert registered == [session_buddy_sync_to_akosha, session_buddy_akosha_sync_status]
     assert mcp_instance.tool.call_count == 2
 
 
@@ -165,6 +165,6 @@ def test_register_akosha_tools_propagates_registration_errors() -> None:
 
 
 def test_akosha_mcp_tools_registration_smoke() -> None:
-    assert sync_to_akosha is not None
-    assert akosha_sync_status is not None
+    assert session_buddy_sync_to_akosha is not None
+    assert session_buddy_akosha_sync_status is not None
     assert register_akosha_tools is not None

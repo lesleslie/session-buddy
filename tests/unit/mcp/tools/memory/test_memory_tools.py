@@ -1169,15 +1169,15 @@ class TestRegisterMemoryTools:
         mcp = _FakeMCP()
         register_memory_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "store_reflection",
-            "quick_search",
-            "search_summary",
-            "search_by_file",
-            "search_by_concept",
-            "search_by_source_session",
-            "reflection_stats",
-            "reset_reflection_database",
-            "delete_reflection",
+            "session_buddy_store_reflection",
+            "session_buddy_quick_search",
+            "session_buddy_search_summary",
+            "session_buddy_search_by_file",
+            "session_buddy_search_by_concept",
+            "session_buddy_search_by_source_session",
+            "session_buddy_reflection_stats",
+            "session_buddy_reset_reflection_database",
+            "session_buddy_delete_reflection",
         }
 
     async def test_store_reflection_tool_delegates(
@@ -1191,7 +1191,7 @@ class TestRegisterMemoryTools:
             mt, "_store_reflection_impl",
             AsyncMock(side_effect=lambda c, tags=None: captured.append((c, tags)) or "ok"),
         )
-        result = await mcp.tools["store_reflection"](content="hi", tags=["a"])
+        result = await mcp.tools["session_buddy_store_reflection"](content="hi", tags=["a"])
         assert result == "ok"
         assert captured == [("hi", ["a"])]
 
@@ -1206,7 +1206,7 @@ class TestRegisterMemoryTools:
             mt, "_quick_search_impl",
             AsyncMock(side_effect=lambda q, min_score=0.7, project=None: captured.append((q, min_score, project)) or "ok"),
         )
-        result = await mcp.tools["quick_search"](query="python")
+        result = await mcp.tools["session_buddy_quick_search"](query="python")
         assert result == "ok"
         assert captured == [("python", 0.7, None)]
 
@@ -1221,7 +1221,7 @@ class TestRegisterMemoryTools:
             mt, "_search_summary_impl",
             AsyncMock(side_effect=lambda q, min_score=0.7, project=None: captured.append((q, min_score, project)) or "ok"),
         )
-        result = await mcp.tools["search_summary"](query="python")
+        result = await mcp.tools["session_buddy_search_summary"](query="python")
         assert result == "ok"
         assert captured == [("python", 0.7, None)]
 
@@ -1236,7 +1236,7 @@ class TestRegisterMemoryTools:
             mt, "_search_by_file_impl",
             AsyncMock(side_effect=lambda fp, limit=10, project=None: captured.append((fp, limit, project)) or "ok"),
         )
-        result = await mcp.tools["search_by_file"](file_path="src/main.py")
+        result = await mcp.tools["session_buddy_search_by_file"](file_path="src/main.py")
         assert result == "ok"
         assert captured == [("src/main.py", 10, None)]
 
@@ -1251,7 +1251,7 @@ class TestRegisterMemoryTools:
             mt, "_search_by_concept_impl",
             AsyncMock(side_effect=lambda c, include_files=True, limit=10, project=None: captured.append((c, include_files, limit, project)) or "ok"),
         )
-        result = await mcp.tools["search_by_concept"](concept="async")
+        result = await mcp.tools["session_buddy_search_by_concept"](concept="async")
         assert result == "ok"
         assert captured == [("async", True, 10, None)]
 
@@ -1266,7 +1266,7 @@ class TestRegisterMemoryTools:
             AsyncMock(return_value="stats!"),
         )
         # reflection_stats has project parameter that isn't passed through
-        result = await mcp.tools["reflection_stats"](project="proj")
+        result = await mcp.tools["session_buddy_reflection_stats"](project="proj")
         assert result == "stats!"
 
     async def test_reset_reflection_database_tool_delegates(
@@ -1279,5 +1279,5 @@ class TestRegisterMemoryTools:
             mt, "_reset_reflection_database_impl",
             AsyncMock(return_value="reset!"),
         )
-        result = await mcp.tools["reset_reflection_database"]()
+        result = await mcp.tools["session_buddy_reset_reflection_database"]()
         assert result == "reset!"

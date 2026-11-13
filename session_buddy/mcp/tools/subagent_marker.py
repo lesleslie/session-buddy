@@ -62,7 +62,7 @@ def register_subagent_marker_tools(mcp: FastMCP) -> None:
     """
 
     @mcp.tool()
-    async def subagent_marker(
+    async def session_buddy_subagent_marker(
         working_dir: str,
         action: str,
     ) -> str:

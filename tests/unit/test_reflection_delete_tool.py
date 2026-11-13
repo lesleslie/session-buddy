@@ -368,7 +368,7 @@ class TestDeleteReflectionTool:
 
         memory_tools.register_memory_tools(_FakeMCP())
 
-        assert "delete_reflection" in registered
+        assert "session_buddy_delete_reflection" in registered
 
 
 # ==============================================================================

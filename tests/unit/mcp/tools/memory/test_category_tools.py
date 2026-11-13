@@ -35,11 +35,11 @@ from session_buddy.mcp.tools.memory import category_tools
 from session_buddy.mcp.tools.memory.category_tools import (
     _fetch_category_memories,
     _format_bytes,
-    assign_memory_subcategory,
-    category_stats,
-    evolve_categories,
+    session_buddy_assign_memory_subcategory,
+    session_buddy_category_stats,
+    session_buddy_evolve_categories,
     get_evolution_engine,
-    get_subcategories,
+    session_buddy_get_subcategories,
     register_category_tools,
 )
 from session_buddy.memory.category_evolution import (
@@ -331,7 +331,7 @@ class TestFetchCategoryMemories:
 
 class TestGetSubcategories:
     async def test_invalid_category_returns_error(self) -> None:
-        result = await get_subcategories("bogus")
+        result = await session_buddy_get_subcategories("bogus")
         assert result["success"] is False
         assert "Invalid category" in result["error"]
         assert "facts" in result["error"]
@@ -343,7 +343,7 @@ class TestGetSubcategories:
         monkeypatch.setattr(
             category_tools, "get_evolution_engine", AsyncMock(return_value=_make_engine())
         )
-        result = await get_subcategories("facts")
+        result = await session_buddy_get_subcategories("facts")
         assert result["success"] is True
         assert result["category"] == "facts"
         assert result["subcategory_count"] == 0
@@ -357,7 +357,7 @@ class TestGetSubcategories:
         monkeypatch.setattr(
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
-        result = await get_subcategories("skills")
+        result = await session_buddy_get_subcategories("skills")
         assert result["success"] is True
         assert result["subcategory_count"] == 1
         entry = result["subcategories"][0]
@@ -366,7 +366,7 @@ class TestGetSubcategories:
         assert "created_at" in entry and "updated_at" in entry
 
     async def test_category_normalised_to_lowercase(self) -> None:
-        result = await get_subcategories("BOGUS")
+        result = await session_buddy_get_subcategories("BOGUS")
         # Same invalid path — TopLevelCategory("bogus") raises ValueError
         assert result["success"] is False
 
@@ -410,7 +410,7 @@ def _evolve_result_dict(
 
 class TestEvolveCategories:
     async def test_invalid_category_returns_error(self) -> None:
-        result = await evolve_categories("bogus")
+        result = await session_buddy_evolve_categories("bogus")
         assert result["success"] is False
         assert "Invalid category" in result["error"]
 
@@ -428,7 +428,7 @@ class TestEvolveCategories:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await evolve_categories("facts", memory_count_threshold=10)
+        result = await session_buddy_evolve_categories("facts", memory_count_threshold=10)
         assert result["success"] is True
         assert "Insufficient memories" in result["message"]
         assert result["memory_count"] == 2
@@ -450,7 +450,7 @@ class TestEvolveCategories:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await evolve_categories("facts", memory_count_threshold=1)
+        result = await session_buddy_evolve_categories("facts", memory_count_threshold=1)
         assert "Insufficient memories" in result["message"]
         assert result["memory_count"] == 0
 
@@ -469,7 +469,7 @@ class TestEvolveCategories:
         )
 
         # temporal_decay_days=0 violates >= 1 rule
-        result = await evolve_categories("facts", temporal_decay_days=0)
+        result = await session_buddy_evolve_categories("facts", temporal_decay_days=0)
         assert result["success"] is False
         assert "Invalid configuration" in result["error"]
         assert "temporal_decay_days" in result["error"]
@@ -491,7 +491,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert result["success"] is True
         assert "Significant improvement" in result["summary"]
         assert "Created 3 subcategories" in result["summary"]
@@ -514,7 +514,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "Moderate improvement" in result["summary"]
 
     async def test_successful_evolution_minor_change(
@@ -534,7 +534,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "Minor change" in result["summary"]
 
     async def test_successful_evolution_quality_decreased(
@@ -554,7 +554,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "Quality decreased" in result["summary"]
         assert "⚠" in result["summary"]
 
@@ -575,7 +575,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "Removed 2 subcategories" in result["summary"]
 
     async def test_summary_count_maintained(
@@ -595,7 +595,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "Maintained subcategory count" in result["summary"]
 
     async def test_summary_includes_freed_storage_message(
@@ -615,7 +615,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "freed 2.0 KB" in result["summary"]
 
     async def test_summary_omits_storage_when_freed_zero(
@@ -635,7 +635,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert "freed" not in result["summary"]
 
     async def test_evolution_exception_returns_error(
@@ -655,7 +655,7 @@ class TestEvolveCategories:
             AsyncMock(return_value=[{"id": str(i)} for i in range(20)]),
         )
 
-        result = await evolve_categories("skills")
+        result = await session_buddy_evolve_categories("skills")
         assert result["success"] is False
         assert "clustering exploded" in result["error"]
 
@@ -692,7 +692,7 @@ class TestAssignMemorySubcategory:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await assign_memory_subcategory(
+        result = await session_buddy_assign_memory_subcategory(
             memory_id="m-1", content="Learn async patterns"
         )
         assert result["success"] is True
@@ -720,7 +720,7 @@ class TestAssignMemorySubcategory:
             SimpleNamespace(from_text=lambda text: SimpleNamespace(to_bytes=lambda: b"fp")),
         )
 
-        result = await assign_memory_subcategory(
+        result = await session_buddy_assign_memory_subcategory(
             memory_id="m-1", content="x", category="bogus"
         )
         assert result["success"] is False
@@ -752,7 +752,7 @@ class TestAssignMemorySubcategory:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await assign_memory_subcategory(
+        result = await session_buddy_assign_memory_subcategory(
             memory_id="m-1", content="x", category="skills"
         )
         assert result["success"] is True
@@ -787,7 +787,7 @@ class TestAssignMemorySubcategory:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await assign_memory_subcategory(
+        result = await session_buddy_assign_memory_subcategory(
             memory_id="m-1", content="x", category="skills"
         )
         assert result["success"] is True
@@ -820,7 +820,7 @@ class TestAssignMemorySubcategory:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await assign_memory_subcategory(
+        result = await session_buddy_assign_memory_subcategory(
             memory_id="m-9", content="orphan", category="facts"
         )
         assert result["success"] is True
@@ -849,7 +849,7 @@ class TestCategoryStats:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await category_stats()
+        result = await session_buddy_category_stats()
         assert result["success"] is True
         assert set(result["categories"].keys()) == {
             "facts", "preferences", "skills", "rules", "context",
@@ -871,7 +871,7 @@ class TestCategoryStats:
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
 
-        result = await category_stats(category="skills")
+        result = await session_buddy_category_stats(category="skills")
         assert result["success"] is True
         assert result["category"] == "skills"
         assert result["subcategory_count"] == 2
@@ -888,7 +888,7 @@ class TestCategoryStats:
         monkeypatch.setattr(
             category_tools, "get_evolution_engine", AsyncMock(return_value=_make_engine())
         )
-        result = await category_stats(category="bogus")
+        result = await session_buddy_category_stats(category="bogus")
         assert result["success"] is False
         assert "Invalid category" in result["error"]
 
@@ -900,7 +900,7 @@ class TestCategoryStats:
         monkeypatch.setattr(
             category_tools, "get_evolution_engine", AsyncMock(return_value=engine)
         )
-        result = await category_stats(category="rules")
+        result = await session_buddy_category_stats(category="rules")
         assert result["success"] is True
         assert result["subcategory_count"] == 0
         assert result["total_memories"] == 0
@@ -917,20 +917,20 @@ class TestRegisterCategoryTools:
         mcp = _FakeMCP()
         register_category_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "get_subcategories",
-            "evolve_categories",
-            "assign_memory_subcategory",
-            "category_stats",
+            "session_buddy_get_subcategories",
+            "session_buddy_evolve_categories",
+            "session_buddy_assign_memory_subcategory",
+            "session_buddy_category_stats",
         }
 
     def test_registered_callables_are_the_originals(self) -> None:
         """The decorator must return the same function object that was passed."""
         mcp = _FakeMCP()
         register_category_tools(mcp)
-        assert mcp.tools["get_subcategories"] is get_subcategories
-        assert mcp.tools["evolve_categories"] is evolve_categories
-        assert mcp.tools["assign_memory_subcategory"] is assign_memory_subcategory
-        assert mcp.tools["category_stats"] is category_stats
+        assert mcp.tools["session_buddy_get_subcategories"] is session_buddy_get_subcategories
+        assert mcp.tools["session_buddy_evolve_categories"] is session_buddy_evolve_categories
+        assert mcp.tools["session_buddy_assign_memory_subcategory"] is session_buddy_assign_memory_subcategory
+        assert mcp.tools["session_buddy_category_stats"] is session_buddy_category_stats
 
 
 # ---------------------------------------------------------------------------
@@ -946,5 +946,5 @@ class TestModuleExports:
         # No ``__all__`` attribute is expected — we just sanity check it doesn't
         # surprise us if someone adds one later.
         if hasattr(category_tools, "__all__"):
-            assert "get_subcategories" in category_tools.__all__
-            assert "evolve_categories" in category_tools.__all__
+            assert "session_buddy_get_subcategories" in category_tools.__all__
+            assert "session_buddy_evolve_categories" in category_tools.__all__

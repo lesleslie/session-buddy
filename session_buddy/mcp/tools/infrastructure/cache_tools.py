@@ -60,14 +60,14 @@ def register_cache_tools(mcp: Any) -> None:
     Args:
         mcp: FastMCP instance to register tools with
     """
-    mcp.tool()(query_cache_stats)
-    mcp.tool()(clear_query_cache)
-    mcp.tool()(warm_cache)
-    mcp.tool()(invalidate_cache)
-    mcp.tool()(optimize_cache)
+    mcp.tool()(session_buddy_query_cache_stats)
+    mcp.tool()(session_buddy_clear_query_cache)
+    mcp.tool()(session_buddy_warm_cache)
+    mcp.tool()(session_buddy_invalidate_cache)
+    mcp.tool()(session_buddy_optimize_cache)
 
 
-async def query_cache_stats(
+async def session_buddy_query_cache_stats(
     ctx: Context,
 ) -> str:
     """View query cache configuration, current size, and hit-rate metrics.
@@ -124,7 +124,7 @@ async def query_cache_stats(
         )
 
 
-async def clear_query_cache(
+async def session_buddy_clear_query_cache(
     ctx: Context,
 ) -> str:
     """Clear the entire query cache.
@@ -171,7 +171,7 @@ async def clear_query_cache(
         )
 
 
-async def warm_cache(
+async def session_buddy_warm_cache(
     ctx: Context,
     queries: list[str],
 ) -> str:
@@ -250,7 +250,7 @@ async def warm_cache(
         )
 
 
-async def invalidate_cache(
+async def session_buddy_invalidate_cache(
     ctx: Context,
     query: str,
     project: str | None = None,
@@ -307,16 +307,16 @@ async def invalidate_cache(
 
 __all__ = [
     "MemoryCacheAdapter",
-    "clear_query_cache",
-    "invalidate_cache",
-    "optimize_cache",
-    "query_cache_stats",
     "register_cache_tools",
-    "warm_cache",
+    "session_buddy_clear_query_cache",
+    "session_buddy_invalidate_cache",
+    "session_buddy_optimize_cache",
+    "session_buddy_query_cache_stats",
+    "session_buddy_warm_cache",
 ]
 
 
-async def optimize_cache(
+async def session_buddy_optimize_cache(
     ctx: Context,
 ) -> str:
     """Run a no-op cleanup pass and report current cache health.

@@ -194,7 +194,7 @@ def _parse_crackerjack_args(args: str) -> list[str]:
 
 
 # Extracted tool functions to reduce register_crackerjack_tools complexity
-async def execute_crackerjack_command(
+async def session_buddy_execute_crackerjack_command(
     command: str,
     args: str = "",
     working_directory: str = ".",
@@ -283,7 +283,7 @@ async def execute_crackerjack_command(
     )
 
 
-async def crackerjack_run(
+async def session_buddy_crackerjack_run(
     command: str,
     args: str = "",
     working_directory: str = ".",
@@ -367,7 +367,7 @@ async def crackerjack_run(
     )
 
 
-async def crackerjack_history(
+async def session_buddy_crackerjack_history(
     command_filter: str = "",
     days: int = 7,
     working_directory: str = ".",
@@ -376,22 +376,26 @@ async def crackerjack_history(
     return await _crackerjack_history_impl(command_filter, days, working_directory)
 
 
-async def crackerjack_metrics(working_directory: str = ".", days: int = 30) -> str:
+async def session_buddy_crackerjack_metrics(
+    working_directory: str = ".", days: int = 30
+) -> str:
     """Get quality metrics trends from crackerjack execution history."""
     return await _crackerjack_metrics_impl(working_directory, days)
 
 
-async def crackerjack_patterns(days: int = 7, working_directory: str = ".") -> str:
+async def session_buddy_crackerjack_patterns(
+    days: int = 7, working_directory: str = "."
+) -> str:
     """Analyze test failure patterns and trends."""
     return await _crackerjack_patterns_impl(days, working_directory)
 
 
-async def crackerjack_help() -> str:
+async def session_buddy_crackerjack_help() -> str:
     """Get comprehensive help for choosing the right crackerjack commands."""
     return await _crackerjack_help_impl()
 
 
-async def get_crackerjack_results_history(
+async def session_buddy_get_crackerjack_results_history(
     command_filter: str = "",
     days: int = 7,
     working_directory: str = ".",
@@ -400,7 +404,7 @@ async def get_crackerjack_results_history(
     return await _crackerjack_history_impl(command_filter, days, working_directory)
 
 
-async def get_crackerjack_quality_metrics(
+async def session_buddy_get_crackerjack_quality_metrics(
     days: int = 30,
     working_directory: str = ".",
 ) -> str:
@@ -408,7 +412,7 @@ async def get_crackerjack_quality_metrics(
     return await _crackerjack_metrics_impl(working_directory, days)
 
 
-async def analyze_crackerjack_test_patterns(
+async def session_buddy_analyze_crackerjack_test_patterns(
     days: int = 7,
     working_directory: str = ".",
 ) -> str:
@@ -416,7 +420,7 @@ async def analyze_crackerjack_test_patterns(
     return await _crackerjack_patterns_impl(days, working_directory)
 
 
-async def crackerjack_quality_trends(
+async def session_buddy_crackerjack_quality_trends(
     days: int = 30,
     working_directory: str = ".",
 ) -> str:
@@ -424,13 +428,13 @@ async def crackerjack_quality_trends(
     return await _crackerjack_quality_trends_impl(days, working_directory)
 
 
-async def crackerjack_health_check() -> str:
+async def session_buddy_crackerjack_health_check() -> str:
     """Check Crackerjack integration health and provide diagnostics."""
     return await _crackerjack_health_check_impl()
 
 
 # Alias for backward compatibility
-async def quality_monitor() -> str:
+async def session_buddy_quality_monitor() -> str:
     """Phase 3: Proactive quality monitoring with early warning system."""
     return await _crackerjack_health_check_impl()
 
@@ -1732,8 +1736,8 @@ async def _crackerjack_health_check_impl() -> str:
 
     output += "\n**Recommendations**:\n"
     output += "- Run `crackerjack -t` to test full functionality\n"
-    output += "- Use `crackerjack_run` for enhanced analytics\n"
-    output += "- Check `crackerjack_history` for execution patterns\n"
+    output += "- Use `session_buddy_crackerjack_run` for enhanced analytics\n"
+    output += "- Check `session_buddy_crackerjack_history` for execution patterns\n"
 
     return output
 
@@ -1746,18 +1750,18 @@ def register_crackerjack_tools(mcp: Any) -> None:
 
     """
     tool_functions = {
-        "execute_crackerjack_command": execute_crackerjack_command,
-        "crackerjack_run": crackerjack_run,
-        "crackerjack_history": crackerjack_history,
-        "crackerjack_metrics": crackerjack_metrics,
-        "crackerjack_patterns": crackerjack_patterns,
-        "crackerjack_help": crackerjack_help,
-        "get_crackerjack_results_history": get_crackerjack_results_history,
-        "get_crackerjack_quality_metrics": get_crackerjack_quality_metrics,
-        "analyze_crackerjack_test_patterns": analyze_crackerjack_test_patterns,
-        "crackerjack_quality_trends": crackerjack_quality_trends,
-        "crackerjack_health_check": crackerjack_health_check,
-        "quality_monitor": quality_monitor,
+        "execute_crackerjack_command": session_buddy_execute_crackerjack_command,
+        "crackerjack_run": session_buddy_crackerjack_run,
+        "crackerjack_history": session_buddy_crackerjack_history,
+        "crackerjack_metrics": session_buddy_crackerjack_metrics,
+        "crackerjack_patterns": session_buddy_crackerjack_patterns,
+        "crackerjack_help": session_buddy_crackerjack_help,
+        "get_crackerjack_results_history": session_buddy_get_crackerjack_results_history,
+        "get_crackerjack_quality_metrics": session_buddy_get_crackerjack_quality_metrics,
+        "analyze_crackerjack_test_patterns": session_buddy_analyze_crackerjack_test_patterns,
+        "crackerjack_quality_trends": session_buddy_crackerjack_quality_trends,
+        "crackerjack_health_check": session_buddy_crackerjack_health_check,
+        "quality_monitor": session_buddy_quality_monitor,
     }
 
     for fn in tool_functions.values():

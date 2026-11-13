@@ -167,12 +167,12 @@ def test_register_attaches_expected_tools() -> None:
     """Registering exposes exactly six tools and the help prompt."""
     _server, tools = _make_server_and_tools()
     assert set(tools) == {
-        "list_hooks",
-        "query_similar_errors",
-        "record_fix_success",
-        "get_causal_chain",
-        "enable_hook",
-        "disable_hook",
+        "session_buddy_list_hooks",
+        "session_buddy_query_similar_errors",
+        "session_buddy_record_fix_success",
+        "session_buddy_get_causal_chain",
+        "session_buddy_enable_hook",
+        "session_buddy_disable_hook",
     }
 
 
@@ -196,12 +196,12 @@ def test_tools_are_coroutines() -> None:
 
     _server, tools = _make_server_and_tools()
     for name in (
-        "list_hooks",
-        "query_similar_errors",
-        "record_fix_success",
-        "get_causal_chain",
-        "enable_hook",
-        "disable_hook",
+        "session_buddy_list_hooks",
+        "session_buddy_query_similar_errors",
+        "session_buddy_record_fix_success",
+        "session_buddy_get_causal_chain",
+        "session_buddy_enable_hook",
+        "session_buddy_disable_hook",
     ):
         assert inspect.iscoroutinefunction(tools[name]), (
             f"{name} must be a coroutine function"
@@ -225,7 +225,7 @@ async def test_list_hooks_no_filter_returns_all(fresh_hooks_manager) -> None:
     }
 
     _server, tools = _make_server_and_tools()
-    result = await tools["list_hooks"]()
+    result = await tools["session_buddy_list_hooks"]()
 
     assert result["success"] is True
     assert result["total_hooks"] == 3
@@ -249,7 +249,7 @@ async def test_list_hooks_with_hook_type_filter(fresh_hooks_manager) -> None:
     fake._hooks_by_type = {HookType.POST_FILE_EDIT: [{"name": "x"}]}
 
     _server, tools = _make_server_and_tools()
-    result = await tools["list_hooks"](hook_type="post_file_edit")
+    result = await tools["session_buddy_list_hooks"](hook_type="post_file_edit")
 
     assert result["success"] is True
     assert result["total_hooks"] == 1
@@ -264,7 +264,7 @@ async def test_list_hooks_invalid_hook_type_returns_error(
     fake = fresh_hooks_manager
     _server, tools = _make_server_and_tools()
 
-    result = await tools["list_hooks"](hook_type="not_a_real_type")
+    result = await tools["session_buddy_list_hooks"](hook_type="not_a_real_type")
 
     assert result["success"] is False
     assert "Invalid hook type" in result["error"]
@@ -294,7 +294,7 @@ async def test_query_similar_errors_empty_returns_no_match(
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["query_similar_errors"](
+    result = await tools["session_buddy_query_similar_errors"](
         error_message="some new error", limit=3
     )
 
@@ -343,7 +343,7 @@ async def test_query_similar_errors_with_results(monkeypatch: pytest.MonkeyPatch
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["query_similar_errors"](error_message="x", limit=5)
+    result = await tools["session_buddy_query_similar_errors"](error_message="x", limit=5)
 
     assert result["found_similar"] is True
     assert result["count"] == 2
@@ -381,7 +381,7 @@ async def test_record_fix_success_happy_path(monkeypatch: pytest.MonkeyPatch) ->
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["record_fix_success"](
+    result = await tools["session_buddy_record_fix_success"](
         error_message="AttributeError: foo",
         action_taken="added missing attribute",
         code_changes="self.foo = None  # default",
@@ -427,7 +427,7 @@ async def test_record_fix_success_without_code_changes(
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["record_fix_success"](
+    result = await tools["session_buddy_record_fix_success"](
         error_message="oops",
         action_taken="restarted process",
     )
@@ -459,7 +459,7 @@ async def test_record_fix_success_default_error_type(
     )
 
     _server, tools = _make_server_and_tools()
-    await tools["record_fix_success"](error_message="x", action_taken="y")
+    await tools["session_buddy_record_fix_success"](error_message="x", action_taken="y")
 
     assert captured["context"]["error_type"] == "unknown"
 
@@ -484,7 +484,7 @@ async def test_get_causal_chain_missing_returns_error(
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["get_causal_chain"](chain_id="missing-chain")
+    result = await tools["session_buddy_get_causal_chain"](chain_id="missing-chain")
 
     assert result["success"] is False
     assert "missing-chain" in result["error"]
@@ -536,7 +536,7 @@ async def test_get_causal_chain_happy_path(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["get_causal_chain"](chain_id="chain-1")
+    result = await tools["session_buddy_get_causal_chain"](chain_id="chain-1")
 
     assert result["success"] is True
     assert result["chain"]["id"] == "chain-1"
@@ -573,7 +573,7 @@ async def test_get_causal_chain_without_successful_fix(
     )
 
     _server, tools = _make_server_and_tools()
-    result = await tools["get_causal_chain"](chain_id="chain-2")
+    result = await tools["session_buddy_get_causal_chain"](chain_id="chain-2")
 
     assert result["success"] is True
     assert result["chain"]["successful_fix"] is None
@@ -589,7 +589,7 @@ async def test_get_causal_chain_without_successful_fix(
 async def test_enable_hook_returns_not_implemented() -> None:
     """enable_hook is a stub that returns a structured not-implemented error."""
     _server, tools = _make_server_and_tools()
-    result = await tools["enable_hook"](hook_name="auto_format_python", hook_type="post_file_edit")
+    result = await tools["session_buddy_enable_hook"](hook_name="auto_format_python", hook_type="post_file_edit")
 
     assert result["success"] is False
     assert "not yet implemented" in result["error"]
@@ -600,7 +600,7 @@ async def test_enable_hook_returns_not_implemented() -> None:
 async def test_disable_hook_returns_not_implemented() -> None:
     """disable_hook mirrors enable_hook's placeholder contract."""
     _server, tools = _make_server_and_tools()
-    result = await tools["disable_hook"](hook_name="auto_format_python", hook_type="post_file_edit")
+    result = await tools["session_buddy_disable_hook"](hook_name="auto_format_python", hook_type="post_file_edit")
 
     assert result["success"] is False
     assert "not yet implemented" in result["error"]
@@ -762,7 +762,7 @@ def test_logger_helper_returns_real_logger(monkeypatch: pytest.MonkeyPatch) -> N
     _server, tools = _make_server_and_tools()
     import asyncio
 
-    asyncio.run(tools["query_similar_errors"](error_message="x"))
+    asyncio.run(tools["session_buddy_query_similar_errors"](error_message="x"))
     assert seen["logger"] is sentinel_logger
 
 
@@ -787,6 +787,6 @@ def test_logger_helper_falls_back_to_real_logger(monkeypatch: pytest.MonkeyPatch
     _server, tools = _make_server_and_tools()
     import asyncio
 
-    asyncio.run(tools["query_similar_errors"](error_message="x"))
+    asyncio.run(tools["session_buddy_query_similar_errors"](error_message="x"))
     assert seen["logger"] is not None
     assert isinstance(seen["logger"], logging.Logger)

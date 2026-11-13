@@ -91,7 +91,7 @@ the delete — the reflection is gone either way.
 
 | Field | Value |
 |---|---|
-| **Triggered from** | `mcp__session-buddy__delete_reflection(reflection_id)` (new MCP tool); `session_buddy.tools.memory_tools.delete_reflection(reflection_id)` (public API shim) |
+| **Triggered from** | `mcp__session-buddy__session_buddy_delete_reflection(reflection_id)` (new MCP tool); `session_buddy.tools.memory_tools.delete_reflection(reflection_id)` (public API shim) |
 | **Returns to / updates** | Removes one row from `reflections_v2` (DuckDB) and the matching row from the `reflections` sidecar table in `tasks_metadata.sqlite` |
 | **Demonstrable by** | `tests/unit/test_reflection_delete_tool.py` — 13 tests covering row removal, idempotency, absence from plain and cached searches, fingerprint release, sidecar cleanup, and the MCP tool surface |
 | **Rollback signal** | Any test in `tests/unit/test_reflection_delete_tool.py` fails; or `delete_reflection` returns `True` for a reflection that still appears in `quick_search` |

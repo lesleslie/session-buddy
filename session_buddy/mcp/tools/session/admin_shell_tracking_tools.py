@@ -146,7 +146,7 @@ def register_admin_shell_tracking_tools(mcp_server: FastMCP) -> None:
 
     @mcp_server.tool()
     @require_auth()
-    async def track_session_start(
+    async def session_buddy_track_session_start(
         event_version: str,
         event_id: str,
         event_type: str,
@@ -214,7 +214,7 @@ def register_admin_shell_tracking_tools(mcp_server: FastMCP) -> None:
 
     @mcp_server.tool()
     @require_auth()
-    async def track_session_end(
+    async def session_buddy_track_session_end(
         session_id: str,
         timestamp: str,
         event_type: str = "session_end",

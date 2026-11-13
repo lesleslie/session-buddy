@@ -429,9 +429,9 @@ class TestRegisterPrometheusMetricsTools:
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
         # All three tools registered.
-        assert "get_prometheus_metrics" in mcp.tools
-        assert "list_session_metrics" in mcp.tools
-        assert "get_metrics_summary" in mcp.tools
+        assert "session_buddy_get_prometheus_metrics" in mcp.tools
+        assert "session_buddy_list_session_metrics" in mcp.tools
+        assert "session_buddy_get_metrics_summary" in mcp.tools
 
     def test_registers_warning_and_error_tool_when_metrics_unavailable(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
@@ -444,9 +444,9 @@ class TestRegisterPrometheusMetricsTools:
             register_prometheus_metrics_tools(mcp)
         # Still registers three tools (the no-op variant of
         # get_prometheus_metrics).
-        assert "get_prometheus_metrics" in mcp.tools
-        assert "list_session_metrics" in mcp.tools
-        assert "get_metrics_summary" in mcp.tools
+        assert "session_buddy_get_prometheus_metrics" in mcp.tools
+        assert "session_buddy_list_session_metrics" in mcp.tools
+        assert "session_buddy_get_metrics_summary" in mcp.tools
         # The warning was emitted.
         assert any(
             "Prometheus metrics not available" in record.message
@@ -482,7 +482,7 @@ class TestGetPrometheusMetrics:
         )
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["get_prometheus_metrics"]
+        tool = mcp.tools["session_buddy_get_prometheus_metrics"]
         result = await tool()
         assert "Error" in result
         assert "Prometheus metrics module not available" in result
@@ -517,7 +517,7 @@ class TestGetPrometheusMetrics:
 
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["get_prometheus_metrics"]
+        tool = mcp.tools["session_buddy_get_prometheus_metrics"]
 
         result = await tool()
 
@@ -534,7 +534,7 @@ class TestGetPrometheusMetrics:
         )
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["get_prometheus_metrics"]
+        tool = mcp.tools["session_buddy_get_prometheus_metrics"]
 
         # Force get_metrics() to raise.
         def boom():
@@ -604,7 +604,7 @@ class TestGetMetricsSummary:
 
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["get_metrics_summary"]
+        tool = mcp.tools["session_buddy_get_metrics_summary"]
 
         result = await tool()
         assert result["total_sessions_started"] == 10
@@ -633,7 +633,7 @@ class TestGetMetricsSummary:
 
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["get_metrics_summary"]
+        tool = mcp.tools["session_buddy_get_metrics_summary"]
 
         result = await tool()
         assert result["error"] == "metrics broken"
@@ -656,7 +656,7 @@ class TestListSessionMetrics:
     async def test_returns_expected_sections(self) -> None:
         mcp = _FakeMCP()
         register_prometheus_metrics_tools(mcp)
-        tool = mcp.tools["list_session_metrics"]
+        tool = mcp.tools["session_buddy_list_session_metrics"]
 
         result = await tool()
         assert set(result.keys()) == {

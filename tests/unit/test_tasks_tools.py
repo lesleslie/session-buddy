@@ -84,7 +84,7 @@ async def test_tasks_create_returns_task_with_server_derived_owner() -> None:
         patch.object(tasks_tools, "store_reflection", new=AsyncMock(return_value=True)),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        result = await tasks_tools.tasks_create(
+        result = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -115,7 +115,7 @@ async def test_tasks_create_overwrites_caller_supplied_owner() -> None:
         patch.object(tasks_tools, "store_reflection", new=AsyncMock(return_value=True)),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        result = await tasks_tools.tasks_create(
+        result = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -142,7 +142,7 @@ async def test_tasks_create_rejects_missing_tags_discriminator() -> None:
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
         pytest.raises(ValidationError) as excinfo,
     ):
-        await tasks_tools.tasks_create(
+        await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["refactor"],  # missing "task" discriminator
@@ -164,7 +164,7 @@ async def test_tasks_create_rejects_oversize_content() -> None:
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
         pytest.raises(ValidationError),
     ):
-        await tasks_tools.tasks_create(
+        await tasks_tools.session_buddy_tasks_create(
             ctx,
             content=oversize,
             tags=["task"],
@@ -184,7 +184,7 @@ async def test_tasks_create_emits_task_created_event() -> None:
         patch.object(tasks_tools, "store_reflection", new=AsyncMock(return_value=True)),
         patch.object(tasks_tools, "publish_task_event", new=publish_mock),
     ):
-        result = await tasks_tools.tasks_create(
+        result = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -218,14 +218,14 @@ async def test_tasks_create_rate_limited_returns_envelope() -> None:
         patch.object(tasks_tools, "store_reflection", new=AsyncMock(return_value=True)),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        first = await tasks_tools.tasks_create(
+        first = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="first",
             tags=["task"],
         )
         assert isinstance(first, Task), f"first call should succeed; got {first!r}"
 
-        second = await tasks_tools.tasks_create(
+        second = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="second",
             tags=["task"],
@@ -255,7 +255,7 @@ async def test_tasks_create_persists_via_store_reflection() -> None:
         patch.object(tasks_tools, "store_reflection", new=store_mock),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        await tasks_tools.tasks_create(
+        await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -293,7 +293,7 @@ async def test_tasks_create_regression_metadata_kwarg_to_store_reflection() -> N
         patch.object(tasks_tools, "store_reflection", new=store_mock),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        await tasks_tools.tasks_create(
+        await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -324,7 +324,7 @@ async def test_tasks_create_uses_ctx_get_state_for_auth() -> None:
         patch.object(tasks_tools, "store_reflection", new=AsyncMock(return_value=True)),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        result = await tasks_tools.tasks_create(
+        result = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="Refactor the auth handler",
             tags=["task", "refactor"],
@@ -464,14 +464,14 @@ async def test_tasks_list_returns_only_caller_tasks_by_default(_t5_engine: Any) 
         ),
     ):
         for i in range(3):
-            result = await tasks_tools.tasks_create(
+            result = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"task body {i}",
                 tags=["task", "refactor"],
             )
             assert isinstance(result, Task), f"task_create {i} returned {result!r}"
 
-        listing = await tasks_tools.tasks_list(ctx)
+        listing = await tasks_tools.session_buddy_tasks_list(ctx)
 
     assert isinstance(listing, TaskListResult)
     assert listing.total == 3
@@ -499,7 +499,7 @@ async def test_tasks_list_filters_by_status(_t5_engine: Any) -> None:
 
     async def _fake_create_then_track_one_done():
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        result = await tasks_tools.tasks_create(
+        result = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="body",
             tags=["task"],
@@ -523,7 +523,7 @@ async def test_tasks_list_filters_by_status(_t5_engine: Any) -> None:
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
         created = []
         for i in range(3):
-            r = await tasks_tools.tasks_create(
+            r = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"body-{i}",
                 tags=["task"],
@@ -543,7 +543,7 @@ async def test_tasks_list_filters_by_status(_t5_engine: Any) -> None:
         assert rows, "expected at least one sidecar row for created[1]"
         done_reflection_ids.add(rows[0])
 
-        listing = await tasks_tools.tasks_list(ctx, status="open")
+        listing = await tasks_tools.session_buddy_tasks_list(ctx, status="open")
 
     assert listing.total == 2
     assert len(listing.items) == 2
@@ -575,14 +575,14 @@ async def test_tasks_list_filters_by_owner(_t5_engine: Any) -> None:
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
         for i in range(2):
-            r = await tasks_tools.tasks_create(
+            r = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"body-{i}",
                 tags=["task"],
             )
             assert isinstance(r, Task)
 
-        listing = await tasks_tools.tasks_list(
+        listing = await tasks_tools.session_buddy_tasks_list(
             ctx,
             owner="user:alice@example.com",
         )
@@ -630,12 +630,12 @@ async def test_tasks_list_includes_legacy_when_include_legacy_true(
         ),
     ):
         # No tasks created — verify default behaviour excludes legacy
-        listing_default = await tasks_tools.tasks_list(ctx)
+        listing_default = await tasks_tools.session_buddy_tasks_list(ctx)
         assert listing_default.total == 0
         assert listing_default.items == []
 
         # include_legacy=True surfaces the row as LegacyTaskRow
-        listing_with_legacy = await tasks_tools.tasks_list(ctx, include_legacy=True)
+        listing_with_legacy = await tasks_tools.session_buddy_tasks_list(ctx, include_legacy=True)
 
     assert listing_with_legacy.total == 1
     assert len(listing_with_legacy.items) == 1
@@ -672,7 +672,7 @@ async def test_tasks_list_excludes_other_users_private_tasks(_t5_engine: Any) ->
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
         # Alice creates a private task.
-        alice_task = await tasks_tools.tasks_create(
+        alice_task = await tasks_tools.session_buddy_tasks_create(
             ctx_alice,
             content="alice secret task",
             tags=["task", "private"],
@@ -681,7 +681,7 @@ async def test_tasks_list_excludes_other_users_private_tasks(_t5_engine: Any) ->
         assert alice_task.owner == "user:alice@example.com"
 
         # Bob lists — must NOT include Alice's task.
-        bob_listing = await tasks_tools.tasks_list(ctx_bob)
+        bob_listing = await tasks_tools.session_buddy_tasks_list(ctx_bob)
         # Alice may also have a record in the sidecar; the visibility filter
         # is the security boundary, so verify Bob sees zero tasks.
         assert bob_listing.total == 0
@@ -714,24 +714,24 @@ async def test_tasks_list_pagination_k_and_cursor(_t5_engine: Any) -> None:
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
         for i in range(5):
-            r = await tasks_tools.tasks_create(
+            r = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"body-{i}",
                 tags=["task"],
             )
             assert isinstance(r, Task)
 
-        page1 = await tasks_tools.tasks_list(ctx, k=2)
+        page1 = await tasks_tools.session_buddy_tasks_list(ctx, k=2)
         assert len(page1.items) == 2
         assert page1.total == 5
         assert page1.next_cursor is not None
 
-        page2 = await tasks_tools.tasks_list(ctx, k=2, cursor=page1.next_cursor)
+        page2 = await tasks_tools.session_buddy_tasks_list(ctx, k=2, cursor=page1.next_cursor)
         assert len(page2.items) == 2
         assert page2.total == 5
         assert page2.next_cursor is not None
 
-        page3 = await tasks_tools.tasks_list(ctx, k=2, cursor=page2.next_cursor)
+        page3 = await tasks_tools.session_buddy_tasks_list(ctx, k=2, cursor=page2.next_cursor)
         assert len(page3.items) == 1
         assert page3.total == 5
         assert page3.next_cursor is None
@@ -767,14 +767,14 @@ async def test_tasks_list_envelope_shape(_t5_engine: Any) -> None:
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        r = await tasks_tools.tasks_create(
+        r = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="body",
             tags=["task"],
         )
         assert isinstance(r, Task)
 
-        listing = await tasks_tools.tasks_list(ctx)
+        listing = await tasks_tools.session_buddy_tasks_list(ctx)
 
     assert isinstance(listing, TaskListResult), (
         f"Expected TaskListResult, got {type(listing).__name__}"
@@ -786,7 +786,7 @@ async def test_tasks_list_envelope_shape(_t5_engine: Any) -> None:
     assert len(listing.items) == 1
     assert isinstance(listing.items[0], Task)
     # Verify the cursor is opaque (base64-like).
-    page = await tasks_tools.tasks_list(ctx, k=1)
+    page = await tasks_tools.session_buddy_tasks_list(ctx, k=1)
     if page.next_cursor:
         # Must not raise when decoded; should be base64-urlsafe JSON.
         padded = page.next_cursor + "=" * (-len(page.next_cursor) % 4)
@@ -826,14 +826,14 @@ async def test_tasks_list_returns_same_id_as_tasks_create(_t5_engine: Any) -> No
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="round-trip test",
             tags=["task"],
         )
         assert isinstance(created, Task)
 
-        listed = await tasks_tools.tasks_list(ctx)
+        listed = await tasks_tools.session_buddy_tasks_list(ctx)
 
     listed_ids = [item.id for item in listed.items]
     assert created.id in listed_ids, (
@@ -877,7 +877,7 @@ async def test_tasks_get_validates_id_format() -> None:
     tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
     ctx = _make_ctx({"user_email": "les@example.com"})
 
-    result = await tasks_tools.tasks_get(ctx, task_id="not-a-uuid")
+    result = await tasks_tools.session_buddy_tasks_get(ctx, task_id="not-a-uuid")
 
     assert isinstance(result, dict)
     assert result.get("status") == "error"
@@ -909,10 +909,10 @@ async def test_tasks_get_returns_task_with_persisted_id(_t5_engine: Any) -> None
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="get-me", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="get-me", tags=["task"])
         assert isinstance(created, Task)
 
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
 
     assert isinstance(fetched, Task), (
         f"Expected Task, got {type(fetched).__name__}: {fetched!r}"
@@ -947,7 +947,7 @@ async def test_tasks_get_enforces_visibility_private(_t5_engine: Any) -> None:
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(
+        task_a = await tasks_tools.session_buddy_tasks_create(
             ctx_alice,
             content="alice-secret",
             tags=["task"],
@@ -955,7 +955,7 @@ async def test_tasks_get_enforces_visibility_private(_t5_engine: Any) -> None:
         assert isinstance(task_a, Task)
         assert task_a.owner == "user:alice@example.com"
 
-        result = await tasks_tools.tasks_get(ctx_bob, task_id=task_a.id)
+        result = await tasks_tools.session_buddy_tasks_get(ctx_bob, task_id=task_a.id)
 
     assert isinstance(result, dict), (
         f"Expected error envelope dict, got {type(result).__name__}"
@@ -977,7 +977,7 @@ async def test_tasks_get_returns_404_for_unknown_id(_t5_engine: Any) -> None:
     unknown_id = "t-0123456789abcdef0123456789abcdef"
 
     with patch.object(tasks_tools, "_read_reflection", new=AsyncMock(return_value=None)):
-        result = await tasks_tools.tasks_get(ctx, task_id=unknown_id)
+        result = await tasks_tools.session_buddy_tasks_get(ctx, task_id=unknown_id)
 
     assert isinstance(result, dict)
     assert result.get("status") == "error"
@@ -1006,7 +1006,7 @@ async def test_tasks_get_reports_unreadable_reflection_not_not_found(
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="unreadable-body",
             tags=["task"],
@@ -1017,7 +1017,7 @@ async def test_tasks_get_reports_unreadable_reflection_not_not_found(
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(return_value=None)
     ):
-        result = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        result = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
 
     assert isinstance(result, dict), f"Expected an error envelope, got {result!r}"
     assert result.get("status") == "error"
@@ -1050,7 +1050,7 @@ async def test_tasks_get_does_not_leak_unreadable_to_a_non_owner(
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx_alice,
             content="alice-private",
             tags=["task"],
@@ -1060,7 +1060,7 @@ async def test_tasks_get_does_not_leak_unreadable_to_a_non_owner(
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(return_value=None)
     ):
-        result = await tasks_tools.tasks_get(ctx_bob, task_id=created.id)
+        result = await tasks_tools.session_buddy_tasks_get(ctx_bob, task_id=created.id)
 
     assert isinstance(result, dict), f"Expected an error envelope, got {result!r}"
     assert result.get("error_code") == "not_found"
@@ -1085,7 +1085,7 @@ async def test_tasks_get_prefers_the_reflection_row_metadata(_t5_engine: Any) ->
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="body", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="body", tags=["task"])
         assert isinstance(created, Task)
 
     # The reflection row says priority=high; the create-time sidecar blob
@@ -1111,7 +1111,7 @@ async def test_tasks_get_prefers_the_reflection_row_metadata(_t5_engine: Any) ->
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(side_effect=_read)
     ):
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
 
     assert isinstance(fetched, Task), f"Expected Task, got {fetched!r}"
     assert fetched.priority == "high"
@@ -1137,7 +1137,7 @@ async def test_an_empty_reflection_document_falls_back_to_the_sidecar(
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="body", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="body", tags=["task"])
         assert isinstance(created, Task)
 
     async def _read(rid: str) -> dict[str, Any]:
@@ -1151,7 +1151,7 @@ async def test_an_empty_reflection_document_falls_back_to_the_sidecar(
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(side_effect=_read)
     ):
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
 
     assert isinstance(fetched, Task), f"Expected Task, got {fetched!r}"
     # The id lives ONLY in the sidecar (as ``task_id``); the owner too.
@@ -1180,7 +1180,7 @@ async def test_tasks_create_rejects_a_metadata_bag_that_cannot_be_serialised() -
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
         pytest.raises(ValidationError),
     ):
-        await tasks_tools.tasks_create(
+        await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="body",
             tags=["task"],
@@ -1210,7 +1210,7 @@ async def test_tasks_list_reports_unreadable_reflections(_t5_engine: Any) -> Non
     ):
         created = []
         for i in range(2):
-            result = await tasks_tools.tasks_create(
+            result = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"body-{i}",
                 tags=["task"],
@@ -1236,7 +1236,7 @@ async def test_tasks_list_reports_unreadable_reflections(_t5_engine: Any) -> Non
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(side_effect=_read)
     ):
-        listing = await tasks_tools.tasks_list(ctx)
+        listing = await tasks_tools.session_buddy_tasks_list(ctx)
 
     assert isinstance(listing, TaskListResult), (
         f"Expected TaskListResult, got {listing!r}"
@@ -1287,7 +1287,7 @@ async def test_tasks_update_mutates_priority_and_emits_event(_t5_engine: Any) ->
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="x",
             tags=["task", "priority:normal"],
@@ -1295,7 +1295,7 @@ async def test_tasks_update_mutates_priority_and_emits_event(_t5_engine: Any) ->
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
@@ -1364,14 +1364,14 @@ async def test_tasks_update_rejects_owner_mutation(_t5_engine: Any) -> None:
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         # Bypass the T1 contract (which excludes owner via extra='forbid')
         # to simulate a regression. The tool body's pre-flight check
         # must still reject it with the canonical envelope.
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        result = await tasks_tools.tasks_update(
+        result = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=_OwnerExposedRequest(owner="agent:victim"),
@@ -1427,7 +1427,7 @@ async def test_tasks_update_records_diff_in_history(_t5_engine: Any) -> None:
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="x",
             tags=["task", "priority:normal"],
@@ -1435,14 +1435,14 @@ async def test_tasks_update_records_diff_in_history(_t5_engine: Any) -> None:
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
         )
         assert isinstance(updated, Task)
 
-        history = await tasks_tools.tasks_history(
+        history = await tasks_tools.session_buddy_tasks_history(
             ctx,
             task_id=created.id,
         )
@@ -1492,7 +1492,7 @@ async def test_tasks_update_enforces_visibility_other_user(_t5_engine: Any) -> N
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(
+        task_a = await tasks_tools.session_buddy_tasks_create(
             ctx_alice,
             content="x",
             tags=["task"],
@@ -1500,7 +1500,7 @@ async def test_tasks_update_enforces_visibility_other_user(_t5_engine: Any) -> N
         assert isinstance(task_a, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        result = await tasks_tools.tasks_update(
+        result = await tasks_tools.session_buddy_tasks_update(
             ctx_bob,
             task_id=task_a.id,
             request=UpdateTaskRequest(priority="high"),
@@ -1544,12 +1544,12 @@ async def test_tasks_update_rate_limited_returns_envelope(_t5_engine: Any) -> No
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         # First two updates succeed.
         for _ in range(2):
-            ok = await tasks_tools.tasks_update(
+            ok = await tasks_tools.session_buddy_tasks_update(
                 ctx,
                 task_id=created.id,
                 request=UpdateTaskRequest(priority="high"),
@@ -1559,7 +1559,7 @@ async def test_tasks_update_rate_limited_returns_envelope(_t5_engine: Any) -> No
             )
 
         # Third update trips the 2/min limit.
-        rate_limited = await tasks_tools.tasks_update(
+        rate_limited = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="low"),
@@ -1627,7 +1627,7 @@ async def test_tasks_update_content_round_trips_through_reflection_db(
             ),
         ):
             tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-            created = await tasks_tools.tasks_create(
+            created = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content="original",
                 tags=["task"],
@@ -1635,7 +1635,7 @@ async def test_tasks_update_content_round_trips_through_reflection_db(
             assert isinstance(created, Task)
 
             tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-            result = await tasks_tools.tasks_update(
+            result = await tasks_tools.session_buddy_tasks_update(
                 ctx,
                 task_id=created.id,
                 request=UpdateTaskRequest(content="updated-text"),
@@ -1702,11 +1702,11 @@ async def test_tasks_complete_sets_status_done_and_completed_at(_t5_engine: Any)
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="finish-me", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="finish-me", tags=["task"])
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        completed = await tasks_tools.tasks_complete(ctx, task_id=created.id)
+        completed = await tasks_tools.session_buddy_tasks_complete(ctx, task_id=created.id)
 
     assert isinstance(completed, Task), (
         f"Expected Task, got {type(completed).__name__}: {completed!r}"
@@ -1738,11 +1738,11 @@ async def test_tasks_complete_records_result_notes(_t5_engine: Any) -> None:
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        completed = await tasks_tools.tasks_complete(
+        completed = await tasks_tools.session_buddy_tasks_complete(
             ctx,
             task_id=created.id,
             result_notes="Refactored the authz middleware",
@@ -1766,7 +1766,7 @@ def test_tasks_complete_server_overrides_completed_by() -> None:
 
     from session_buddy.mcp.tools import tasks_tools
 
-    sig = inspect.signature(tasks_tools.tasks_complete)
+    sig = inspect.signature(tasks_tools.session_buddy_tasks_complete)
     assert "completed_by" not in sig.parameters
     assert "owner" not in sig.parameters
 
@@ -1803,7 +1803,7 @@ async def test_tasks_complete_rejects_non_owner_caller(_t5_engine: Any) -> None:
         ),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(
+        task_a = await tasks_tools.session_buddy_tasks_create(
             ctx_alice,
             content="alice-task",
             tags=["task"],
@@ -1812,7 +1812,7 @@ async def test_tasks_complete_rejects_non_owner_caller(_t5_engine: Any) -> None:
         assert task_a.owner == "user:alice@example.com"
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        result = await tasks_tools.tasks_complete(ctx_bob, task_id=task_a.id)
+        result = await tasks_tools.session_buddy_tasks_complete(ctx_bob, task_id=task_a.id)
 
     assert isinstance(result, dict), (
         f"Expected error envelope dict, got {type(result).__name__}"
@@ -1829,7 +1829,7 @@ async def test_tasks_complete_rejects_non_owner_caller(_t5_engine: Any) -> None:
             side_effect=lambda rid: _t5_reflection_for(rid, tags=["task"]),
         ),
     ):
-        fetched = await tasks_tools.tasks_get(ctx_alice, task_id=task_a.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx_alice, task_id=task_a.id)
     assert isinstance(fetched, Task)
     assert fetched.status != "done"
 
@@ -1881,11 +1881,11 @@ async def test_tasks_complete_does_NOT_dispatch_even_with_handoff_prefix(
         ) as mock_dispatch,
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        completed = await tasks_tools.tasks_complete(
+        completed = await tasks_tools.session_buddy_tasks_complete(
             ctx,
             task_id=created.id,
             result_notes="HANDOFF: trigger-something",
@@ -1926,11 +1926,11 @@ async def test_tasks_complete_emits_task_completed_event(_t5_engine: Any) -> Non
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        await tasks_tools.tasks_complete(ctx, task_id=created.id)
+        await tasks_tools.session_buddy_tasks_complete(ctx, task_id=created.id)
 
     completed_events = [
         call.args
@@ -1975,18 +1975,18 @@ async def test_tasks_complete_rate_limited_returns_envelope(_t5_engine: Any) -> 
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         # First two completes succeed.
         for _ in range(2):
-            ok = await tasks_tools.tasks_complete(ctx, task_id=created.id)
+            ok = await tasks_tools.session_buddy_tasks_complete(ctx, task_id=created.id)
             assert isinstance(ok, Task), (
                 f"Expected Task, got {type(ok).__name__}: {ok!r}"
             )
 
         # Third complete trips the 2/min limit.
-        rate_limited = await tasks_tools.tasks_complete(ctx, task_id=created.id)
+        rate_limited = await tasks_tools.session_buddy_tasks_complete(ctx, task_id=created.id)
 
     assert isinstance(rate_limited, dict)
     assert rate_limited.get("status") == "error"
@@ -2010,7 +2010,7 @@ async def test_tasks_complete_returns_404_for_unknown_id(_t5_engine: Any) -> Non
         patch.object(tasks_tools, "_read_reflection", new=AsyncMock(return_value=None)),
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
-        result = await tasks_tools.tasks_complete(ctx, task_id=unknown_id)
+        result = await tasks_tools.session_buddy_tasks_complete(ctx, task_id=unknown_id)
 
     assert isinstance(result, dict)
     assert result.get("status") == "error"
@@ -2101,13 +2101,13 @@ async def test_tasks_search_returns_only_kind_task_rows(_t5_engine: Any) -> None
         patch.object(tasks_tools, "search_reflections", new=search_mock),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="unique-task-content", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="unique-task-content", tags=["task"])
         assert isinstance(created, Task)
         assert "task_rid" in captured, (
             f"sidecar mock did not capture task reflection_id; captured={captured!r}"
         )
 
-        results = await tasks_tools.tasks_search(ctx, query="unique")
+        results = await tasks_tools.session_buddy_tasks_search(ctx, query="unique")
 
     assert isinstance(results, list)
     assert all(isinstance(t, Task) for t in results), (
@@ -2140,7 +2140,7 @@ async def test_tasks_search_supports_project_filter(_t5_engine: Any) -> None:
     search_mock = AsyncMock(return_value=[])
 
     with patch.object(tasks_tools, "search_reflections", new=search_mock):
-        await tasks_tools.tasks_search(ctx, query="anything", project="alpha")
+        await tasks_tools.session_buddy_tasks_search(ctx, query="anything", project="alpha")
 
     search_mock.assert_awaited_once()
     _args, kwargs = search_mock.await_args
@@ -2197,7 +2197,7 @@ async def test_tasks_search_supports_min_score(_t5_engine: Any) -> None:
         patch.object(tasks_tools, "search_reflections", new=search_mock),
         patch.object(tasks_tools, "_read_reflection", new=AsyncMock(side_effect=_fake_read)),
     ):
-        results = await tasks_tools.tasks_search(ctx, query="body", min_score=0.9)
+        results = await tasks_tools.session_buddy_tasks_search(ctx, query="body", min_score=0.9)
 
     # Only the high-score hit survives.
     assert len(results) == 1, (
@@ -2222,7 +2222,7 @@ async def test_tasks_search_respects_k_limit(_t5_engine: Any) -> None:
     search_mock = AsyncMock(return_value=[])
 
     with patch.object(tasks_tools, "search_reflections", new=search_mock):
-        await tasks_tools.tasks_search(ctx, query="anything", k=2)
+        await tasks_tools.session_buddy_tasks_search(ctx, query="anything", k=2)
 
     search_mock.assert_awaited_once()
     _args, kwargs = search_mock.await_args
@@ -2276,13 +2276,13 @@ async def test_tasks_search_enforces_visibility_private(_t5_engine: Any) -> None
         patch.object(tasks_tools, "search_reflections", new=search_mock),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(ctx_alice, content="alice-secret", tags=["task"])
+        task_a = await tasks_tools.session_buddy_tasks_create(ctx_alice, content="alice-secret", tags=["task"])
         assert isinstance(task_a, Task)
         assert task_a.visibility == "private"
         assert "alice_rid" in captured
 
         # Bob's view of the same query — Alice's task must be filtered out.
-        results = await tasks_tools.tasks_search(ctx_bob, query="alice-secret")
+        results = await tasks_tools.session_buddy_tasks_search(ctx_bob, query="alice-secret")
 
     assert all(t.id != task_a.id for t in results), (
         f"User B must not see User A's private task; got {[t.id for t in results]!r}"
@@ -2345,12 +2345,12 @@ async def test_tasks_search_enforces_visibility_public(_t5_engine: Any) -> None:
         patch.object(tasks_tools, "search_reflections", new=search_mock),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(ctx_alice, content="alice-public-body", tags=["task"])
+        task_a = await tasks_tools.session_buddy_tasks_create(ctx_alice, content="alice-public-body", tags=["task"])
         assert isinstance(task_a, Task)
 
         # Flip to public so Bob can read it.
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx_alice,
             task_id=task_a.id,
             request=UpdateTaskRequest(visibility="public"),
@@ -2359,7 +2359,7 @@ async def test_tasks_search_enforces_visibility_public(_t5_engine: Any) -> None:
         assert updated.visibility == "public"
 
         # Bob searches — Alice's public task IS visible.
-        results = await tasks_tools.tasks_search(ctx_bob, query="alice-public-body")
+        results = await tasks_tools.session_buddy_tasks_search(ctx_bob, query="alice-public-body")
 
     assert any(t.id == task_a.id for t in results), (
         f"User B must see Alice's public task; got {[t.id for t in results]!r}"
@@ -2404,11 +2404,11 @@ async def test_tasks_user_team_visibility_persists(_t5_engine: Any) -> None:
         ),
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(visibility="team"),
@@ -2450,7 +2450,7 @@ async def test_tasks_search_warns_when_a_task_reflection_is_unreadable(
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="body", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="body", tags=["task"])
         assert isinstance(created, Task)
 
     engine = tasks_storage.get_engine()
@@ -2469,7 +2469,7 @@ async def test_tasks_search_warns_when_a_task_reflection_is_unreadable(
         patch.object(tasks_tools, "search_reflections", new=search_mock),
         caplog.at_level(logging.WARNING),
     ):
-        results = await tasks_tools.tasks_search(ctx, query="body")
+        results = await tasks_tools.session_buddy_tasks_search(ctx, query="body")
 
     assert results == []
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
@@ -2514,14 +2514,14 @@ async def test_tasks_history_returns_empty_when_no_history(_t5_engine: Any) -> N
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="x",
             tags=["task"],
         )
         assert isinstance(created, Task)
 
-        history = await tasks_tools.tasks_history(ctx, task_id=created.id)
+        history = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id)
 
     assert isinstance(history, TaskHistoryResult)
     assert history.items == []
@@ -2560,7 +2560,7 @@ async def test_tasks_history_returns_update_diff_events(_t5_engine: Any) -> None
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="x",
             tags=["task", "priority:normal"],
@@ -2568,13 +2568,13 @@ async def test_tasks_history_returns_update_diff_events(_t5_engine: Any) -> None
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        await tasks_tools.tasks_update(
+        await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
         )
 
-        history = await tasks_tools.tasks_history(ctx, task_id=created.id)
+        history = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id)
 
     assert isinstance(history, TaskHistoryResult)
     # Filter to the priority event (T6 also emits an updated_at event).
@@ -2624,25 +2624,25 @@ async def test_tasks_history_paginates_with_k_and_cursor(_t5_engine: Any) -> Non
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
         # 5 content updates — each emits TWO diff entries (the content field
         # + the always-changing server-set updated_at), so 10 total entries.
         for i in range(5):
             tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-            await tasks_tools.tasks_update(
+            await tasks_tools.session_buddy_tasks_update(
                 ctx,
                 task_id=created.id,
                 request=UpdateTaskRequest(content=f"v{i}"),
             )
 
         # Page 1
-        p1 = await tasks_tools.tasks_history(ctx, task_id=created.id, k=4)
+        p1 = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id, k=4)
         assert len(p1.items) == 4
         assert p1.next_cursor is not None
         # Page 2
-        p2 = await tasks_tools.tasks_history(
+        p2 = await tasks_tools.session_buddy_tasks_history(
             ctx,
             task_id=created.id,
             k=4,
@@ -2651,7 +2651,7 @@ async def test_tasks_history_paginates_with_k_and_cursor(_t5_engine: Any) -> Non
         assert len(p2.items) == 4
         assert p2.next_cursor is not None
         # Page 3 (final)
-        p3 = await tasks_tools.tasks_history(
+        p3 = await tasks_tools.session_buddy_tasks_history(
             ctx,
             task_id=created.id,
             k=4,
@@ -2693,7 +2693,7 @@ async def test_tasks_history_actor_is_server_set_not_spoofed(_t5_engine: Any) ->
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        created = await tasks_tools.tasks_create(
+        created = await tasks_tools.session_buddy_tasks_create(
             ctx,
             content="x",
             tags=["task", "priority:normal"],
@@ -2701,13 +2701,13 @@ async def test_tasks_history_actor_is_server_set_not_spoofed(_t5_engine: Any) ->
         assert isinstance(created, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        await tasks_tools.tasks_update(
+        await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
         )
 
-        history = await tasks_tools.tasks_history(ctx, task_id=created.id)
+        history = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id)
 
     assert isinstance(history, TaskHistoryResult)
     assert history.items, "expected at least one history event"
@@ -2740,18 +2740,18 @@ async def test_tasks_history_enforces_visibility_404(_t5_engine: Any) -> None:
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         tasks_tools._create_rate_limiter = RateLimiter(limit=60, window_seconds=60)
-        task_a = await tasks_tools.tasks_create(ctx_alice, content="x", tags=["task"])
+        task_a = await tasks_tools.session_buddy_tasks_create(ctx_alice, content="x", tags=["task"])
         assert isinstance(task_a, Task)
 
         tasks_tools._update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
-        await tasks_tools.tasks_update(
+        await tasks_tools.session_buddy_tasks_update(
             ctx_alice,
             task_id=task_a.id,
             request=UpdateTaskRequest(priority="high"),
         )
 
         # Bob requests Alice's task history — 404 (not 403, no info leak).
-        result = await tasks_tools.tasks_history(ctx_bob, task_id=task_a.id)
+        result = await tasks_tools.session_buddy_tasks_history(ctx_bob, task_id=task_a.id)
 
     assert isinstance(result, dict)
     assert result.get("status") == "error"
@@ -2765,7 +2765,7 @@ async def test_tasks_history_returns_404_for_unknown_id(_t5_engine: Any) -> None
 
     ctx = _make_ctx({"user_email": "les@example.com"})
 
-    result = await tasks_tools.tasks_history(
+    result = await tasks_tools.session_buddy_tasks_history(
         ctx,
         task_id="t-0123456789abcdef0123456789abcdef",
     )
@@ -2782,7 +2782,7 @@ async def test_tasks_history_validates_id_format(_t5_engine: Any) -> None:
 
     ctx = _make_ctx({"user_email": "les@example.com"})
 
-    result = await tasks_tools.tasks_history(ctx, task_id="not-a-uuid")
+    result = await tasks_tools.session_buddy_tasks_history(ctx, task_id="not-a-uuid")
 
     assert isinstance(result, dict)
     assert result.get("status") == "error"
@@ -2809,7 +2809,7 @@ async def test_tasks_history_reads_history_from_the_reflection_row(
         patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
         patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="body", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="body", tags=["task"])
         assert isinstance(created, Task)
 
     # The reflection row carries the history; the sidecar blob (written at
@@ -2845,7 +2845,7 @@ async def test_tasks_history_reads_history_from_the_reflection_row(
     with patch.object(
         tasks_tools, "_read_reflection", new=AsyncMock(side_effect=_read)
     ):
-        history = await tasks_tools.tasks_history(ctx, task_id=created.id)
+        history = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id)
 
     assert isinstance(history, TaskHistoryResult), (
         f"Expected TaskHistoryResult, got {history!r}"
@@ -2897,7 +2897,7 @@ async def test_the_update_writes_the_authoritative_store_before_the_fallback(
             ),
         ),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
     calls: list[str] = []
@@ -2929,7 +2929,7 @@ async def test_the_update_writes_the_authoritative_store_before_the_fallback(
             ),
         ),
     ):
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(visibility="team"),
@@ -2969,7 +2969,7 @@ async def test_a_failing_fallback_write_leaves_the_authoritative_copy_current(
             ),
         ),
     ):
-        created = await tasks_tools.tasks_create(ctx, content="x", tags=["task"])
+        created = await tasks_tools.session_buddy_tasks_create(ctx, content="x", tags=["task"])
         assert isinstance(created, Task)
 
     mirrored: list[dict[str, Any]] = []
@@ -3000,7 +3000,7 @@ async def test_a_failing_fallback_write_leaves_the_authoritative_copy_current(
         ),
         pytest.raises(RuntimeError, match="sidecar write failed"),
     ):
-        await tasks_tools.tasks_update(
+        await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(visibility="team"),

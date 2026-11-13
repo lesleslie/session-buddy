@@ -101,7 +101,7 @@ async def list_workflow_patterns(
 
 
 @_get_mcp().tool()
-async def get_skill_details(skill_name: str) -> dict[str, t.Any]:
+async def session_buddy_get_skill_details(skill_name: str) -> dict[str, t.Any]:
     """Get detailed information about a specific skill."""
     engine = get_intelligence_engine()
     await engine.initialize()
@@ -134,7 +134,7 @@ async def get_skill_details(skill_name: str) -> dict[str, t.Any]:
 
 
 @_get_mcp().tool()
-async def invoke_skill(
+async def session_buddy_invoke_skill(
     skill_name: str, context: dict[str, t.Any] | None = None
 ) -> dict[str, t.Any]:
     """Invoke a learned skill to get workflow guidance."""
@@ -157,7 +157,7 @@ async def invoke_skill(
 
 
 @_get_mcp().tool()
-async def suggest_improvements(
+async def session_buddy_suggest_improvements(
     current_session: dict[str, t.Any] | None = None,
 ) -> dict[str, t.Any]:
     """Get proactive workflow improvement suggestions based on learned skills."""
@@ -200,7 +200,9 @@ async def suggest_improvements(
 
 
 @_get_mcp().tool()
-async def trigger_learning(checkpoint_data: dict[str, t.Any]) -> dict[str, t.Any]:
+async def session_buddy_trigger_learning(
+    checkpoint_data: dict[str, t.Any],
+) -> dict[str, t.Any]:
     """Manually trigger learning from a checkpoint."""
     engine = get_intelligence_engine()
     await engine.initialize()
@@ -241,7 +243,7 @@ async def trigger_learning(checkpoint_data: dict[str, t.Any]) -> dict[str, t.Any
 
 
 @_get_mcp().tool()
-async def get_intelligence_stats() -> dict[str, t.Any]:
+async def session_buddy_get_intelligence_stats() -> dict[str, t.Any]:
     """Get statistics about the intelligence system."""
     engine = get_intelligence_engine()
     await engine.initialize()
@@ -290,7 +292,7 @@ async def get_intelligence_stats() -> dict[str, t.Any]:
 
 
 @_get_mcp().tool()
-async def capture_successful_pattern(
+async def session_buddy_capture_successful_pattern(
     pattern_type: str,
     project_id: str,
     context: dict[str, t.Any],
@@ -350,7 +352,7 @@ async def capture_successful_pattern(
 
 
 @_get_mcp().tool()
-async def search_similar_patterns(
+async def session_buddy_search_similar_patterns(
     current_context: dict[str, t.Any],
     pattern_type: str | None = None,
     threshold: float = 0.75,
@@ -414,7 +416,7 @@ async def search_similar_patterns(
 
 
 @_get_mcp().tool()
-async def apply_pattern(
+async def session_buddy_apply_pattern(
     pattern_id: str,
     applied_to_project: str,
     applied_context: dict[str, t.Any],
@@ -436,7 +438,7 @@ async def apply_pattern(
         return {
             "success": False,
             "error": f"Pattern '{pattern_id}' not found",
-            "hint": "Use search_similar_patterns() to find valid pattern IDs",
+            "hint": "Use session_buddy_search_similar_patterns() to find valid pattern IDs",
         }
 
     try:
@@ -468,7 +470,7 @@ async def apply_pattern(
 
 
 @_get_mcp().tool()
-async def rate_pattern_outcome(
+async def session_buddy_rate_pattern_outcome(
     application_id: str,
     outcome: str,
     feedback: str | None = None,

@@ -2,22 +2,22 @@
   "commands": [
     {
       "description": "Trigger a Session-Buddy checkpoint via the MCP server.",
-      "mcp_tool": "mcp__session_buddy__checkpoint",
+      "mcp_tool": "mcp__session_buddy__session_buddy_checkpoint",
       "name": "checkpoint"
     },
     {
       "description": "Quick-search Session-Buddy memory by concept.",
-      "mcp_tool": "mcp__session_buddy__quick_search",
+      "mcp_tool": "mcp__session_buddy__session_buddy_quick_search",
       "name": "search"
     },
     {
       "description": "Store a reflection in Session-Buddy.",
-      "mcp_tool": "mcp__session_buddy__store_reflection",
+      "mcp_tool": "mcp__session_buddy__session_buddy_store_reflection",
       "name": "store"
     },
     {
       "description": "Trigger the Conscious Agent skill distiller.",
-      "mcp_tool": "mcp__session_buddy__distill_skills_now",
+      "mcp_tool": "mcp__session_buddy__session_buddy_distill_skills_now",
       "name": "distill"
     }
   ],

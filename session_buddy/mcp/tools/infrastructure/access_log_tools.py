@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 def register_access_log_tools(mcp: FastMCP) -> None:
     @mcp.tool()
-    async def access_log_stats(
+    async def session_buddy_access_log_stats(
         hours: int = 24,
         top_n: int = 10,
         project: str | None = None,

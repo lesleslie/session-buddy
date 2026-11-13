@@ -252,9 +252,9 @@ If a CI failure shows that the severity-weighted formulas produce wildly differe
 
 ## Wire-up contract (per Bodai `docs/plans/TEMPLATE.md`)
 
-- **Triggered from:** existing user-driven or scheduled calls to `/session-buddy:checkpoint`, the `mcp__session-buddy__checkpoint` MCP tool, and any workflow that calls `calculate_quality_score_v2`.
+- **Triggered from:** existing user-driven or scheduled calls to `/session-buddy:checkpoint`, the `mcp__session-buddy__session_buddy_checkpoint` MCP tool, and any workflow that calls `calculate_quality_score_v2`.
 - **Returns to / updates:** `quality_metrics` rows in `crackerjack_integration.db`. `CodeQualityScore` instances in any caller that holds the dataclass. Recommendation strings in `_generate_recommendations_v2` if it reads the new `"missing": True` flag.
-- **Demonstrable by:** running `mcp__crackerjack__crackerjack_run("check", ai_agent_mode=False)` against `session-buddy` then `mcp__session-buddy__checkpoint(working_directory="/Users/les/Projects/session-buddy")` and verifying the score breakdown shows severity-tier detail in `details["lint_severity_breakdown"]` / `["security_severity_breakdown"]` / `["complexity_weighted_avg"]`.
+- **Demonstrable by:** running `mcp__crackerjack__crackerjack_run("check", ai_agent_mode=False)` against `session-buddy` then `mcp__session-buddy__session_buddy_checkpoint(working_directory="/Users/les/Projects/session-buddy")` and verifying the score breakdown shows severity-tier detail in `details["lint_severity_breakdown"]` / `["security_severity_breakdown"]` / `["complexity_weighted_avg"]`.
 - **Rollback signal:** see "Rollback signal" section above.
 - **Observability added:** three new keys appear in `CodeQualityScore.details`: `lint_severity_breakdown`, `security_severity_breakdown`, `complexity_weighted_avg`. Existing keys preserved.
 

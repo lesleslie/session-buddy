@@ -21,8 +21,8 @@ uv run session-buddy server start
 
 # Create your first session (20 seconds)
 # Note: `session-buddy` itself doesn't create sessions — that's an MCP tool.
-# Use the MCP interface (mcp__session-buddy__start, mcp__session-buddy__checkpoint,
-# mcp__session-buddy__end) or the programmatic API
+# Use the MCP interface (mcp__session-buddy__session_buddy_start, mcp__session-buddy__session_buddy_checkpoint,
+# mcp__session-buddy__session_buddy_end) or the programmatic API
 # (session_buddy.reflection.ReflectionDatabase).
 
 # List all sessions (analytics subcommand)
@@ -51,18 +51,18 @@ ______________________________________________________________________
 
 # Store a reflection (30 seconds)
 # Note: `session-buddy` doesn't have a `store-reflection` CLI subcommand.
-# Use the MCP tool `mcp__session-buddy__store_reflection` (or call
+# Use the MCP tool `mcp__session-buddy__session_buddy_store_reflection` (or call
 # `session_buddy.reflection.ReflectionDatabase.store(...)` programmatically).
 
 # Search across sessions (1 minute)
 # Note: `session-buddy` doesn't have a `search` CLI subcommand.
-# Use the MCP tools `mcp__session-buddy__quick_search`,
-# `mcp__session-buddy__search_summary`, or
-# `mcp__session-buddy__search_by_concept`.
+# Use the MCP tools `mcp__session-buddy__session_buddy_quick_search`,
+# `mcp__session-buddy__session_buddy_search_summary`, or
+# `mcp__session-buddy__session_buddy_search_by_concept`.
 
 # View reflection statistics
 # Note: `session-buddy` doesn't have a `reflection-stats` CLI subcommand.
-# Use the MCP tool `mcp__session-buddy__reflection_stats`.
+# Use the MCP tool `mcp__session-buddy__session_buddy_reflection_stats`.
 ```
 
 **What you learned**: `session-buddy` is a CLI for server lifecycle and analytics. Session management, reflections, and search are exposed as MCP tools (the `mcp__session-buddy__*` namespace), not as CLI subcommands. Use the MCP tools directly, or call the underlying Python API (`session_buddy.reflection.ReflectionDatabase`).
@@ -91,7 +91,7 @@ session-buddy health
 
 # Search across all projects in group (1 minute)
 # Note: `session-buddy` doesn't have a `search-across-projects` CLI subcommand.
-# Use the MCP tool `mcp__session-buddy__search_by_concept` (or call the
+# Use the MCP tool `mcp__session-buddy__session_buddy_search_by_concept` (or call the
 # programmatic API).
 
 # Export session data (30 seconds)
@@ -123,8 +123,8 @@ uv run session-buddy server start
 
 # Find patterns across sessions (2 minutes)
 # Note: `session-buddy` doesn't have a `find-patterns` CLI subcommand.
-# Use the MCP tool `mcp__session-buddy__search_by_concept` or
-# `mcp__session-buddy__quick_search` instead.
+# Use the MCP tool `mcp__session-buddy__session_buddy_search_by_concept` or
+# `mcp__session-buddy__session_buddy_quick_search` instead.
 
 # Get insights dashboard (1 minute)
 # Note: `session-buddy` doesn't have an `insights-dashboard` CLI subcommand.
@@ -204,7 +204,7 @@ uv run session-buddy analytics sessions --days 30
 
 # Verify reflection storage
 # Note: `session-buddy` doesn't have a `reflection-stats` CLI subcommand.
-# Use the MCP tool `mcp__session-buddy__reflection_stats` instead.
+# Use the MCP tool `mcp__session-buddy__session_buddy_reflection_stats` instead.
 ```
 
 **Problem**: "Analytics not working"

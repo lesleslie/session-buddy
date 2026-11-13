@@ -122,7 +122,7 @@ def register_prometheus_metrics_tools(mcp: FastMCP) -> None:
         logger.warning("Prometheus metrics not available, skipping tool registration")
 
         @mcp.tool()
-        async def get_prometheus_metrics() -> str:
+        async def session_buddy_get_prometheus_metrics() -> str:
             """Get Prometheus metrics (not available).
 
             Returns error message indicating metrics are not available.
@@ -131,7 +131,7 @@ def register_prometheus_metrics_tools(mcp: FastMCP) -> None:
     else:
 
         @mcp.tool()
-        async def get_prometheus_metrics() -> str:
+        async def session_buddy_get_prometheus_metrics() -> str:
             """Export all Session-Buddy metrics in Prometheus text format.
 
             The output combines the session-tracking metrics
@@ -158,7 +158,7 @@ def register_prometheus_metrics_tools(mcp: FastMCP) -> None:
                 return "# Error exporting metrics: see server logs"
 
     @mcp.tool()
-    async def list_session_metrics() -> dict[str, Any]:
+    async def session_buddy_list_session_metrics() -> dict[str, Any]:
         """List all available session metrics with descriptions."""
         return {
             "session_lifecycle_metrics": {
@@ -234,7 +234,7 @@ def register_prometheus_metrics_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    async def get_metrics_summary() -> dict[str, Any]:
+    async def session_buddy_get_metrics_summary() -> dict[str, Any]:
         """Get summary statistics of session metrics."""
         try:
             metrics = get_metrics()

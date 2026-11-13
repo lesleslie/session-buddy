@@ -339,8 +339,8 @@ class TestWorkflowMetricsTools:
         register_workflow_metrics_tools(mock_server)
 
         # Verify tools were registered
-        assert "get_workflow_metrics" in mock_server._registered_tools
-        assert "get_session_analytics" in mock_server._registered_tools
+        assert "session_buddy_get_workflow_metrics" in mock_server._registered_tools
+        assert "session_buddy_get_session_analytics" in mock_server._registered_tools
 
     def test_workflow_metrics_help_prompt(self, mock_server: MagicMock) -> None:
         """Should register help prompt for workflow metrics."""

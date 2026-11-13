@@ -18,12 +18,12 @@ import pytest
 
 from session_buddy.mcp.tools.skills.phase4_tools import (
     register_phase4_tools,
-    get_real_time_metrics,
-    detect_anomalies,
-    get_skill_trend,
-    get_collaborative_recommendations,
-    get_community_baselines,
-    get_skill_dependencies,
+    session_buddy_get_real_time_metrics,
+    session_buddy_detect_anomalies,
+    session_buddy_get_skill_trend,
+    session_buddy_get_collaborative_recommendations,
+    session_buddy_get_community_baselines,
+    session_buddy_get_skill_dependencies,
 )
 
 
@@ -77,7 +77,7 @@ class TestGetRealTimeMetrics:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_real_time_metrics(limit=10, time_window_hours=1.0)
+            result = await session_buddy_get_real_time_metrics(limit=10, time_window_hours=1.0)
 
         assert result["success"] is True
         assert len(result["top_skills"]) == 2
@@ -93,7 +93,7 @@ class TestGetRealTimeMetrics:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_real_time_metrics(limit=5, time_window_hours=24.0)
+            result = await session_buddy_get_real_time_metrics(limit=5, time_window_hours=24.0)
 
         mock_storage.get_real_time_metrics.assert_called_once_with(
             limit=5, time_window_hours=24.0
@@ -110,7 +110,7 @@ class TestGetRealTimeMetrics:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_real_time_metrics(limit=10)
+            result = await session_buddy_get_real_time_metrics(limit=10)
 
         assert result["success"] is True
         assert result["top_skills"] == []
@@ -123,7 +123,7 @@ class TestGetRealTimeMetrics:
             "session_buddy.storage.skills_storage.get_storage",
             side_effect=Exception("Database connection failed"),
         ):
-            result = await get_real_time_metrics()
+            result = await session_buddy_get_real_time_metrics()
 
         assert result["success"] is False
         assert result["top_skills"] == []
@@ -162,7 +162,7 @@ class TestDetectAnomalies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await detect_anomalies(threshold=2.0, time_window_hours=24.0)
+            result = await session_buddy_detect_anomalies(threshold=2.0, time_window_hours=24.0)
 
         assert result["success"] is True
         assert len(result["anomalies"]) == 2
@@ -177,7 +177,7 @@ class TestDetectAnomalies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await detect_anomalies(threshold=2.5, time_window_hours=48.0)
+            result = await session_buddy_detect_anomalies(threshold=2.5, time_window_hours=48.0)
 
         mock_storage.detect_anomalies.assert_called_once_with(
             threshold=2.5, time_window_hours=48.0
@@ -194,7 +194,7 @@ class TestDetectAnomalies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await detect_anomalies(threshold=3.0)
+            result = await session_buddy_detect_anomalies(threshold=3.0)
 
         assert result["success"] is True
         assert result["anomalies"] == []
@@ -207,7 +207,7 @@ class TestDetectAnomalies:
             "session_buddy.storage.skills_storage.get_storage",
             side_effect=Exception("Analysis error"),
         ):
-            result = await detect_anomalies()
+            result = await session_buddy_detect_anomalies()
 
         assert result["success"] is False
         assert result["anomalies"] == []
@@ -249,7 +249,7 @@ class TestGetSkillTrend:
                 "session_buddy.analytics.time_series.TimeSeriesAnalyzer",
                 return_value=mock_analyzer,
             ):
-                result = await get_skill_trend("pytest-run", days=7)
+                result = await session_buddy_get_skill_trend("pytest-run", days=7)
 
         assert result["success"] is True
         assert result["skill_name"] == "pytest-run"
@@ -275,7 +275,7 @@ class TestGetSkillTrend:
                 "session_buddy.analytics.time_series.TimeSeriesAnalyzer",
                 return_value=mock_analyzer,
             ):
-                result = await get_skill_trend("coverage-report", days=30)
+                result = await session_buddy_get_skill_trend("coverage-report", days=30)
 
         assert result["success"] is True
         assert result["trend"] == "declining"
@@ -296,7 +296,7 @@ class TestGetSkillTrend:
                 "session_buddy.analytics.time_series.TimeSeriesAnalyzer",
                 return_value=mock_analyzer,
             ):
-                result = await get_skill_trend("ruff-check", days=7)
+                result = await session_buddy_get_skill_trend("ruff-check", days=7)
 
         assert result["success"] is True
         assert result["trend"] == "stable"
@@ -315,7 +315,7 @@ class TestGetSkillTrend:
                 "session_buddy.analytics.time_series.TimeSeriesAnalyzer",
                 return_value=mock_analyzer,
             ):
-                result = await get_skill_trend("new-skill", days=90)
+                result = await session_buddy_get_skill_trend("new-skill", days=90)
 
         assert result["success"] is True
         assert result["trend"] == "insufficient_data"
@@ -331,7 +331,7 @@ class TestGetSkillTrend:
                 "session_buddy.analytics.time_series.TimeSeriesAnalyzer",
                 side_effect=Exception("Analysis engine error"),
             ):
-                result = await get_skill_trend("pytest-run")
+                result = await session_buddy_get_skill_trend("pytest-run")
 
         assert result["success"] is False
         assert result["skill_name"] == "pytest-run"
@@ -385,7 +385,7 @@ class TestGetCollaborativeRecommendations:
                 "session_buddy.analytics.collaborative_filtering.get_collaborative_engine",
                 return_value=mock_engine,
             ):
-                result = await get_collaborative_recommendations("user-123", limit=5)
+                result = await session_buddy_get_collaborative_recommendations("user-123", limit=5)
 
         assert result["success"] is True
         assert result["user_id"] == "user-123"
@@ -418,7 +418,7 @@ class TestGetCollaborativeRecommendations:
                 "session_buddy.analytics.collaborative_filtering.get_collaborative_engine",
                 return_value=mock_engine,
             ):
-                result = await get_collaborative_recommendations("new-user", limit=5)
+                result = await session_buddy_get_collaborative_recommendations("new-user", limit=5)
 
         assert result["success"] is True
         assert len(result["recommendations"]) == 1
@@ -437,7 +437,7 @@ class TestGetCollaborativeRecommendations:
                 "session_buddy.analytics.collaborative_filtering.get_collaborative_engine",
                 side_effect=Exception("Collaborative engine error"),
             ):
-                result = await get_collaborative_recommendations("user-123")
+                result = await session_buddy_get_collaborative_recommendations("user-123")
 
         assert result["success"] is False
         assert result["user_id"] == "user-123"
@@ -477,7 +477,7 @@ class TestGetCommunityBaselines:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_community_baselines(limit=20)
+            result = await session_buddy_get_community_baselines(limit=20)
 
         assert result["success"] is True
         assert len(result["baselines"]) == 2
@@ -493,7 +493,7 @@ class TestGetCommunityBaselines:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_community_baselines(limit=1)
+            result = await session_buddy_get_community_baselines(limit=1)
 
         assert result["success"] is True
         assert len(result["baselines"]) == 1
@@ -508,7 +508,7 @@ class TestGetCommunityBaselines:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_community_baselines()
+            result = await session_buddy_get_community_baselines()
 
         assert result["success"] is True
         assert result["baselines"] == []
@@ -521,7 +521,7 @@ class TestGetCommunityBaselines:
             "session_buddy.storage.skills_storage.get_storage",
             side_effect=Exception("Database error"),
         ):
-            result = await get_community_baselines()
+            result = await session_buddy_get_community_baselines()
 
         assert result["success"] is False
         assert result["baselines"] == []
@@ -564,7 +564,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_skill_dependencies("pytest-run", limit=10, min_lift=1.5)
+            result = await session_buddy_get_skill_dependencies("pytest-run", limit=10, min_lift=1.5)
 
         assert result["success"] is True
         assert result["skill_name"] == "pytest-run"
@@ -596,7 +596,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_skill_dependencies("pytest-run")
+            result = await session_buddy_get_skill_dependencies("pytest-run")
 
         deps = result["dependencies"]
         assert deps[0]["relationship_type"] == "very_strong_positive"
@@ -616,7 +616,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_skill_dependencies("pytest-run", limit=2)
+            result = await session_buddy_get_skill_dependencies("pytest-run", limit=2)
 
         assert len(result["dependencies"]) == 2
 
@@ -635,7 +635,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_skill_dependencies("unused-skill")
+            result = await session_buddy_get_skill_dependencies("unused-skill")
 
         assert result["success"] is True
         assert result["dependencies"] == []
@@ -653,7 +653,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            result = await get_skill_dependencies("pytest-run")
+            result = await session_buddy_get_skill_dependencies("pytest-run")
 
         assert result["success"] is False
         assert result["skill_name"] == "pytest-run"
@@ -672,7 +672,7 @@ class TestGetSkillDependencies:
             "session_buddy.storage.skills_storage.get_storage",
             return_value=mock_storage,
         ):
-            await get_skill_dependencies("pytest-run", min_lift=2.0)
+            await session_buddy_get_skill_dependencies("pytest-run", min_lift=2.0)
 
         mock_storage.update_skill_dependencies.assert_called_once_with(min_co_occurrence=3)
 
@@ -683,12 +683,12 @@ class TestPhase4ToolsIntegration:
     def test_all_functions_are_async(self):
         """Verify all tool functions are async functions."""
         async_functions = [
-            get_real_time_metrics,
-            detect_anomalies,
-            get_skill_trend,
-            get_collaborative_recommendations,
-            get_community_baselines,
-            get_skill_dependencies,
+            session_buddy_get_real_time_metrics,
+            session_buddy_detect_anomalies,
+            session_buddy_get_skill_trend,
+            session_buddy_get_collaborative_recommendations,
+            session_buddy_get_community_baselines,
+            session_buddy_get_skill_dependencies,
         ]
         for func in async_functions:
             import inspect
@@ -701,12 +701,12 @@ class TestPhase4ToolsIntegration:
         import inspect
 
         for func in [
-            get_real_time_metrics,
-            detect_anomalies,
-            get_skill_trend,
-            get_collaborative_recommendations,
-            get_community_baselines,
-            get_skill_dependencies,
+            session_buddy_get_real_time_metrics,
+            session_buddy_detect_anomalies,
+            session_buddy_get_skill_trend,
+            session_buddy_get_collaborative_recommendations,
+            session_buddy_get_community_baselines,
+            session_buddy_get_skill_dependencies,
         ]:
             sig = inspect.signature(func)
             # Verify they have return annotation
@@ -716,12 +716,12 @@ class TestPhase4ToolsIntegration:
     async def test_all_functions_handle_exceptions_gracefully(self):
         """Test that all functions handle exceptions and return error dicts."""
         functions_to_test = [
-            (get_real_time_metrics, {}),
-            (detect_anomalies, {}),
-            (get_skill_trend, {"skill_name": "test"}),
-            (get_collaborative_recommendations, {"user_id": "test"}),
-            (get_community_baselines, {}),
-            (get_skill_dependencies, {"skill_name": "test"}),
+            (session_buddy_get_real_time_metrics, {}),
+            (session_buddy_detect_anomalies, {}),
+            (session_buddy_get_skill_trend, {"skill_name": "test"}),
+            (session_buddy_get_collaborative_recommendations, {"user_id": "test"}),
+            (session_buddy_get_community_baselines, {}),
+            (session_buddy_get_skill_dependencies, {"skill_name": "test"}),
         ]
 
         for func, kwargs in functions_to_test:

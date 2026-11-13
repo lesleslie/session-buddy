@@ -26,7 +26,7 @@ def register_workflow_metrics_tools(server: Any) -> None:
     """
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_workflow_metrics(
+    async def session_buddy_get_workflow_metrics(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Get comprehensive workflow metrics."""
@@ -57,7 +57,7 @@ def register_workflow_metrics_tools(server: Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_session_analytics(
+    async def session_buddy_get_session_analytics(
         limit: int = 20, sort_by: str = "duration"
     ) -> dict[str, t.Any]:
         """Get detailed session-level analytics."""

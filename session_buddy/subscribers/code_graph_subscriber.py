@@ -293,7 +293,7 @@ def _register_code_graph_storage_tool(mcp: Any) -> None:
     """Register code graph storage tool."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def store_code_graph_from_mahavishnu(
+    async def session_buddy_store_code_graph_from_mahavishnu(
         repo_path: str,
         commit_hash: str,
         indexed_at: str,
@@ -453,7 +453,7 @@ def _register_code_graph_retrieval_tool(mcp: Any) -> None:
     """Register code graph retrieval tool."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def get_code_graph(
+    async def session_buddy_get_code_graph(
         repo_path: str,
         commit_hash: str,
     ) -> dict[str, Any]:
@@ -516,7 +516,7 @@ def _register_code_graph_list_tool(mcp: Any) -> None:
     """Register code graph listing tool."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def list_code_graphs(
+    async def session_buddy_list_code_graphs(
         repo_path: str | None = None,
         limit: int = 100,
     ) -> dict[str, Any]:
@@ -572,7 +572,7 @@ def _register_code_call_chain_tool(mcp: Any) -> None:
     """Register the code_call_chain query tool."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def code_call_chain(
+    async def session_buddy_code_call_chain(
         symbol_name: str,
         direction: str = "both",
         max_depth: int = 5,
@@ -675,7 +675,7 @@ def _register_code_impact_analysis_tool(mcp: Any) -> None:
     """Register the code_impact_analysis query tool."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def code_impact_analysis(
+    async def session_buddy_code_impact_analysis(
         symbol_name: str,
         repo_path: str | None = None,
         include_indirect: bool = True,

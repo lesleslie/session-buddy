@@ -501,8 +501,8 @@ class TestRegister:
         )
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        assert "get_workflow_metrics" in server.tools
-        assert "get_session_analytics" in server.tools
+        assert "session_buddy_get_workflow_metrics" in server.tools
+        assert "session_buddy_get_session_analytics" in server.tools
         assert "workflow_metrics_help" in server.prompts
 
 
@@ -526,7 +526,7 @@ class TestGetWorkflowMetrics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_workflow_metrics"]()
+        result = await server.tools["session_buddy_get_workflow_metrics"]()
         assert result["success"] is True
         assert result["total_sessions"] == 10
         # Insights present when total_sessions > 0.
@@ -548,7 +548,7 @@ class TestGetWorkflowMetrics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_workflow_metrics"]()
+        result = await server.tools["session_buddy_get_workflow_metrics"]()
         assert result["success"] is True
         # No insights key when total_sessions == 0.
         assert "insights" not in result
@@ -566,7 +566,7 @@ class TestGetWorkflowMetrics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        await server.tools["get_workflow_metrics"](
+        await server.tools["session_buddy_get_workflow_metrics"](
             project_path="/my/proj", days_back=7
         )
         engine.get_workflow_metrics.assert_awaited_once_with(
@@ -590,7 +590,7 @@ class TestGetWorkflowMetrics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_workflow_metrics"]()
+        result = await server.tools["session_buddy_get_workflow_metrics"]()
         assert result["success"] is False
         assert result["error"] == "engine_failure"
         assert "Failed to retrieve workflow metrics" in result["message"]
@@ -621,7 +621,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         assert result["success"] is True
         assert result["total_analyzed"] == 5
         assert len(result["sessions"]) == 1
@@ -648,7 +648,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         session = result["sessions"][0]
         assert session["started_at"] is None
         assert session["ended_at"] is None
@@ -665,7 +665,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         assert result["sessions"][0]["tools_used"] == []
 
     @pytest.mark.asyncio
@@ -679,7 +679,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        await server.tools["get_session_analytics"](
+        await server.tools["session_buddy_get_session_analytics"](
             limit=5, sort_by="quality"
         )
         # The first execute call uses sort_column "avg_quality".
@@ -697,7 +697,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        await server.tools["get_session_analytics"](
+        await server.tools["session_buddy_get_session_analytics"](
             limit=5, sort_by="commits"
         )
         first_sql = store._get_conn().execute.call_args_list[0][0][0]
@@ -714,7 +714,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        await server.tools["get_session_analytics"](
+        await server.tools["session_buddy_get_session_analytics"](
             limit=5, sort_by="checkpoints"
         )
         first_sql = store._get_conn().execute.call_args_list[0][0][0]
@@ -731,7 +731,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        await server.tools["get_session_analytics"](sort_by="bogus")
+        await server.tools["session_buddy_get_session_analytics"](sort_by="bogus")
         first_sql = store._get_conn().execute.call_args_list[0][0][0]
         # Unknown sort_by falls through to duration_minutes default.
         assert "ORDER BY duration_minutes DESC" in first_sql
@@ -748,7 +748,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         assert result["total_analyzed"] == 0
 
     @pytest.mark.asyncio
@@ -762,7 +762,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         assert result["sessions"] == []
         # The aggregate insight generator returns ["No sessions analyzed"].
         assert result["insights"] == ["No sessions analyzed"]
@@ -778,7 +778,7 @@ class TestGetSessionAnalytics:
 
         server = _FakeServer()
         register_workflow_metrics_tools(server)
-        result = await server.tools["get_session_analytics"]()
+        result = await server.tools["session_buddy_get_session_analytics"]()
         assert result["success"] is False
         assert result["error"] == "engine_failure"
         assert "Failed to retrieve session analytics" in result["message"]

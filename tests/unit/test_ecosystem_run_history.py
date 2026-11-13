@@ -183,20 +183,20 @@ class TestAggregateRunHistory:
 class TestRegisterEcosystemRunHistoryTools:
     def test_tool_registered(self) -> None:
         app = _registered_app()
-        assert "ecosystem_run_history" in app.registered
+        assert "session_buddy_ecosystem_run_history" in app.registered
 
     def test_tool_is_coroutine(self) -> None:
         app = _registered_app()
         import inspect
 
-        assert inspect.iscoroutinefunction(app.registered["ecosystem_run_history"])
+        assert inspect.iscoroutinefunction(app.registered["session_buddy_ecosystem_run_history"])
 
 
 class TestToolInvocation:
     @pytest.mark.asyncio
     async def test_basic_invocation_returns_json(self) -> None:
         app = _registered_app()
-        fn = app.registered["ecosystem_run_history"]
+        fn = app.registered["session_buddy_ecosystem_run_history"]
         out = await fn(workflow_id="10633f68-279a-4bcc-8c7b-634d870f71c8")
         payload = json.loads(out)
         assert payload["workflow_id"] == "10633f68-279a-4bcc-8c7b-634d870f71c8"
@@ -207,7 +207,7 @@ class TestToolInvocation:
     @pytest.mark.asyncio
     async def test_invalid_workflow_id_returns_error_envelope(self) -> None:
         app = _registered_app()
-        fn = app.registered["ecosystem_run_history"]
+        fn = app.registered["session_buddy_ecosystem_run_history"]
         out = await fn(workflow_id="bad;injection")
         payload = json.loads(out)
         assert payload["success"] is False
@@ -216,7 +216,7 @@ class TestToolInvocation:
     @pytest.mark.asyncio
     async def test_invalid_scope_returns_error_envelope(self) -> None:
         app = _registered_app()
-        fn = app.registered["ecosystem_run_history"]
+        fn = app.registered["session_buddy_ecosystem_run_history"]
         out = await fn(workflow_id="abc-123", scope="bogus")
         payload = json.loads(out)
         assert payload["success"] is False
@@ -225,7 +225,7 @@ class TestToolInvocation:
     @pytest.mark.asyncio
     async def test_scope_filter_applied(self) -> None:
         app = _registered_app()
-        fn = app.registered["ecosystem_run_history"]
+        fn = app.registered["session_buddy_ecosystem_run_history"]
         out = await fn(workflow_id="abc-123", scope="akosha")
         payload = json.loads(out)
         assert len(payload["components"]) == 1
@@ -234,7 +234,7 @@ class TestToolInvocation:
     @pytest.mark.asyncio
     async def test_include_steps_returns_step_entries(self) -> None:
         app = _registered_app()
-        fn = app.registered["ecosystem_run_history"]
+        fn = app.registered["session_buddy_ecosystem_run_history"]
         out = await fn(workflow_id="abc-123", scope="akosha", include_steps=True)
         payload = json.loads(out)
         entry = payload["components"][0]

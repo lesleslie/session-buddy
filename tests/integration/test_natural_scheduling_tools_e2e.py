@@ -58,12 +58,12 @@ class TestRegisterNaturalSchedulingTools:
         mcp = _FakeMCP()
         register_natural_scheduling_tools(mcp)
         expected = {
-            "create_reminder",
-            "list_reminders",
-            "list_due_reminders",
-            "cancel_reminder",
-            "execute_reminder",
-            "parse_natural_time",
+            "session_buddy_create_reminder",
+            "session_buddy_list_reminders",
+            "session_buddy_list_due_reminders",
+            "session_buddy_cancel_reminder",
+            "session_buddy_execute_reminder",
+            "session_buddy_parse_natural_time",
         }
         assert expected.issubset(mcp.tools), (
             f"missing tools: {expected - set(mcp.tools)}"
@@ -100,7 +100,7 @@ class TestRegisterNaturalSchedulingTools:
         try:
             mcp = _FakeMCP()
             register_natural_scheduling_tools(mcp)
-            out = await mcp.tools["cancel_reminder"]("rem_abc123")
+            out = await mcp.tools["session_buddy_cancel_reminder"]("rem_abc123")
         finally:
             nst._set_scheduler_for_testing(None)
 
@@ -130,7 +130,7 @@ class TestRegisterNaturalSchedulingTools:
         try:
             mcp = _FakeMCP()
             register_natural_scheduling_tools(mcp)
-            out = await mcp.tools["parse_natural_time"]("tomorrow at 3pm")
+            out = await mcp.tools["session_buddy_parse_natural_time"]("tomorrow at 3pm")
         finally:
             nst._set_parser_for_testing(None)
 
@@ -196,7 +196,7 @@ class TestNaturalSchedulingRoundTrip:
         register_natural_scheduling_tools(mcp)
 
         # --- create_reminder ---
-        create_out = await mcp.tools["create_reminder"](
+        create_out = await mcp.tools["session_buddy_create_reminder"](
             title="real-backing-test",
             time_expression="in 5 minutes",
         )
@@ -212,7 +212,7 @@ class TestNaturalSchedulingRoundTrip:
         reminder_id = create_payload["reminder_id"]
 
         # --- list_reminders sees it ---
-        list_out = await mcp.tools["list_reminders"]()
+        list_out = await mcp.tools["session_buddy_list_reminders"]()
         list_payload = json.loads(list_out)
         assert isinstance(list_payload, list)
         ids_in_list = {r["reminder_id"] for r in list_payload}
@@ -221,7 +221,7 @@ class TestNaturalSchedulingRoundTrip:
         )
 
         # --- list_due_reminders does NOT see it (5 minutes out) ---
-        due_out = await mcp.tools["list_due_reminders"]()
+        due_out = await mcp.tools["session_buddy_list_due_reminders"]()
         due_payload = json.loads(due_out)
         assert isinstance(due_payload, list)
         due_ids = {r["reminder_id"] for r in due_payload}
@@ -240,17 +240,17 @@ class TestNaturalSchedulingRoundTrip:
         register_natural_scheduling_tools(mcp)
 
         # Empty DB → empty list
-        empty_out = await mcp.tools["list_reminders"]()
+        empty_out = await mcp.tools["session_buddy_list_reminders"]()
         empty_payload = json.loads(empty_out)
         assert isinstance(empty_payload, list)
         assert empty_payload == []
 
         # Add two reminders
-        await mcp.tools["create_reminder"](title="t1", time_expression="in 1 hour")
-        await mcp.tools["create_reminder"](title="t2", time_expression="in 2 hours")
+        await mcp.tools["session_buddy_create_reminder"](title="t1", time_expression="in 1 hour")
+        await mcp.tools["session_buddy_create_reminder"](title="t2", time_expression="in 2 hours")
 
         # Non-empty
-        out = await mcp.tools["list_reminders"]()
+        out = await mcp.tools["session_buddy_list_reminders"]()
         payload = json.loads(out)
         assert isinstance(payload, list)
         assert len(payload) == 2
@@ -268,7 +268,7 @@ class TestNaturalSchedulingRoundTrip:
         mcp = _FakeMCP()
         register_natural_scheduling_tools(mcp)
 
-        out = await mcp.tools["list_due_reminders"]()
+        out = await mcp.tools["session_buddy_list_due_reminders"]()
         payload = json.loads(out)
         assert isinstance(payload, list)
         assert payload == []
@@ -288,7 +288,7 @@ class TestNaturalSchedulingRoundTrip:
         register_natural_scheduling_tools(mcp)
 
         # Create reminder to execute
-        create_out = await mcp.tools["create_reminder"](
+        create_out = await mcp.tools["session_buddy_create_reminder"](
             title="to execute",
             time_expression="in 5 minutes",
         )
@@ -298,7 +298,7 @@ class TestNaturalSchedulingRoundTrip:
         # the boolean `executed` field and the reminder_id. Envelope shape
         # is in flux (parallel agent modifying cancel/execute), so do NOT
         # assert other field names.
-        exec_out = await mcp.tools["execute_reminder"](reminder_id=reminder_id)
+        exec_out = await mcp.tools["session_buddy_execute_reminder"](reminder_id=reminder_id)
         exec_payload = json.loads(exec_out)
         assert isinstance(exec_payload, dict)
         assert reminder_id in exec_out, (
@@ -331,7 +331,7 @@ class TestNaturalSchedulingRoundTrip:
         register_natural_scheduling_tools(mcp)
 
         huge = "x" * 300  # > MAX_TITLE_CHARS (200)
-        out = await mcp.tools["create_reminder"](
+        out = await mcp.tools["session_buddy_create_reminder"](
             title=huge,
             time_expression="in 5 minutes",
         )

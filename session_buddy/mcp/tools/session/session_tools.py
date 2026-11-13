@@ -231,7 +231,7 @@ def _create_session_shortcuts() -> dict[str, Any]:
 description: Start session management for current project
 ---
 
-Please use the `mcp__session-buddy__start` tool to initialize session management for the current project.
+Please use the `mcp__session-buddy__session_buddy_start` tool to initialize session management for the current project.
 
 This will:
 1. Set up session tracking for the git repository
@@ -248,7 +248,7 @@ argument-hint: [checkpoint-name]
 description: Create a session checkpoint with progress summary
 ---
 
-Please use the `mcp__session-buddy__checkpoint` tool to create a session checkpoint.
+Please use the `mcp__session-buddy__session_buddy_checkpoint` tool to create a session checkpoint.
 
 This command will:
 1. Create a checkpoint of the current development session
@@ -266,7 +266,7 @@ The tool will analyze the working directory and provide comprehensive quality me
 description: End current session with cleanup and summary
 ---
 
-Please use the `mcp__session-buddy__end` tool to gracefully end the current session.
+Please use the `mcp__session-buddy__session_buddy_end` tool to gracefully end the current session.
 
 This will:
 1. Create a final checkpoint of all work completed
@@ -1142,7 +1142,7 @@ def register_session_tools(mcp_server: FastMCP) -> None:
     """Register all session management tools with the MCP server."""
 
     @mcp_server.tool()
-    async def start(working_directory: str | None = None) -> str:
+    async def session_buddy_start(working_directory: str | None = None) -> str:
         """Initialize Claude session with comprehensive setup including UV dependencies and automation tools."""
         # _start_impl returns (prose, conversation_id); the MCP surface
         # only exposes the prose so callers downstream of FastMCP stay on
@@ -1151,22 +1151,22 @@ def register_session_tools(mcp_server: FastMCP) -> None:
         return prose
 
     @mcp_server.tool()
-    async def checkpoint(working_directory: str | None = None) -> str:
+    async def session_buddy_checkpoint(working_directory: str | None = None) -> str:
         """Perform mid-session quality checkpoint with workflow analysis and optimization recommendations."""
         return await _single_flight_checkpoint(working_directory)
 
     @mcp_server.tool()
-    async def end(working_directory: str | None = None) -> str:
+    async def session_buddy_end(working_directory: str | None = None) -> str:
         """End Claude session with cleanup, learning capture, and handoff file creation."""
         return await _end_impl(working_directory)
 
     @mcp_server.tool()
-    async def status(working_directory: str | None = None) -> str:
+    async def session_buddy_status(working_directory: str | None = None) -> str:
         """Get current session status and project context information with health checks."""
         return await _status_impl(working_directory)
 
     @mcp_server.tool()
-    async def health_check() -> str:
+    async def session_buddy_health_check() -> str:
         """Simple health check that doesn't require database or session context."""
         import os
         import platform
@@ -1199,7 +1199,7 @@ Timestamp: {health_info["timestamp"]}
 ✅ MCP server is operational and responding to requests."""
 
     @mcp_server.tool()
-    async def server_info() -> str:
+    async def session_buddy_server_info() -> str:
         """Get basic server information without requiring session context."""
         import time
 
@@ -1228,7 +1228,7 @@ Timestamp: {health_info["timestamp"]}
             return f"⚠️ Server info error: {e!s}"
 
     @mcp_server.tool()
-    async def ping() -> dict[str, Any]:
+    async def session_buddy_ping() -> dict[str, Any]:
         """Deprecated alias for ``get_liveness``.
 
         Kept for one release so existing callers (Akosha, Mahavishnu,
@@ -1252,7 +1252,7 @@ Timestamp: {health_info["timestamp"]}
         }
 
     @mcp_server.tool()
-    async def pre_compact_sync() -> str:
+    async def session_buddy_pre_compact_sync() -> str:
         """Sync session state before context compaction (called via PreCompactHook)."""
         result = await _pre_compact_sync_impl()
 

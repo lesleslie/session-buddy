@@ -20,10 +20,10 @@ import pytest
 
 # Import the tools under test
 from session_buddy.mcp.tools.advanced.fingerprint_tools import (
-    find_duplicates,
-    fingerprint_search,
-    deduplicate_content,
-    deduplication_stats,
+    session_buddy_find_duplicates,
+    session_buddy_fingerprint_search,
+    session_buddy_deduplicate_content,
+    session_buddy_deduplication_stats,
     _search_by_token_overlap,
     _is_duplicate_fingerprint,
     _check_if_duplicate,
@@ -155,7 +155,7 @@ class TestFindDuplicates:
     @pytest.mark.asyncio
     async def test_find_duplicates_empty_content(self):
         """Test find_duplicates with empty content."""
-        result = await find_duplicates(
+        result = await session_buddy_find_duplicates(
             content="",
             threshold=0.85,
             limit=10,
@@ -177,7 +177,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Test content for duplicate detection",
                 content_type="reflection",
                 threshold=0.85,
@@ -202,7 +202,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Python async programming patterns",
                 content_type="conversation",
                 threshold=0.95,
@@ -225,7 +225,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Unique content not in database",
                 threshold=0.85,
             )
@@ -249,7 +249,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Test content",
                 threshold=0.85,
                 limit=5,
@@ -266,7 +266,7 @@ class TestFindDuplicates:
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Test content",
                 threshold=0.85,
             )
@@ -286,7 +286,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Conversation content",
                 content_type="conversation",
                 threshold=0.85,
@@ -306,7 +306,7 @@ class TestFindDuplicates:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content="Reflection content",
                 content_type="reflection",
                 threshold=0.85,
@@ -326,7 +326,7 @@ class TestFingerprintSearch:
     @pytest.mark.asyncio
     async def test_fingerprint_search_empty_query(self):
         """Test fingerprint_search with empty query."""
-        result = await fingerprint_search(
+        result = await session_buddy_fingerprint_search(
             query="",
             threshold=0.70,
             limit=10,
@@ -347,7 +347,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Python async patterns",
                 threshold=0.70,
             )
@@ -367,7 +367,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Rust ownership borrowing lifetimes",
                 threshold=0.95,
             )
@@ -385,7 +385,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Web development Django REST",
                 content_type="conversation",
             )
@@ -404,7 +404,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Database schema design",
                 content_type="reflection",
             )
@@ -423,7 +423,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Completely unique query content xyz123",
                 threshold=0.90,
             )
@@ -444,7 +444,7 @@ class TestFingerprintSearch:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Python async",
                 threshold=0.70,
             )
@@ -460,7 +460,7 @@ class TestFingerprintSearch:
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Test query",
                 threshold=0.85,
             )
@@ -488,7 +488,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 content_type="both",
                 threshold=0.85,
                 dry_run=True,
@@ -509,7 +509,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 content_type="both",
                 threshold=0.85,
                 dry_run=False,
@@ -530,7 +530,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 content_type="conversation",
                 threshold=0.85,
                 dry_run=True,
@@ -549,7 +549,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 content_type="reflection",
                 threshold=0.85,
                 dry_run=True,
@@ -568,7 +568,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 threshold=0.85,
                 dry_run=True,
             )
@@ -586,7 +586,7 @@ class TestDeduplicateContent:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 threshold=0.95,
                 dry_run=True,
             )
@@ -601,7 +601,7 @@ class TestDeduplicateContent:
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
-            result = await deduplicate_content(
+            result = await session_buddy_deduplicate_content(
                 threshold=0.85,
                 dry_run=True,
             )
@@ -630,7 +630,7 @@ class TestDeduplicationStats:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplication_stats(
+            result = await session_buddy_deduplication_stats(
                 collection_name="default",
                 threshold=0.85,
             )
@@ -658,7 +658,7 @@ class TestDeduplicationStats:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await deduplication_stats(
+            result = await session_buddy_deduplication_stats(
                 collection_name="default",
                 threshold=0.85,
             )
@@ -675,7 +675,7 @@ class TestDeduplicationStats:
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
-            result = await deduplication_stats(threshold=0.85)
+            result = await session_buddy_deduplication_stats(threshold=0.85)
 
             assert result["success"] is False
             assert "error" in result["message"].lower()
@@ -882,7 +882,7 @@ class TestEdgeCases:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await find_duplicates(
+            result = await session_buddy_find_duplicates(
                 content=long_content,
                 threshold=0.85,
             )
@@ -900,7 +900,7 @@ class TestEdgeCases:
             MockDB.return_value.__aenter__.return_value = mock_instance
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
-            result = await fingerprint_search(
+            result = await session_buddy_fingerprint_search(
                 query="Python @#$%^& async",
                 threshold=0.70,
             )
@@ -946,14 +946,14 @@ class TestFingerprintToolsIntegration:
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
             # First find duplicates
-            find_result = await find_duplicates(
+            find_result = await session_buddy_find_duplicates(
                 content="Duplicate content",
                 threshold=0.85,
             )
             assert find_result["success"] is True
 
             # Then deduplicate (dry run)
-            dedup_result = await deduplicate_content(
+            dedup_result = await session_buddy_deduplicate_content(
                 content_type="reflection",
                 threshold=0.85,
                 dry_run=True,
@@ -973,14 +973,14 @@ class TestFingerprintToolsIntegration:
             MockDB.return_value.__aexit__.return_value = AsyncMock()
 
             # Search for content
-            search_result = await fingerprint_search(
+            search_result = await session_buddy_fingerprint_search(
                 query="Python patterns",
                 threshold=0.70,
             )
             assert search_result["success"] is True
 
             # Get deduplication stats
-            stats_result = await deduplication_stats(
+            stats_result = await session_buddy_deduplication_stats(
                 collection_name="default",
                 threshold=0.85,
             )

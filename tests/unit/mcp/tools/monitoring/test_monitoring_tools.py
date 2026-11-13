@@ -951,17 +951,17 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        assert "start_app_monitoring" in mcp.tools
-        assert "stop_app_monitoring" in mcp.tools
-        assert "get_activity_summary" in mcp.tools
-        assert "get_context_insights" in mcp.tools
-        assert "get_active_files" in mcp.tools
-        assert "start_interruption_monitoring" in mcp.tools
-        assert "stop_interruption_monitoring" in mcp.tools
-        assert "create_session_context" in mcp.tools
-        assert "preserve_current_context" in mcp.tools
-        assert "restore_session_context" in mcp.tools
-        assert "get_interruption_history" in mcp.tools
+        assert "session_buddy_start_app_monitoring" in mcp.tools
+        assert "session_buddy_stop_app_monitoring" in mcp.tools
+        assert "session_buddy_get_activity_summary" in mcp.tools
+        assert "session_buddy_get_context_insights" in mcp.tools
+        assert "session_buddy_get_active_files" in mcp.tools
+        assert "session_buddy_start_interruption_monitoring" in mcp.tools
+        assert "session_buddy_stop_interruption_monitoring" in mcp.tools
+        assert "session_buddy_create_session_context" in mcp.tools
+        assert "session_buddy_preserve_current_context" in mcp.tools
+        assert "session_buddy_restore_session_context" in mcp.tools
+        assert "session_buddy_get_interruption_history" in mcp.tools
 
     @pytest.mark.asyncio
     async def test_start_app_monitoring_tool_with_json_string(
@@ -975,7 +975,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["start_app_monitoring"](
+        result = await mcp.tools["session_buddy_start_app_monitoring"](
             project_paths='["/a", "/b"]'
         )
         assert "Monitoring project paths" in result
@@ -994,7 +994,7 @@ class TestRegister:
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
         # Invalid JSON → falls through to project_paths=None → "all".
-        result = await mcp.tools["start_app_monitoring"](
+        result = await mcp.tools["session_buddy_start_app_monitoring"](
             project_paths="not json"
         )
         assert "all accessible paths" in result
@@ -1010,7 +1010,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["stop_app_monitoring"]()
+        result = await mcp.tools["session_buddy_stop_app_monitoring"]()
         assert "Application Monitoring Stopped" in result
 
     @pytest.mark.asyncio
@@ -1024,7 +1024,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["get_activity_summary"](hours=3)
+        result = await mcp.tools["session_buddy_get_activity_summary"](hours=3)
         assert "Activity Summary - Last 3 Hours" in result
 
     @pytest.mark.asyncio
@@ -1038,7 +1038,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["get_context_insights"](hours=2)
+        result = await mcp.tools["session_buddy_get_context_insights"](hours=2)
         assert "Context Insights - Last 2 Hours" in result
 
     @pytest.mark.asyncio
@@ -1052,7 +1052,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["get_active_files"](minutes=30)
+        result = await mcp.tools["session_buddy_get_active_files"](minutes=30)
         assert "Active Files - Last 30 Minutes" in result
 
     @pytest.mark.asyncio
@@ -1066,7 +1066,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["start_interruption_monitoring"](
+        result = await mcp.tools["session_buddy_start_interruption_monitoring"](
             session_id="sess-1", user_id="user-1"
         )
         assert "Interruption Monitoring Started" in result
@@ -1085,7 +1085,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["stop_interruption_monitoring"]()
+        result = await mcp.tools["session_buddy_stop_interruption_monitoring"]()
         assert "Interruption Monitoring Stopped" in result
 
     @pytest.mark.asyncio
@@ -1099,7 +1099,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["create_session_context"](
+        result = await mcp.tools["session_buddy_create_session_context"](
             session_id="sess-1", context_data={"a": 1, "b": 2}
         )
         assert "Session Context Created" in result
@@ -1116,7 +1116,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["preserve_current_context"](
+        result = await mcp.tools["session_buddy_preserve_current_context"](
             session_id="sess-1", reason="before-deploy"
         )
         assert "Context Preserved" in result
@@ -1135,7 +1135,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["restore_session_context"](
+        result = await mcp.tools["session_buddy_restore_session_context"](
             session_id="sess-1"
         )
         assert "Context Restored" in result
@@ -1152,7 +1152,7 @@ class TestRegister:
         )
         mcp = _FakeMCP()
         register_monitoring_tools(mcp)
-        result = await mcp.tools["get_interruption_history"](
+        result = await mcp.tools["session_buddy_get_interruption_history"](
             user_id="user-1", hours=12
         )
         assert "Interruption History - Last 12 Hours" in result

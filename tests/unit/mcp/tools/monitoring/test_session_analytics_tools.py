@@ -678,11 +678,11 @@ class TestRegister:
         )
         server = _FakeServer()
         register_session_analytics_tools(server)
-        assert "get_session_length_distribution" in server.tools
-        assert "get_temporal_patterns" in server.tools
-        assert "get_activity_correlations" in server.tools
-        assert "get_session_streaks" in server.tools
-        assert "get_productivity_insights" in server.tools
+        assert "session_buddy_get_session_length_distribution" in server.tools
+        assert "session_buddy_get_temporal_patterns" in server.tools
+        assert "session_buddy_get_activity_correlations" in server.tools
+        assert "session_buddy_get_session_streaks" in server.tools
+        assert "session_buddy_get_productivity_insights" in server.tools
         assert "session_analytics_help" in server.prompts
 
 
@@ -706,7 +706,7 @@ class TestGetSessionLengthDistribution:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_session_length_distribution"]()
+        result = await server.tools["session_buddy_get_session_length_distribution"]()
         assert result["success"] is True
         assert result["medium_percentage"] == 60.0
         assert "insights" in result
@@ -725,7 +725,7 @@ class TestGetSessionLengthDistribution:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        await server.tools["get_session_length_distribution"](
+        await server.tools["session_buddy_get_session_length_distribution"](
             project_path="/my/proj", days_back=14
         )
         analytics.get_session_length_distribution.assert_awaited_once_with(
@@ -747,7 +747,7 @@ class TestGetSessionLengthDistribution:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_session_length_distribution"]()
+        result = await server.tools["session_buddy_get_session_length_distribution"]()
         assert result["success"] is False
         assert "db down" in result["error"]
         assert (
@@ -778,7 +778,7 @@ class TestGetTemporalPatterns:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_temporal_patterns"]()
+        result = await server.tools["session_buddy_get_temporal_patterns"]()
         assert result["success"] is True
         assert result["session_frequency_trend"] == "increasing"
         assert "insights" in result
@@ -798,7 +798,7 @@ class TestGetTemporalPatterns:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        await server.tools["get_temporal_patterns"](
+        await server.tools["session_buddy_get_temporal_patterns"](
             project_path="/my/proj", days_back=14
         )
         analytics.get_temporal_patterns.assert_awaited_once_with(
@@ -820,7 +820,7 @@ class TestGetTemporalPatterns:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_temporal_patterns"]()
+        result = await server.tools["session_buddy_get_temporal_patterns"]()
         assert result["success"] is False
         assert "patterns down" in result["error"]
 
@@ -845,7 +845,7 @@ class TestGetActivityCorrelations:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_activity_correlations"]()
+        result = await server.tools["session_buddy_get_activity_correlations"]()
         assert result["success"] is True
         assert result["duration_quality_correlation"] == 0.5
         assert "insights" in result
@@ -863,7 +863,7 @@ class TestGetActivityCorrelations:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        await server.tools["get_activity_correlations"](
+        await server.tools["session_buddy_get_activity_correlations"](
             project_path="/my/proj", days_back=14
         )
         analytics.get_activity_correlations.assert_awaited_once_with(
@@ -885,7 +885,7 @@ class TestGetActivityCorrelations:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_activity_correlations"]()
+        result = await server.tools["session_buddy_get_activity_correlations"]()
         assert result["success"] is False
         assert "corr fail" in result["error"]
 
@@ -910,7 +910,7 @@ class TestGetSessionStreaks:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_session_streaks"]()
+        result = await server.tools["session_buddy_get_session_streaks"]()
         assert result["success"] is True
         assert result["current_streak_days"] == 10
         assert "insights" in result
@@ -928,7 +928,7 @@ class TestGetSessionStreaks:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        await server.tools["get_session_streaks"](
+        await server.tools["session_buddy_get_session_streaks"](
             project_path="/my/proj", days_back=14
         )
         analytics.get_session_streaks.assert_awaited_once_with(
@@ -950,7 +950,7 @@ class TestGetSessionStreaks:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_session_streaks"]()
+        result = await server.tools["session_buddy_get_session_streaks"]()
         assert result["success"] is False
         assert "streak fail" in result["error"]
 
@@ -978,7 +978,7 @@ class TestGetProductivityInsights:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_productivity_insights"]()
+        result = await server.tools["session_buddy_get_productivity_insights"]()
         assert result["success"] is True
         assert result["best_performance_window"] == "morning"
         assert "insights" in result
@@ -996,7 +996,7 @@ class TestGetProductivityInsights:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        await server.tools["get_productivity_insights"](
+        await server.tools["session_buddy_get_productivity_insights"](
             project_path="/my/proj", days_back=14
         )
         analytics.get_productivity_insights.assert_awaited_once_with(
@@ -1018,7 +1018,7 @@ class TestGetProductivityInsights:
 
         server = _FakeServer()
         register_session_analytics_tools(server)
-        result = await server.tools["get_productivity_insights"]()
+        result = await server.tools["session_buddy_get_productivity_insights"]()
         assert result["success"] is False
         assert "prod fail" in result["error"]
 

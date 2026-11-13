@@ -1388,14 +1388,14 @@ class TestRegisterSessionTools:
 
         register_session_tools(_CapturingMCP())  # type: ignore[arg-type]
         expected = {
-            "start",
-            "checkpoint",
-            "end",
-            "status",
-            "health_check",
-            "server_info",
-            "ping",
-            "pre_compact_sync",
+            "session_buddy_start",
+            "session_buddy_checkpoint",
+            "session_buddy_end",
+            "session_buddy_status",
+            "session_buddy_health_check",
+            "session_buddy_server_info",
+            "session_buddy_ping",
+            "session_buddy_pre_compact_sync",
         }
         assert expected.issubset(set(registered))
 
@@ -1423,7 +1423,7 @@ class TestPingHealthServerInfo:
 
         register_session_tools(_Capturing())  # type: ignore[arg-type]
 
-        ping_fn = captured["ping"]
+        ping_fn = captured["session_buddy_ping"]
         result = await ping_fn()
         assert result["status"] == "ok"
         assert result["service"] == "session-buddy"
@@ -1444,7 +1444,7 @@ class TestPingHealthServerInfo:
                 return decorator
 
         register_session_tools(_Fake())  # type: ignore[arg-type]
-        result = await captured["health_check"]()
+        result = await captured["session_buddy_health_check"]()
         assert "MCP Server Health Check" in result
         assert "operational" in result.lower()
 
@@ -1461,7 +1461,7 @@ class TestPingHealthServerInfo:
                 return decorator
 
         register_session_tools(_Fake())  # type: ignore[arg-type]
-        result = await captured["server_info"]()
+        result = await captured["session_buddy_server_info"]()
         assert "Session-mgmt MCP Server Information" in result
         assert "running and accessible" in result
 
@@ -1494,7 +1494,7 @@ class TestPingHealthServerInfo:
         monkeypatch = pytest.MonkeyPatch()
         try:
             monkeypatch.setattr(mod, "_pre_compact_sync_impl", fake_impl)
-            result = await captured["pre_compact_sync"]()
+            result = await captured["session_buddy_pre_compact_sync"]()
         finally:
             monkeypatch.undo()
 
@@ -1522,7 +1522,7 @@ class TestPingHealthServerInfo:
         monkeypatch = pytest.MonkeyPatch()
         try:
             monkeypatch.setattr(mod, "_pre_compact_sync_impl", fake_impl)
-            result = await captured["pre_compact_sync"]()
+            result = await captured["session_buddy_pre_compact_sync"]()
         finally:
             monkeypatch.undo()
 
@@ -1554,7 +1554,7 @@ class TestPingHealthServerInfo:
         monkeypatch = pytest.MonkeyPatch()
         try:
             monkeypatch.setattr(mod, "_pre_compact_sync_impl", fake_impl)
-            result = await captured["pre_compact_sync"]()
+            result = await captured["session_buddy_pre_compact_sync"]()
         finally:
             monkeypatch.undo()
 

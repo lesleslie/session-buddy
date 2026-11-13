@@ -180,7 +180,7 @@ def _isolate_reflection_writes() -> Any:
 
 async def _create_task(ctx: Any, content: str = "task body") -> Task:
     """Create a task through the real ``tasks_create`` path."""
-    created = await tasks_tools.tasks_create(
+    created = await tasks_tools.session_buddy_tasks_create(
         ctx,
         content=content,
         tags=["task"],
@@ -217,7 +217,7 @@ async def test_tasks_link_workflow_sets_the_link_and_its_provenance(
         ),
     ):
         created = await _create_task(ctx)
-        linked = await tasks_tools.tasks_link_workflow(
+        linked = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -235,7 +235,7 @@ async def test_tasks_link_workflow_sets_the_link_and_its_provenance(
         "_read_reflection",
         new=AsyncMock(side_effect=lambda rid: _reflection_for(rid)),
     ):
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
 
     assert isinstance(fetched, Task)
     assert fetched.workflow_id == _WORKFLOW_ID
@@ -259,7 +259,7 @@ async def test_the_link_is_recorded_in_the_task_history(engine: Any) -> None:
         ),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -304,7 +304,7 @@ async def test_linking_emits_a_task_updated_event_with_the_workflow_id(
         ),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -351,12 +351,12 @@ async def test_relinking_to_a_different_workflow_is_refused(engine: Any) -> None
         ),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
         )
-        second = await tasks_tools.tasks_link_workflow(
+        second = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id="wf_99999999_something_else",
@@ -376,7 +376,7 @@ async def test_relinking_to_a_different_workflow_is_refused(engine: Any) -> None
         "_read_reflection",
         new=AsyncMock(side_effect=lambda rid: _reflection_for(rid)),
     ):
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
     assert isinstance(fetched, Task)
     assert fetched.workflow_id == _WORKFLOW_ID
 
@@ -418,7 +418,7 @@ async def test_relinking_to_the_same_workflow_is_idempotent(engine: Any) -> None
         ),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -426,7 +426,7 @@ async def test_relinking_to_the_same_workflow_is_idempotent(engine: Any) -> None
         writes_after_first = len(writes)
         events_after_first = publish_mock.await_count
 
-        again = await tasks_tools.tasks_link_workflow(
+        again = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -462,12 +462,12 @@ async def test_a_caller_who_cannot_see_the_task_gets_not_found(engine: Any) -> N
         ),
     ):
         created = await _create_task(owner_ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             owner_ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
         )
-        result = await tasks_tools.tasks_link_workflow(
+        result = await tasks_tools.session_buddy_tasks_link_workflow(
             other_ctx,
             task_id=created.id,
             workflow_id="wf_99999999_theirs",
@@ -500,7 +500,7 @@ async def test_a_malformed_workflow_id_is_rejected(engine: Any) -> None:
     ):
         created = await _create_task(ctx)
         for bad in ("wf with spaces", "wf/../etc", "wf\nnewline", "x" * 129):
-            result = await tasks_tools.tasks_link_workflow(
+            result = await tasks_tools.session_buddy_tasks_link_workflow(
                 ctx,
                 task_id=created.id,
                 workflow_id=bad,
@@ -531,7 +531,7 @@ async def test_a_workflow_id_with_a_trailing_newline_is_rejected(
         ),
     ):
         created = await _create_task(ctx)
-        result = await tasks_tools.tasks_link_workflow(
+        result = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id="wf_abc123\n",
@@ -546,7 +546,7 @@ async def test_a_malformed_task_id_is_rejected(engine: Any) -> None:
     _reset_limiters()
     ctx = _make_ctx({"user_email": "les@example.com"})
 
-    result = await tasks_tools.tasks_link_workflow(
+    result = await tasks_tools.session_buddy_tasks_link_workflow(
         ctx,
         task_id="not-a-task-id",
         workflow_id=_WORKFLOW_ID,
@@ -582,7 +582,7 @@ async def test_the_metadata_bag_cannot_set_the_workflow_id(engine: Any) -> None:
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         created = await _create_task(ctx)
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(metadata={"workflow_id": "wf_forged"}),
@@ -630,7 +630,7 @@ async def test_a_link_reaches_the_reflection_store_and_survives_an_update(
         ),
     ):
         created = await _create_task(ctx)
-        linked = await tasks_tools.tasks_link_workflow(
+        linked = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -650,12 +650,12 @@ async def test_a_link_reaches_the_reflection_store_and_survives_an_update(
         )
 
         # A reader that prefers the reflection document sees the link.
-        fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
         assert isinstance(fetched, Task)
         assert fetched.workflow_id == _WORKFLOW_ID
 
         # An ordinary update must not clear it.
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
@@ -716,7 +716,7 @@ async def test_a_link_keeps_history_that_lives_only_in_the_reflection_row(
             },
         ]
 
-        linked = await tasks_tools.tasks_link_workflow(
+        linked = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -779,7 +779,7 @@ async def test_a_link_mirrors_the_merged_document_not_a_row_subset(
         # sidecar still holds the identity fields.
         _FAKE_REFLECTIONS[reflection_id]["metadata"] = {"workflow_id": None}
 
-        linked = await tasks_tools.tasks_link_workflow(
+        linked = await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -821,12 +821,12 @@ async def test_an_ordinary_update_does_not_clear_an_existing_link(
         patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
         )
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
@@ -859,7 +859,7 @@ async def test_a_stale_update_does_not_clobber_a_link(engine: Any) -> None:
         ),
     ):
         created = await _create_task(ctx)
-        await tasks_tools.tasks_link_workflow(
+        await tasks_tools.session_buddy_tasks_link_workflow(
             ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -906,7 +906,7 @@ async def test_a_stale_update_does_not_clobber_a_link(engine: Any) -> None:
             side_effect=_stale_then_current,
         ),
     ):
-        updated = await tasks_tools.tasks_update(
+        updated = await tasks_tools.session_buddy_tasks_update(
             ctx,
             task_id=created.id,
             request=UpdateTaskRequest(priority="high"),
@@ -960,12 +960,12 @@ async def test_a_non_owner_cannot_link_someone_elses_public_task(
         created = await _create_task(owner_ctx)
         # Make the task public so the visibility filter passes for a
         # stranger — the owner check is then the only thing standing.
-        await tasks_tools.tasks_update(
+        await tasks_tools.session_buddy_tasks_update(
             owner_ctx,
             task_id=created.id,
             request=UpdateTaskRequest(visibility="public"),
         )
-        result = await tasks_tools.tasks_link_workflow(
+        result = await tasks_tools.session_buddy_tasks_link_workflow(
             other_ctx,
             task_id=created.id,
             workflow_id="wf_99999999_forged",
@@ -981,7 +981,7 @@ async def test_a_non_owner_cannot_link_someone_elses_public_task(
         "_read_reflection",
         new=AsyncMock(side_effect=lambda rid: _reflection_for(rid)),
     ):
-        fetched = await tasks_tools.tasks_get(owner_ctx, task_id=created.id)
+        fetched = await tasks_tools.session_buddy_tasks_get(owner_ctx, task_id=created.id)
     assert isinstance(fetched, Task)
     assert fetched.workflow_id is None
 
@@ -1012,7 +1012,7 @@ async def test_a_configured_service_principal_may_link(engine: Any) -> None:
         ),
     ):
         created = await _create_task(owner_ctx)
-        result = await tasks_tools.tasks_link_workflow(
+        result = await tasks_tools.session_buddy_tasks_link_workflow(
             sweeper_ctx,
             task_id=created.id,
             workflow_id=_WORKFLOW_ID,
@@ -1155,7 +1155,7 @@ async def test_dot_segments_are_rejected(engine: Any) -> None:
     ):
         created = await _create_task(ctx)
         for bad in (".", ".."):
-            result = await tasks_tools.tasks_link_workflow(
+            result = await tasks_tools.session_buddy_tasks_link_workflow(
                 ctx,
                 task_id=created.id,
                 workflow_id=bad,

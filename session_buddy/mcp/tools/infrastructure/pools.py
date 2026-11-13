@@ -440,7 +440,7 @@ def _register_pool_execution_tools(mcp: FastMCP) -> None:
     """Register pool task execution tools (structured output)."""
 
     @mcp.tool()
-    async def create_pool(
+    async def session_buddy_create_pool(
         pool_id: str | None = None,
         *,
         backend: str = "placeholder",
@@ -464,7 +464,7 @@ def _register_pool_execution_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def execute_on_pool(
+    async def session_buddy_execute_on_pool(
         pool_id: str,
         prompt: str,
         context: dict[str, Any] | None = None,
@@ -479,7 +479,7 @@ def _register_pool_execution_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def execute_batch_on_pool(
+    async def session_buddy_execute_batch_on_pool(
         pool_id: str,
         prompts: list[str],
         context: dict[str, Any] | None = None,
@@ -494,7 +494,7 @@ def _register_pool_execution_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def route_to_pool(
+    async def session_buddy_route_to_pool(
         prompt: str,
         context: dict[str, Any] | None = None,
         selector: str = "least_loaded",
@@ -513,17 +513,19 @@ def _register_pool_monitoring_tools(mcp: FastMCP) -> None:
     """Register pool monitoring and status tools (structured output)."""
 
     @mcp.tool()
-    async def list_pools() -> dict[str, Any]:
+    async def session_buddy_list_pools() -> dict[str, Any]:
         """List all worker pools."""
         return await pool_list()
 
     @mcp.tool()
-    async def get_pool_status(pool_id: str) -> dict[str, Any]:
+    async def session_buddy_get_pool_status(pool_id: str) -> dict[str, Any]:
         """Get detailed status of a specific pool."""
         return await pool_status(pool_id)
 
     @mcp.tool()
-    async def check_pool_health(pool_id: str | None = None) -> dict[str, Any]:
+    async def session_buddy_check_pool_health(
+        pool_id: str | None = None,
+    ) -> dict[str, Any]:
         """Get health status of pools."""
         return await pool_health(pool_id)
 
@@ -532,12 +534,14 @@ def _register_pool_management_tools(mcp: FastMCP) -> None:
     """Register pool lifecycle management tools (structured output)."""
 
     @mcp.tool()
-    async def delete_pool(pool_id: str, timeout: float = 5.0) -> dict[str, Any]:
+    async def session_buddy_delete_pool(
+        pool_id: str, timeout: float = 5.0
+    ) -> dict[str, Any]:
         """Delete a worker pool."""
         return await pool_delete(pool_id, timeout)
 
     @mcp.tool()
-    async def get_pool_manager_status() -> dict[str, Any]:
+    async def session_buddy_get_pool_manager_status() -> dict[str, Any]:
         """Get status of the pool manager."""
         return await pool_manager_status()
 

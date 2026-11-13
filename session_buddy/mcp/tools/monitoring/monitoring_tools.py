@@ -114,8 +114,8 @@ async def _start_app_monitoring_operation(
             "   • Application focus and context switches",
             "   • File system changes and development flow",
             "",
-            "💡 Use `get_activity_summary` to view tracked activity",
-            "💡 Use `stop_app_monitoring` to end tracking",
+            "💡 Use `session_buddy_get_activity_summary` to view tracked activity",
+            "💡 Use `session_buddy_stop_app_monitoring` to end tracking",
         ]
     )
 
@@ -212,7 +212,7 @@ async def _get_activity_summary_operation(monitor: Any, hours: int) -> str:
         lines.extend(
             [
                 "🔍 No activity data available",
-                "💡 Start monitoring with `start_app_monitoring`",
+                "💡 Start monitoring with `session_buddy_start_app_monitoring`",
             ]
         )
         return "\n".join(lines)
@@ -365,7 +365,7 @@ async def _start_interruption_monitoring_operation(
             "   • Long periods of inactivity",
             "",
             "💡 Context will be automatically preserved on interruptions",
-            "💡 Use `get_interruption_history` to view past events",
+            "💡 Use `session_buddy_get_interruption_history` to view past events",
         ]
     )
 
@@ -428,7 +428,7 @@ async def _create_session_context_operation(
             f"📦 Data items: {len(context_data)}",
             "",
             "✅ Context snapshot saved successfully",
-            "💡 Use `restore_session_context` to restore this context",
+            "💡 Use `session_buddy_restore_session_context` to restore this context",
         ]
     )
 
@@ -466,7 +466,7 @@ async def _preserve_current_context_operation(
             f"📦 Items preserved: {context_snapshot['item_count']}",
             "",
             "✅ Context saved successfully",
-            "💡 Use `restore_session_context` to restore this context",
+            "💡 Use `session_buddy_restore_session_context` to restore this context",
         ]
     )
 
@@ -573,7 +573,9 @@ def register_monitoring_tools(mcp: FastMCP) -> None:
     """Register all monitoring and interruption management tools."""
 
     @mcp.tool()
-    async def start_app_monitoring(project_paths: list[str] | None = None) -> str:
+    async def session_buddy_start_app_monitoring(
+        project_paths: list[str] | None = None,
+    ) -> str:
         """Start monitoring IDE activity and browser documentation usage."""
         import json
 
@@ -586,57 +588,59 @@ def register_monitoring_tools(mcp: FastMCP) -> None:
         return await _start_app_monitoring_impl(project_paths)
 
     @mcp.tool()
-    async def stop_app_monitoring() -> str:
+    async def session_buddy_stop_app_monitoring() -> str:
         """Stop all application monitoring."""
         return await _stop_app_monitoring_impl()
 
     @mcp.tool()
-    async def get_activity_summary(hours: int = 2) -> str:
+    async def session_buddy_get_activity_summary(hours: int = 2) -> str:
         """Get activity summary for the specified number of hours."""
         return await _get_activity_summary_impl(hours)
 
     @mcp.tool()
-    async def get_context_insights(hours: int = 1) -> str:
+    async def session_buddy_get_context_insights(hours: int = 1) -> str:
         """Get contextual insights from recent activity."""
         return await _get_context_insights_impl(hours)
 
     @mcp.tool()
-    async def get_active_files(minutes: int = 60) -> str:
+    async def session_buddy_get_active_files(minutes: int = 60) -> str:
         """Get list of actively edited files in recent minutes."""
         return await _get_active_files_impl(minutes)
 
     @mcp.tool()
-    async def start_interruption_monitoring(
+    async def session_buddy_start_interruption_monitoring(
         session_id: str, user_id: str = "default_user"
     ) -> str:
         """Start monitoring for interruptions and context switches."""
         return await _start_interruption_monitoring_impl(session_id, user_id)
 
     @mcp.tool()
-    async def stop_interruption_monitoring() -> str:
+    async def session_buddy_stop_interruption_monitoring() -> str:
         """Stop interruption monitoring."""
         return await _stop_interruption_monitoring_impl()
 
     @mcp.tool()
-    async def create_session_context(
+    async def session_buddy_create_session_context(
         session_id: str, context_data: dict[str, Any]
     ) -> str:
         """Create a new session context snapshot."""
         return await _create_session_context_impl(session_id, context_data)
 
     @mcp.tool()
-    async def preserve_current_context(
+    async def session_buddy_preserve_current_context(
         session_id: str, reason: str = "manual_checkpoint"
     ) -> str:
         """Preserve current development context before an interruption."""
         return await _preserve_current_context_impl(session_id, reason)
 
     @mcp.tool()
-    async def restore_session_context(session_id: str) -> str:
+    async def session_buddy_restore_session_context(session_id: str) -> str:
         """Restore a previously saved session context."""
         return await _restore_session_context_impl(session_id)
 
     @mcp.tool()
-    async def get_interruption_history(user_id: str, hours: int = 24) -> str:
+    async def session_buddy_get_interruption_history(
+        user_id: str, hours: int = 24
+    ) -> str:
         """Get history of interruptions for debugging and analysis."""
         return await _get_interruption_history_impl(user_id, hours)

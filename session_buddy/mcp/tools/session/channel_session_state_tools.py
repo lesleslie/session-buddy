@@ -57,7 +57,7 @@ def register_channel_session_state_tools(mcp_server: Any) -> None:
 
     @mcp_server.tool()
     @require_auth()
-    async def channel_session_get_state_tool(
+    async def session_buddy_channel_session_get_state_tool(
         channel_id: str,
         sender_id: str,
         token: str | None = None,

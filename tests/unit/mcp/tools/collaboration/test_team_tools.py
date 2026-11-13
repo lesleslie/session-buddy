@@ -729,10 +729,10 @@ class TestRegisterTeamTools:
         mcp = _FakeMCP()
         register_team_tools(mcp)
         expected = {
-            "create_team",
-            "search_team_knowledge",
-            "get_team_statistics",
-            "vote_on_reflection",
+            "session_buddy_create_team",
+            "session_buddy_search_team_knowledge",
+            "session_buddy_get_team_statistics",
+            "session_buddy_vote_on_reflection",
         }
         assert expected.issubset(set(mcp.tools))
         assert len(mcp.tools) == 4
@@ -743,7 +743,7 @@ class TestRegisterTeamTools:
         _patch_manager(monkeypatch, _make_manager(create_team=None))
         mcp = _FakeMCP()
         register_team_tools(mcp)
-        out = await mcp.tools["create_team"](
+        out = await mcp.tools["session_buddy_create_team"](
             "t1", "Team One", "desc", "owner"
         )
         assert "Team created successfully" in out
@@ -754,7 +754,7 @@ class TestRegisterTeamTools:
         _patch_manager(monkeypatch, _make_manager(search_team_reflections=[]))
         mcp = _FakeMCP()
         register_team_tools(mcp)
-        out = await mcp.tools["search_team_knowledge"]("q", "u1")
+        out = await mcp.tools["session_buddy_search_team_knowledge"]("q", "u1")
         assert "No results found" in out
 
     async def test_registered_get_stats_is_callable(
@@ -773,7 +773,7 @@ class TestRegisterTeamTools:
         )
         mcp = _FakeMCP()
         register_team_tools(mcp)
-        out = await mcp.tools["get_team_statistics"]("t1", "u1")
+        out = await mcp.tools["session_buddy_get_team_statistics"]("t1", "u1")
         assert "Team Statistics: t1" in out
 
     async def test_registered_vote_is_callable(
@@ -782,5 +782,5 @@ class TestRegisterTeamTools:
         _patch_manager(monkeypatch, _make_manager(vote_reflection=True))
         mcp = _FakeMCP()
         register_team_tools(mcp)
-        out = await mcp.tools["vote_on_reflection"]("ref-1", "u1")
+        out = await mcp.tools["session_buddy_vote_on_reflection"]("ref-1", "u1")
         assert "Reflection voted on successfully" in out

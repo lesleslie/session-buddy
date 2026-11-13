@@ -473,7 +473,7 @@ work — not contrived examples.
 routing.
 
 ```python
-mcp__session-buddy__search_by_concept(
+mcp__session-buddy__session_buddy_search_by_concept(
     concept="memory routing rules for project memories",
     limit=5,
     min_score=0.6,
@@ -492,7 +492,7 @@ routing" with cosine similarity ≥ 0.6. Expected output shape:
 **Goal**: Discover what other code depends on `PoolManager.route_task`.
 
 ```python
-mcp__session-buddy__code_call_chain(
+mcp__session-buddy__session_buddy_code_call_chain(
     symbol_name="PoolManager.route_task",
     direction="callers",
     max_depth=3,
@@ -506,7 +506,7 @@ Returns the transitive caller chain up to 3 hops, ordered by depth.
 **Goal**: Find reflections referencing `mahavishnu/pools/manager.py`.
 
 ```python
-mcp__session-buddy__search_by_file(
+mcp__session-buddy__session_buddy_search_by_file(
     file_path="mahavishnu/pools/manager.py",
     limit=10,
 )
@@ -521,7 +521,7 @@ the path.
 healthy it is.
 
 ```python
-mcp__session-buddy__distilled_skill_health(
+mcp__session-buddy__session_buddy_distilled_skill_health(
     skill_names=["crackerjack-orchestrator", "crackerjack-format"],
     threshold_days=60,
 )
@@ -536,7 +536,7 @@ over-confidence without evidence.
 **Goal**: Find reflections stored under the `mahavishnu` project.
 
 ```python
-mcp__session-buddy__quick_search(
+mcp__session-buddy__session_buddy_quick_search(
     query="DI registration key",
     project="mahavishnu",
     min_score=0.5,
@@ -550,7 +550,7 @@ Filters at the adapter level so the recall set is project-pure.
 **Goal**: Check how much is in working vs short_term vs long_term.
 
 ```python
-mcp__session-buddy__tier_stats()
+mcp__session-buddy__session_buddy_tier_stats()
 ```
 
 Returns the current tier configuration and per-tier counts. Useful
@@ -562,7 +562,7 @@ before running `pre_compact_sync` or after a major session.
 mismatch with crackerjack run".
 
 ```python
-mcp__session-buddy__search_distilled_skills(
+mcp__session-buddy__session_buddy_search_distilled_skills(
     query="ty ratchet count vs crackerjack run count",
     limit=5,
 )
@@ -579,14 +579,14 @@ stored (the regression test exposed manually).
 
 ```python
 # Store
-mcp__session-buddy__store_reflection(
+mcp__session-buddy__session_buddy_store_reflection(
     content="unique-marker-abc123 round trip test",
     tags=["audit", "round-trip"],
     project="session-buddy",
 )
 
 # Recall
-mcp__session-buddy__quick_search(
+mcp__session-buddy__session_buddy_quick_search(
     query="unique-marker-abc123",
     min_score=0.1,
 )
@@ -602,7 +602,7 @@ mismatch) has regressed.
 knowledge graph.
 
 ```python
-mcp__session-buddy__find_path(
+mcp__session-buddy__session_buddy_find_path(
     from_entity="user:les",
     to_entity="system:mahavishnu",
     max_depth=4,
@@ -618,7 +618,7 @@ exists within depth.
 **Goal**: Resume a session after a worker restart.
 
 ```python
-mcp__session-buddy__get_serverless_session(session_id="abc-123-...")
+mcp__session-buddy__session_buddy_get_serverless_session(session_id="abc-123-...")
 ```
 
 Returns the session payload from Redis/S3/local backend per

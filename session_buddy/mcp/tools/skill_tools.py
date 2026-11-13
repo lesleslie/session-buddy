@@ -89,16 +89,16 @@ _STATIC_SKILLS: list[dict[str, Any]] = [
             "`/session-buddy:search-sessions` or selects this Skill from "
             "the picker to run hybrid semantic + lexical search across "
             "the Session-Buddy memory corpus. Do not auto-trigger. Routes "
-            "through `mcp__session_buddy__search_by_concept` to find "
+            "through `mcp__session_buddy__session_buddy_search_by_concept` to find "
             "semantically similar reflections across the indexed "
             "conversation history, captured checkpoints, and learned "
             "patterns."
         ),
-        "tool_refs": ["mcp__session_buddy__search_by_concept"],
+        "tool_refs": ["mcp__session_buddy__session_buddy_search_by_concept"],
         "allowed_tools": [
-            "mcp__session_buddy__search_by_concept",
-            "mcp__session_buddy__search_by_source",
-            "mcp__session_buddy__quick_search",
+            "mcp__session_buddy__session_buddy_search_by_concept",
+            "mcp__session_buddy__session_buddy_search_by_source",
+            "mcp__session_buddy__session_buddy_quick_search",
             "Read",
         ],
         "dependencies": [],
@@ -113,14 +113,14 @@ _STATIC_SKILLS: list[dict[str, Any]] = [
             "from the picker to trace transitive caller/callee "
             "relationships of a symbol in the indexed Session-Buddy code "
             "graph. Do not auto-trigger. Routes through "
-            "`mcp__session_buddy__code_call_chain` with configurable "
+            "`mcp__session_buddy__session_buddy_code_call_chain` with configurable "
             "direction (callers | callees | both) and max_depth "
             "(1-10)."
         ),
-        "tool_refs": ["mcp__session_buddy__code_call_chain"],
+        "tool_refs": ["mcp__session_buddy__session_buddy_code_call_chain"],
         "allowed_tools": [
-            "mcp__session_buddy__code_call_chain",
-            "mcp__session_buddy__code_impact_analysis",
+            "mcp__session_buddy__session_buddy_code_call_chain",
+            "mcp__session_buddy__session_buddy_code_impact_analysis",
             "mcp__session_buddy__code_search_symbols",
             "Read",
         ],
@@ -136,15 +136,15 @@ _STATIC_SKILLS: list[dict[str, Any]] = [
             "the picker to persist a high-quality workflow pattern into "
             "the Session-Buddy reflection database for cross-project "
             "reuse. Do not auto-trigger. Routes through "
-            "`mcp__session_buddy__capture_successful_pattern` with strict "
+            "`mcp__session_buddy__session_buddy_capture_successful_pattern` with strict "
             "outcome_score thresholding (>= 0.75 for cross-project "
             "promotion; 0.50-0.74 for project-local capture)."
         ),
-        "tool_refs": ["mcp__session_buddy__capture_successful_pattern"],
+        "tool_refs": ["mcp__session_buddy__session_buddy_capture_successful_pattern"],
         "allowed_tools": [
-            "mcp__session_buddy__capture_successful_pattern",
-            "mcp__session_buddy__search_similar_patterns",
-            "mcp__session_buddy__apply_pattern",
+            "mcp__session_buddy__session_buddy_capture_successful_pattern",
+            "mcp__session_buddy__session_buddy_search_similar_patterns",
+            "mcp__session_buddy__session_buddy_apply_pattern",
             "Read",
         ],
         "dependencies": [],
@@ -164,27 +164,27 @@ _STATIC_SKILLS: list[dict[str, Any]] = [
             "handoff, and akosha read-side analytics."
         ),
         "tool_refs": [
-            "mcp__session_buddy__tasks_create",
-            "mcp__session_buddy__tasks_list",
-            "mcp__session_buddy__tasks_get",
-            "mcp__session_buddy__tasks_update",
-            "mcp__session_buddy__tasks_complete",
-            "mcp__session_buddy__tasks_search",
-            "mcp__session_buddy__tasks_history",
-            "mcp__mahavishnu__tasks_handoff_to_workflow",
+            "mcp__session_buddy__session_buddy_tasks_create",
+            "mcp__session_buddy__session_buddy_tasks_list",
+            "mcp__session_buddy__session_buddy_tasks_get",
+            "mcp__session_buddy__session_buddy_tasks_update",
+            "mcp__session_buddy__session_buddy_tasks_complete",
+            "mcp__session_buddy__session_buddy_tasks_search",
+            "mcp__session_buddy__session_buddy_tasks_history",
+            "mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow",
             "mcp__akosha__tasks_blocking",
             "mcp__akosha__tasks_overdue_for",
             "mcp__akosha__tasks_similar_to",
         ],
         "allowed_tools": [
-            "mcp__session_buddy__tasks_create",
-            "mcp__session_buddy__tasks_list",
-            "mcp__session_buddy__tasks_get",
-            "mcp__session_buddy__tasks_update",
-            "mcp__session_buddy__tasks_complete",
-            "mcp__session_buddy__tasks_search",
-            "mcp__session_buddy__tasks_history",
-            "mcp__mahavishnu__tasks_handoff_to_workflow",
+            "mcp__session_buddy__session_buddy_tasks_create",
+            "mcp__session_buddy__session_buddy_tasks_list",
+            "mcp__session_buddy__session_buddy_tasks_get",
+            "mcp__session_buddy__session_buddy_tasks_update",
+            "mcp__session_buddy__session_buddy_tasks_complete",
+            "mcp__session_buddy__session_buddy_tasks_search",
+            "mcp__session_buddy__session_buddy_tasks_history",
+            "mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow",
             "mcp__akosha__tasks_blocking",
             "mcp__akosha__tasks_overdue_for",
             "mcp__akosha__tasks_similar_to",

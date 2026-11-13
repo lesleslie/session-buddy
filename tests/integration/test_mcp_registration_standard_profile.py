@@ -81,4 +81,4 @@ def test_register_function_creates_store_cross_repo_work_tool() -> None:
     # Verify @mcp_server.tool was called with name="store_cross_repo_work"
     fake_server.tool.assert_called()
     call_kwargs = fake_server.tool.call_args.kwargs
-    assert call_kwargs.get("name") == "store_cross_repo_work"
+    assert call_kwargs.get("name") == "session_buddy_store_cross_repo_work"

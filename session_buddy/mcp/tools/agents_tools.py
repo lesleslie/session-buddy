@@ -110,9 +110,9 @@ _STATIC_AGENTS: list[dict[str, Any]] = [
             "mcp__session_buddy__session_buddy_get_skill",
             "mcp__session_buddy__session_buddy_list_agents",
             "mcp__session_buddy__session_buddy_get_agent",
-            "mcp__session_buddy__search_by_concept",
-            "mcp__session_buddy__quick_search",
-            "mcp__session_buddy__capture_successful_pattern",
+            "mcp__session_buddy__session_buddy_search_by_concept",
+            "mcp__session_buddy__session_buddy_quick_search",
+            "mcp__session_buddy__session_buddy_capture_successful_pattern",
             "Read",
         ],
         "tool_refs": [
@@ -138,25 +138,26 @@ _STATIC_AGENTS: list[dict[str, Any]] = [
             "across indexed Session-Buddy conversation history — searches "
             "past Claude Code sessions, captured reflections, learned "
             "patterns, and stored checkpoints for any topic the user "
-            "names. Routes through mcp__session_buddy__search_by_concept "
-            "(hybrid semantic + lexical) and mcp__session_buddy__"
-            "search_by_source (entity-keyed) with optional project "
+            "names. Routes through mcp__session_buddy__session_buddy_search_by_concept "
+            "(hybrid semantic + lexical) and "
+            "mcp__session_buddy__session_buddy_search_by_source "
+            "(entity-keyed) with optional project "
             "scoping."
         ),
         "model": "sonnet",
         "tools": [
-            "mcp__session_buddy__search_by_concept",
-            "mcp__session_buddy__search_by_source",
-            "mcp__session_buddy__quick_search",
-            "mcp__session_buddy__code_call_chain",
+            "mcp__session_buddy__session_buddy_search_by_concept",
+            "mcp__session_buddy__session_buddy_search_by_source",
+            "mcp__session_buddy__session_buddy_quick_search",
+            "mcp__session_buddy__session_buddy_code_call_chain",
             "mcp__session_buddy__code_search_symbols",
             "Read",
         ],
         "tool_refs": [
-            "mcp__session_buddy__search_by_concept",
-            "mcp__session_buddy__search_by_source",
-            "mcp__session_buddy__quick_search",
-            "mcp__session_buddy__code_call_chain",
+            "mcp__session_buddy__session_buddy_search_by_concept",
+            "mcp__session_buddy__session_buddy_search_by_source",
+            "mcp__session_buddy__session_buddy_quick_search",
+            "mcp__session_buddy__session_buddy_code_call_chain",
             "mcp__session_buddy__code_search_symbols",
         ],
         "dependencies": [],
@@ -175,26 +176,26 @@ _STATIC_AGENTS: list[dict[str, Any]] = [
             "Use proactively when the user wants to persist a high-quality "
             "workflow pattern into the Session-Buddy reflection database "
             "for cross-project reuse. Routes through "
-            "mcp__session_buddy__capture_successful_pattern with strict "
+            "mcp__session_buddy__session_buddy_capture_successful_pattern with strict "
             "outcome_score thresholding (>= 0.75 for cross-project "
             "promotion; 0.50-0.74 for project-local capture) and "
-            "mcp__session_buddy__apply_pattern for retrieval. Adjacent to "
+            "mcp__session_buddy__session_buddy_apply_pattern for retrieval. Adjacent to "
             "session_archaeologist_agent (read-only retrieval) and "
             "session-buddy-specialist (inventory oracle)."
         ),
         "model": "sonnet",
         "tools": [
-            "mcp__session_buddy__capture_successful_pattern",
-            "mcp__session_buddy__apply_pattern",
-            "mcp__session_buddy__search_similar_patterns",
-            "mcp__session_buddy__search_by_concept",
+            "mcp__session_buddy__session_buddy_capture_successful_pattern",
+            "mcp__session_buddy__session_buddy_apply_pattern",
+            "mcp__session_buddy__session_buddy_search_similar_patterns",
+            "mcp__session_buddy__session_buddy_search_by_concept",
             "Read",
         ],
         "tool_refs": [
-            "mcp__session_buddy__capture_successful_pattern",
-            "mcp__session_buddy__apply_pattern",
-            "mcp__session_buddy__search_similar_patterns",
-            "mcp__session_buddy__search_by_concept",
+            "mcp__session_buddy__session_buddy_capture_successful_pattern",
+            "mcp__session_buddy__session_buddy_apply_pattern",
+            "mcp__session_buddy__session_buddy_search_similar_patterns",
+            "mcp__session_buddy__session_buddy_search_by_concept",
         ],
         "dependencies": ["session_archaeologist_agent"],
         "category": "capture",

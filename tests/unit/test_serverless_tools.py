@@ -562,14 +562,14 @@ class TestRegisterServerlessTools:
         server, tools = self._make_mock_server()
         register_serverless_tools(server)  # type: ignore[arg-type]
         expected = [
-            "create_serverless_session",
-            "get_serverless_session",
-            "update_serverless_session",
-            "delete_serverless_session",
-            "list_serverless_sessions",
-            "cleanup_serverless_sessions",
-            "test_serverless_storage",
-            "configure_serverless_storage",
+            "session_buddy_create_serverless_session",
+            "session_buddy_get_serverless_session",
+            "session_buddy_update_serverless_session",
+            "session_buddy_delete_serverless_session",
+            "session_buddy_list_serverless_sessions",
+            "session_buddy_cleanup_serverless_sessions",
+            "session_buddy_test_serverless_storage",
+            "session_buddy_configure_serverless_storage",
         ]
         for name in expected:
             assert name in tools, f"Missing tool: {name}"
@@ -583,7 +583,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["create_serverless_session"](
+            result = await tools["session_buddy_create_serverless_session"](
                 user_id="user_1",
                 project_id="proj_1",
                 session_data={"test": True},
@@ -602,7 +602,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["delete_serverless_session"](
+            result = await tools["session_buddy_delete_serverless_session"](
                 session_id="sess_abc123",
             )
             assert "✅" in result
@@ -617,7 +617,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["get_serverless_session"](
+            result = await tools["session_buddy_get_serverless_session"](
                 session_id="sess_abc123",
             )
             assert "sess_abc123" in result
@@ -632,7 +632,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["list_serverless_sessions"](
+            result = await tools["session_buddy_list_serverless_sessions"](
                 user_id="user_1",
             )
             assert "📦" in result
@@ -647,7 +647,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["cleanup_serverless_sessions"]()
+            result = await tools["session_buddy_cleanup_serverless_sessions"]()
             assert "✅" in result
             assert "3" in result
 
@@ -660,7 +660,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(side_effect=RuntimeError("Serverless mode not available")),
         ):
-            result = await tools["create_serverless_session"](
+            result = await tools["session_buddy_create_serverless_session"](
                 user_id="user_1",
                 project_id="proj_1",
             )
@@ -676,7 +676,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["update_serverless_session"](
+            result = await tools["session_buddy_update_serverless_session"](
                 session_id="sess_abc123",
                 session_data={"updated": True},
                 extend_ttl_hours=24,
@@ -694,7 +694,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["test_serverless_storage"]()
+            result = await tools["session_buddy_test_serverless_storage"]()
             assert "🧪" in result
             assert "redis" in result.lower()
             assert "s3" in result.lower()
@@ -708,7 +708,7 @@ class TestRegisterServerlessTools:
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
             new=AsyncMock(return_value=mock_manager),
         ):
-            result = await tools["configure_serverless_storage"](
+            result = await tools["session_buddy_configure_serverless_storage"](
                 backend="redis",
                 config={"host": "localhost", "port": 6379},
             )

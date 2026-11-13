@@ -567,10 +567,10 @@ class TestRegister:
         )
         server = _FakeServer()
         register_bottleneck_tools(server)
-        assert "detect_quality_bottlenecks" in server.tools
-        assert "detect_velocity_bottlenecks" in server.tools
-        assert "detect_session_pattern_bottlenecks" in server.tools
-        assert "get_bottleneck_insights" in server.tools
+        assert "session_buddy_detect_quality_bottlenecks" in server.tools
+        assert "session_buddy_detect_velocity_bottlenecks" in server.tools
+        assert "session_buddy_detect_session_pattern_bottlenecks" in server.tools
+        assert "session_buddy_get_bottleneck_insights" in server.tools
         assert "bottleneck_help" in server.prompts
 
 
@@ -594,7 +594,7 @@ class TestDetectQualityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_quality_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_quality_bottlenecks"]()
         assert result["success"] is True
         assert result["sudden_quality_drops"] == 3
         assert "insights" in result
@@ -613,7 +613,7 @@ class TestDetectQualityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        await server.tools["detect_quality_bottlenecks"](
+        await server.tools["session_buddy_detect_quality_bottlenecks"](
             project_path="/my/proj", days_back=14
         )
         detector.detect_quality_bottlenecks.assert_awaited_once_with(
@@ -635,7 +635,7 @@ class TestDetectQualityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_quality_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_quality_bottlenecks"]()
         assert result["success"] is False
         assert "detector down" in result["error"]
         assert (
@@ -663,7 +663,7 @@ class TestDetectVelocityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_velocity_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_velocity_bottlenecks"]()
         assert result["success"] is True
         assert result["low_velocity_sessions"] == 10
         assert "insights" in result
@@ -683,7 +683,7 @@ class TestDetectVelocityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        await server.tools["detect_velocity_bottlenecks"](
+        await server.tools["session_buddy_detect_velocity_bottlenecks"](
             project_path="/my/proj", days_back=14
         )
         detector.detect_velocity_bottlenecks.assert_awaited_once_with(
@@ -705,7 +705,7 @@ class TestDetectVelocityBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_velocity_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_velocity_bottlenecks"]()
         assert result["success"] is False
         assert "query failed" in result["error"]
 
@@ -730,7 +730,7 @@ class TestDetectSessionPatternBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_session_pattern_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_session_pattern_bottlenecks"]()
         assert result["success"] is True
         assert result["marathon_sessions"] == 5
         assert "insights" in result
@@ -750,7 +750,7 @@ class TestDetectSessionPatternBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        await server.tools["detect_session_pattern_bottlenecks"](
+        await server.tools["session_buddy_detect_session_pattern_bottlenecks"](
             project_path="/my/proj", days_back=14
         )
         detector.detect_session_pattern_bottlenecks.assert_awaited_once_with(
@@ -772,7 +772,7 @@ class TestDetectSessionPatternBottlenecks:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["detect_session_pattern_bottlenecks"]()
+        result = await server.tools["session_buddy_detect_session_pattern_bottlenecks"]()
         assert result["success"] is False
         assert "oops" in result["error"]
 
@@ -797,7 +797,7 @@ class TestGetBottleneckInsights:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["get_bottleneck_insights"]()
+        result = await server.tools["session_buddy_get_bottleneck_insights"]()
         assert result["success"] is True
         assert result["critical_bottlenecks"] == ["a", "b"]
         # Synthesized insights populated.
@@ -817,7 +817,7 @@ class TestGetBottleneckInsights:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        await server.tools["get_bottleneck_insights"](
+        await server.tools["session_buddy_get_bottleneck_insights"](
             project_path="/my/proj", days_back=14
         )
         detector.get_bottleneck_insights.assert_awaited_once_with(
@@ -839,7 +839,7 @@ class TestGetBottleneckInsights:
 
         server = _FakeServer()
         register_bottleneck_tools(server)
-        result = await server.tools["get_bottleneck_insights"]()
+        result = await server.tools["session_buddy_get_bottleneck_insights"]()
         assert result["success"] is False
         assert "synth failed" in result["error"]
 

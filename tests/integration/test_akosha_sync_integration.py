@@ -369,7 +369,7 @@ class TestMCPToolsIntegration:
         sample_config: AkoshaSyncConfig,
     ) -> None:
         """Test sync_to_akosha MCP tool."""
-        from session_buddy.mcp.tools.memory.akosha_tools import sync_to_akosha
+        from session_buddy.mcp.tools.memory.akosha_tools import session_buddy_sync_to_akosha
 
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             with patch("session_buddy.settings.get_settings") as mock_settings:
@@ -393,7 +393,7 @@ class TestMCPToolsIntegration:
                         "error": None,
                     },
                 ):
-                    result = await sync_to_akosha(method="auto")
+                    result = await session_buddy_sync_to_akosha(method="auto")
 
                     assert result["success"] is True
                     assert result["method"] == "cloud"
@@ -405,7 +405,7 @@ class TestMCPToolsIntegration:
         sample_config: AkoshaSyncConfig,
     ) -> None:
         """Test akosha_sync_status MCP tool."""
-        from session_buddy.mcp.tools.memory.akosha_tools import akosha_sync_status
+        from session_buddy.mcp.tools.memory.akosha_tools import session_buddy_akosha_sync_status
 
         with patch("session_buddy.settings.get_settings") as mock_settings:
             # Mock settings. New shape (Phase 3a): the akosha_* fields
@@ -419,7 +419,7 @@ class TestMCPToolsIntegration:
             mock_settings_obj.cloud_sync = cloud_sync_mock
             mock_settings.return_value = mock_settings_obj
 
-            result = await akosha_sync_status()
+            result = await session_buddy_akosha_sync_status()
 
             assert result["cloud_configured"] is True
             assert result["system_id"] == "test-system"

@@ -970,7 +970,7 @@ class TestResolveConn:
 
         db = _DB()
         tools = _collect_registered_tools()
-        get_code_graph = tools["get_code_graph"]
+        get_code_graph = tools["session_buddy_get_code_graph"]
 
         with (
             patch.object(

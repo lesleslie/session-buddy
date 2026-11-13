@@ -179,10 +179,10 @@ class TestCheckCodeIndexRoundTrip:
             }
 
         with patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_ingest_file_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_ingest_file_impl",
             AsyncMock(return_value={"status": "success"}),
         ), patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_search_symbols_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_search_symbols_impl",
             side_effect=fake_search,
         ):
             result = await doctor.check_code_index_round_trip()
@@ -193,10 +193,10 @@ class TestCheckCodeIndexRoundTrip:
 
     async def test_unhealthy_when_ingest_fails(self) -> None:
         with patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_ingest_file_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_ingest_file_impl",
             AsyncMock(return_value={"status": "error", "error": "kaboom"}),
         ), patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_search_symbols_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_search_symbols_impl",
             AsyncMock(return_value={"total": 0, "symbols": []}),
         ):
             result = await doctor.check_code_index_round_trip()
@@ -205,10 +205,10 @@ class TestCheckCodeIndexRoundTrip:
 
     async def test_unhealthy_when_search_unexpected_shape(self) -> None:
         with patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_ingest_file_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_ingest_file_impl",
             AsyncMock(return_value={"status": "success"}),
         ), patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_search_symbols_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_search_symbols_impl",
             AsyncMock(return_value="not a dict"),
         ):
             result = await doctor.check_code_index_round_trip()
@@ -217,10 +217,10 @@ class TestCheckCodeIndexRoundTrip:
 
     async def test_unhealthy_when_marker_not_in_results(self) -> None:
         with patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_ingest_file_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_ingest_file_impl",
             AsyncMock(return_value={"status": "success"}),
         ), patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_search_symbols_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_search_symbols_impl",
             AsyncMock(return_value={"total": 5, "symbols": [{"name": "OtherThing"}]}),
         ):
             result = await doctor.check_code_index_round_trip()
@@ -229,7 +229,7 @@ class TestCheckCodeIndexRoundTrip:
 
     async def test_unhealthy_when_exception_raised(self) -> None:
         with patch(
-            "session_buddy.mcp.tools.code_analysis.tools._code_ingest_file_impl",
+            "session_buddy.mcp.tools.code_analysis.tools.session_buddy__code_ingest_file_impl",
             AsyncMock(side_effect=RuntimeError("graph db down")),
         ):
             result = await doctor.check_code_index_round_trip()

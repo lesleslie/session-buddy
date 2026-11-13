@@ -355,7 +355,7 @@ class TestPhase4MCPTools:
     async def test_find_duplicates_tool(self, tmp_path, collection_name=None):
         """Test find_duplicates MCP tool."""
         collection_name = collection_name or f"test_tool_find_dups_{uuid.uuid4().hex[:8]}"
-        from session_buddy.tools.fingerprint_tools import find_duplicates
+        from session_buddy.tools.fingerprint_tools import session_buddy_find_duplicates
 
         async with ReflectionDatabaseAdapterOneiric(
             collection_name=collection_name,
@@ -366,7 +366,7 @@ class TestPhase4MCPTools:
             await db.store_conversation("JavaScript promises")
 
         # Test finding duplicates
-        result = await find_duplicates(
+        result = await session_buddy_find_duplicates(
             content="Python async patterns",
             content_type="conversation",
             threshold=0.95,
@@ -382,7 +382,7 @@ class TestPhase4MCPTools:
     ):
         """Test fingerprint_search MCP tool."""
         collection_name = collection_name or f"test_tool_search_{uuid.uuid4().hex[:8]}"
-        from session_buddy.tools.fingerprint_tools import fingerprint_search
+        from session_buddy.tools.fingerprint_tools import session_buddy_fingerprint_search
 
         async with ReflectionDatabaseAdapterOneiric(
             collection_name=collection_name,
@@ -393,7 +393,7 @@ class TestPhase4MCPTools:
             await db.store_conversation("JavaScript async/await syntax")
 
         # Test fingerprint search
-        result = await fingerprint_search(
+        result = await session_buddy_fingerprint_search(
             query="Python async patterns",
             threshold=0.70,
             collection_name=collection_name,
@@ -408,7 +408,7 @@ class TestPhase4MCPTools:
     ):
         """Test deduplication_stats MCP tool."""
         collection_name = collection_name or f"test_tool_stats_{uuid.uuid4().hex[:8]}"
-        from session_buddy.tools.fingerprint_tools import deduplication_stats
+        from session_buddy.tools.fingerprint_tools import session_buddy_deduplication_stats
 
         async with ReflectionDatabaseAdapterOneiric(
             collection_name=collection_name,
@@ -420,7 +420,7 @@ class TestPhase4MCPTools:
             await db.store_reflection("Reflection one")
 
         # Test deduplication stats
-        result = await deduplication_stats(
+        result = await session_buddy_deduplication_stats(
             collection_name=collection_name,
             db_path=str(tmp_path / f"{collection_name}.duckdb"),
         )

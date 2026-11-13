@@ -170,11 +170,11 @@ def test_register_cache_tools_registers_all_five() -> None:
     mcp = _FakeMCP()
     cache_mod.register_cache_tools(mcp)
     assert set(mcp.tools) == {
-        "query_cache_stats",
-        "clear_query_cache",
-        "warm_cache",
-        "invalidate_cache",
-        "optimize_cache",
+        "session_buddy_query_cache_stats",
+        "session_buddy_clear_query_cache",
+        "session_buddy_warm_cache",
+        "session_buddy_invalidate_cache",
+        "session_buddy_optimize_cache",
     }
 
 
@@ -185,7 +185,7 @@ def test_register_cache_tools_registers_all_five() -> None:
 
 async def test_query_cache_stats_no_db(no_db) -> None:
     """Returns the not-initialized envelope when adapter missing."""
-    out = await cache_mod.query_cache_stats(_DummyCtx())
+    out = await cache_mod.session_buddy_query_cache_stats(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is False
     assert "not initialized" in parsed["error"]
@@ -193,7 +193,7 @@ async def test_query_cache_stats_no_db(no_db) -> None:
 
 async def test_query_cache_stats_no_cache_attribute(db_no_cache) -> None:
     """Returns the not-initialized envelope when _query_cache is None."""
-    out = await cache_mod.query_cache_stats(_DummyCtx())
+    out = await cache_mod.session_buddy_query_cache_stats(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is False
     assert "not initialized" in parsed["error"]
@@ -201,7 +201,7 @@ async def test_query_cache_stats_no_cache_attribute(db_no_cache) -> None:
 
 async def test_query_cache_stats_success(db_with_cache) -> None:
     """Returns configured adapter limits + live store size + hit-rate metrics."""
-    out = await cache_mod.query_cache_stats(_DummyCtx())
+    out = await cache_mod.session_buddy_query_cache_stats(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is True
     stats = parsed["stats"]
@@ -225,7 +225,7 @@ async def test_query_cache_stats_handles_exception(
         raise RuntimeError("boom")
 
     monkeypatch.setattr(cache_mod, "_resolve_db", boom)
-    out = await cache_mod.query_cache_stats(_DummyCtx())
+    out = await cache_mod.session_buddy_query_cache_stats(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is False
     assert "boom" in parsed["error"]
@@ -238,19 +238,19 @@ async def test_query_cache_stats_handles_exception(
 
 async def test_clear_query_cache_no_db(no_db) -> None:
     """Returns not-initialized when no adapter registered."""
-    parsed = json.loads(await cache_mod.clear_query_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_clear_query_cache(_DummyCtx()))
     assert parsed["success"] is False
 
 
 async def test_clear_query_cache_no_cache(db_no_cache) -> None:
     """Returns not-initialized when _query_cache is None."""
-    parsed = json.loads(await cache_mod.clear_query_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_clear_query_cache(_DummyCtx()))
     assert parsed["success"] is False
 
 
 async def test_clear_query_cache_calls_adapter_clear(db_with_cache) -> None:
     """Clearing the cache calls the substrate adapter's ``clear()``."""
-    out = await cache_mod.clear_query_cache(_DummyCtx())
+    out = await cache_mod.session_buddy_clear_query_cache(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is True
     db_with_cache._query_cache.clear.assert_awaited_once()
@@ -262,7 +262,7 @@ async def test_clear_query_cache_handles_exception(
 ) -> None:
     """Failure in clear() surfaces as success=False."""
     db_with_cache._query_cache.clear.side_effect = RuntimeError("kill fail")
-    parsed = json.loads(await cache_mod.clear_query_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_clear_query_cache(_DummyCtx()))
     assert parsed["success"] is False
     assert "kill fail" in parsed["error"]
 
@@ -274,7 +274,7 @@ async def test_clear_query_cache_handles_exception(
 
 async def test_warm_cache_empty_queries(db_with_cache) -> None:
     """Empty queries list short-circuits before touching the cache."""
-    parsed = json.loads(await cache_mod.warm_cache(_DummyCtx(), []))
+    parsed = json.loads(await cache_mod.session_buddy_warm_cache(_DummyCtx(), []))
     assert parsed["success"] is False
     assert "No queries" in parsed["error"]
     db_with_cache.search_reflections.assert_not_called()
@@ -282,19 +282,19 @@ async def test_warm_cache_empty_queries(db_with_cache) -> None:
 
 async def test_warm_cache_no_db(no_db) -> None:
     """Returns not-initialized when no adapter."""
-    parsed = json.loads(await cache_mod.warm_cache(_DummyCtx(), ["q"]))
+    parsed = json.loads(await cache_mod.session_buddy_warm_cache(_DummyCtx(), ["q"]))
     assert parsed["success"] is False
 
 
 async def test_warm_cache_no_cache(db_no_cache) -> None:
     """Returns not-initialized when _query_cache missing."""
-    parsed = json.loads(await cache_mod.warm_cache(_DummyCtx(), ["q"]))
+    parsed = json.loads(await cache_mod.session_buddy_warm_cache(_DummyCtx(), ["q"]))
     assert parsed["success"] is False
 
 
 async def test_warm_cache_success(db_with_cache) -> None:
     """Successful warm returns per-query outcomes."""
-    out = await cache_mod.warm_cache(_DummyCtx(), ["alpha", "beta"])
+    out = await cache_mod.session_buddy_warm_cache(_DummyCtx(), ["alpha", "beta"])
     parsed = json.loads(out)
     assert parsed["success"] is True
     assert len(parsed["results"]) == 2
@@ -316,7 +316,7 @@ async def test_warm_cache_partial_failure(db_with_cache) -> None:
 
     db_with_cache.search_reflections.side_effect = search_then_fail
     parsed = json.loads(
-        await cache_mod.warm_cache(_DummyCtx(), ["good", "bad"])
+        await cache_mod.session_buddy_warm_cache(_DummyCtx(), ["good", "bad"])
     )
     assert parsed["success"] is True
     assert parsed["results"][0]["success"] is True
@@ -327,7 +327,7 @@ async def test_warm_cache_partial_failure(db_with_cache) -> None:
 async def test_warm_cache_top_level_failure(db_with_cache) -> None:
     """If the underlying search call explodes on every query, the envelope is success=False."""
     db_with_cache.search_reflections.side_effect = RuntimeError("stat fail")
-    parsed = json.loads(await cache_mod.warm_cache(_DummyCtx(), ["q"]))
+    parsed = json.loads(await cache_mod.session_buddy_warm_cache(_DummyCtx(), ["q"]))
     # Per-query failures stay inside the per-result entries; the
     # outer success=True envelope survives them. Confirm the shape.
     assert parsed["success"] is True
@@ -343,7 +343,7 @@ async def test_warm_cache_top_level_failure(db_with_cache) -> None:
 async def test_invalidate_cache_no_db(no_db) -> None:
     """Returns not-initialized when no adapter."""
     parsed = json.loads(
-        await cache_mod.invalidate_cache(_DummyCtx(), query="x")
+        await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="x")
     )
     assert parsed["success"] is False
 
@@ -351,14 +351,14 @@ async def test_invalidate_cache_no_db(no_db) -> None:
 async def test_invalidate_cache_no_cache(db_no_cache) -> None:
     """Returns not-initialized when _query_cache missing."""
     parsed = json.loads(
-        await cache_mod.invalidate_cache(_DummyCtx(), query="x")
+        await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="x")
     )
     assert parsed["success"] is False
 
 
 async def test_invalidate_cache_success(db_with_cache) -> None:
     """Success path deletes by the computed cache key."""
-    out = await cache_mod.invalidate_cache(_DummyCtx(), query="hello")
+    out = await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="hello")
     parsed = json.loads(out)
     assert parsed["success"] is True
     assert "Cache entry invalidated" in parsed["message"]
@@ -372,7 +372,7 @@ async def test_invalidate_cache_success(db_with_cache) -> None:
 
 async def test_invalidate_cache_with_project(db_with_cache) -> None:
     """Project is included in the cache key computation."""
-    out = await cache_mod.invalidate_cache(
+    out = await cache_mod.session_buddy_invalidate_cache(
         _DummyCtx(), query="hello", project="proj_a"
     )
     parsed = json.loads(out)
@@ -385,7 +385,7 @@ async def test_invalidate_cache_handles_exception(
     """Failure in cache.delete() surfaces as success=False."""
     db_with_cache._query_cache.delete.side_effect = RuntimeError("kill fail")
     parsed = json.loads(
-        await cache_mod.invalidate_cache(_DummyCtx(), query="x")
+        await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="x")
     )
     assert parsed["success"] is False
     assert "kill fail" in parsed["error"]
@@ -398,21 +398,21 @@ async def test_invalidate_cache_handles_exception(
 
 async def test_optimize_cache_no_db(no_db) -> None:
     """Returns not-initialized when no adapter registered."""
-    parsed = json.loads(await cache_mod.optimize_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_optimize_cache(_DummyCtx()))
     assert parsed["success"] is False
     assert "not initialized" in parsed["error"]
 
 
 async def test_optimize_cache_no_cache(db_no_cache) -> None:
     """Returns not-initialized when _query_cache is None."""
-    parsed = json.loads(await cache_mod.optimize_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_optimize_cache(_DummyCtx()))
     assert parsed["success"] is False
     assert "not initialized" in parsed["error"]
 
 
 async def test_optimize_cache_success(db_with_cache) -> None:
     """Success path: cleanup_expired() runs (returns 0) and stats surface is included."""
-    out = await cache_mod.optimize_cache(_DummyCtx())
+    out = await cache_mod.session_buddy_optimize_cache(_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is True
     assert parsed["entries_cleaned"] == 0
@@ -434,7 +434,7 @@ async def test_optimize_cache_handles_exception(
     db_with_cache._query_cache.cleanup_expired.side_effect = RuntimeError(
         "evict fail"
     )
-    parsed = json.loads(await cache_mod.optimize_cache(_DummyCtx()))
+    parsed = json.loads(await cache_mod.session_buddy_optimize_cache(_DummyCtx()))
     assert parsed["success"] is False
     assert "evict fail" in parsed["error"]
 
@@ -448,15 +448,15 @@ async def test_registered_tools_round_trip(db_with_cache) -> None:
     """Calling each registered MCP tool delegates to its async function."""
     mcp = _FakeMCP()
     cache_mod.register_cache_tools(mcp)
-    out = await mcp.tools["query_cache_stats"](_DummyCtx())
+    out = await mcp.tools["session_buddy_query_cache_stats"](_DummyCtx())
     assert "stats" in json.loads(out)
-    out = await mcp.tools["clear_query_cache"](_DummyCtx())
+    out = await mcp.tools["session_buddy_clear_query_cache"](_DummyCtx())
     assert "message" in json.loads(out)
-    out = await mcp.tools["warm_cache"](_DummyCtx(), ["x"])
+    out = await mcp.tools["session_buddy_warm_cache"](_DummyCtx(), ["x"])
     assert "results" in json.loads(out)
-    out = await mcp.tools["invalidate_cache"](_DummyCtx(), query="x")
+    out = await mcp.tools["session_buddy_invalidate_cache"](_DummyCtx(), query="x")
     assert "cache_key" in json.loads(out)
-    out = await mcp.tools["optimize_cache"](_DummyCtx())
+    out = await mcp.tools["session_buddy_optimize_cache"](_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is True
     assert "stats" in parsed
@@ -467,13 +467,13 @@ async def test_registered_tools_when_no_db(no_db) -> None:
     """All registered tools return the not-initialized envelope."""
     mcp = _FakeMCP()
     cache_mod.register_cache_tools(mcp)
-    out = await mcp.tools["query_cache_stats"](_DummyCtx())
+    out = await mcp.tools["session_buddy_query_cache_stats"](_DummyCtx())
     assert json.loads(out)["success"] is False
-    out = await mcp.tools["clear_query_cache"](_DummyCtx())
+    out = await mcp.tools["session_buddy_clear_query_cache"](_DummyCtx())
     assert json.loads(out)["success"] is False
-    out = await mcp.tools["warm_cache"](_DummyCtx(), ["x"])
+    out = await mcp.tools["session_buddy_warm_cache"](_DummyCtx(), ["x"])
     assert json.loads(out)["success"] is False
-    out = await mcp.tools["invalidate_cache"](_DummyCtx(), query="x")
+    out = await mcp.tools["session_buddy_invalidate_cache"](_DummyCtx(), query="x")
     assert json.loads(out)["success"] is False
-    out = await mcp.tools["optimize_cache"](_DummyCtx())
+    out = await mcp.tools["session_buddy_optimize_cache"](_DummyCtx())
     assert json.loads(out)["success"] is False

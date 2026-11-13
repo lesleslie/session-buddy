@@ -458,7 +458,7 @@ class TestHealthCheckTools:
         register_session_tools(mock_mcp)
 
         # Get the health_check tool
-        health_check = tools.get("health_check")
+        health_check = tools.get("session_buddy_health_check")
         assert health_check is not None
 
         result = await health_check()
@@ -493,7 +493,7 @@ class TestHealthCheckTools:
         register_session_tools(mock_mcp)
 
         # Get the ping tool
-        ping = tools.get("ping")
+        ping = tools.get("session_buddy_ping")
         assert ping is not None
 
         result = await ping()
@@ -813,14 +813,14 @@ class TestRegisterSessionToolsComplete:
 
         # Check all expected tools are registered
         expected_tools = [
-            "start",
-            "checkpoint",
-            "end",
-            "status",
-            "health_check",
-            "server_info",
-            "ping",
-            "pre_compact_sync",
+            "session_buddy_start",
+            "session_buddy_checkpoint",
+            "session_buddy_end",
+            "session_buddy_status",
+            "session_buddy_health_check",
+            "session_buddy_server_info",
+            "session_buddy_ping",
+            "session_buddy_pre_compact_sync",
         ]
 
         for tool_name in expected_tools:
@@ -843,7 +843,7 @@ class TestRegisterSessionToolsComplete:
         mock_mcp.tool = mock_tool
         register_session_tools(mock_mcp)
 
-        health_check = tools["health_check"]
+        health_check = tools["session_buddy_health_check"]
 
         import asyncio
 
@@ -870,7 +870,7 @@ class TestRegisterSessionToolsComplete:
         mock_mcp.tool = mock_tool
         register_session_tools(mock_mcp)
 
-        server_info = tools["server_info"]
+        server_info = tools["session_buddy_server_info"]
 
         import asyncio
 
@@ -896,7 +896,7 @@ class TestRegisterSessionToolsComplete:
         mock_mcp.tool = mock_tool
         register_session_tools(mock_mcp)
 
-        pre_compact = tools["pre_compact_sync"]
+        pre_compact = tools["session_buddy_pre_compact_sync"]
 
         import asyncio
 

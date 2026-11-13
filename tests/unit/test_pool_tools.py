@@ -23,15 +23,15 @@ async def test_register_pool_tools_registers_all_wrappers() -> None:
     mod.register_pool_tools(mcp)
 
     assert {
-        "create_pool",
-        "execute_on_pool",
-        "execute_batch_on_pool",
-        "route_to_pool",
-        "list_pools",
-        "get_pool_status",
-        "check_pool_health",
-        "delete_pool",
-        "get_pool_manager_status",
+        "session_buddy_create_pool",
+        "session_buddy_execute_on_pool",
+        "session_buddy_execute_batch_on_pool",
+        "session_buddy_route_to_pool",
+        "session_buddy_list_pools",
+        "session_buddy_get_pool_status",
+        "session_buddy_check_pool_health",
+        "session_buddy_delete_pool",
+        "session_buddy_get_pool_manager_status",
     }.issubset(mcp.tools)
 
 
@@ -79,20 +79,20 @@ async def test_pool_execution_wrappers_format_success_and_failure(
     mcp = DummyMCP()
     mod.register_pool_tools(mcp)
 
-    create_result = await mcp.tools["create_pool"]("pool-x")
+    create_result = await mcp.tools["session_buddy_create_pool"]("pool-x")
     assert create_result["success"] is True
     assert create_result["pool_id"] == "pool-x"
     assert create_result["workers_count"] == 3
 
-    execute_result = await mcp.tools["execute_on_pool"]("pool-x", "do work")
+    execute_result = await mcp.tools["session_buddy_execute_on_pool"]("pool-x", "do work")
     assert execute_result["success"] is True
     assert execute_result["worker_id"] == "worker-1"
 
-    batch_result = await mcp.tools["execute_batch_on_pool"]("pool-x", ["a", "b"])
+    batch_result = await mcp.tools["session_buddy_execute_batch_on_pool"]("pool-x", ["a", "b"])
     assert batch_result["success"] is True
     assert batch_result["results_count"] == 2
 
-    route_result = await mcp.tools["route_to_pool"]("do work", selector="random")
+    route_result = await mcp.tools["session_buddy_route_to_pool"]("do work", selector="random")
     assert route_result["success"] is True
     assert route_result["pool_id"] == "pool-9"
     assert route_result["strategy"] == "random"
@@ -124,19 +124,19 @@ async def test_pool_execution_wrappers_format_success_and_failure(
         ),
     )
 
-    create_fail = await mcp.tools["create_pool"]()
+    create_fail = await mcp.tools["session_buddy_create_pool"]()
     assert create_fail["success"] is False
     assert create_fail["error"] == "nope"
 
-    execute_fail = await mcp.tools["execute_on_pool"]("pool-x", "do work")
+    execute_fail = await mcp.tools["session_buddy_execute_on_pool"]("pool-x", "do work")
     assert execute_fail["success"] is False
     assert execute_fail["error"] == "failed"
 
-    batch_fail = await mcp.tools["execute_batch_on_pool"]("pool-x", ["a"])
+    batch_fail = await mcp.tools["session_buddy_execute_batch_on_pool"]("pool-x", ["a"])
     assert batch_fail["success"] is False
     assert batch_fail["error"] == "batch-failed"
 
-    route_fail = await mcp.tools["route_to_pool"]("do work")
+    route_fail = await mcp.tools["session_buddy_route_to_pool"]("do work")
     assert route_fail["success"] is False
     assert route_fail["error"] == "route-failed"
 
@@ -218,7 +218,7 @@ async def test_pool_monitoring_and_management_wrappers(
     mcp = DummyMCP()
     mod.register_pool_tools(mcp)
 
-    list_result = await mcp.tools["list_pools"]()
+    list_result = await mcp.tools["session_buddy_list_pools"]()
     assert list_result["success"] is True
     assert list_result["pools_count"] == 2
     assert list_result["pools"] == [
@@ -226,26 +226,26 @@ async def test_pool_monitoring_and_management_wrappers(
         {"pool_id": "p2", "running": False, "workers_count": 1},
     ]
 
-    status_result = await mcp.tools["get_pool_status"]("p1")
+    status_result = await mcp.tools["session_buddy_get_pool_status"]("p1")
     assert status_result["success"] is True
     assert status_result["status"]["running"] is True
     assert status_result["status"]["workers_count"] == 3
 
-    pool_health_result = await mcp.tools["check_pool_health"]("p1")
+    pool_health_result = await mcp.tools["session_buddy_check_pool_health"]("p1")
     assert pool_health_result["success"] is True
     assert pool_health_result["health"]["status"] == "healthy"
     assert pool_health_result["health"]["workers_healthy"] == 3
 
-    manager_health_result = await mcp.tools["check_pool_health"]()
+    manager_health_result = await mcp.tools["session_buddy_check_pool_health"]()
     assert manager_health_result["success"] is True
     assert manager_health_result["health"]["pool_manager_running"] is True
     assert manager_health_result["health"]["pools_total"] == 2
 
-    delete_result = await mcp.tools["delete_pool"]("p1")
+    delete_result = await mcp.tools["session_buddy_delete_pool"]("p1")
     assert delete_result["success"] is True
     assert delete_result["deleted"] is True
 
-    manager_status_result = await mcp.tools["get_pool_manager_status"]()
+    manager_status_result = await mcp.tools["session_buddy_get_pool_manager_status"]()
     assert manager_status_result["success"] is True
     assert manager_status_result["manager_running"] is True
     assert manager_status_result["health"]["pools_total"] == 2

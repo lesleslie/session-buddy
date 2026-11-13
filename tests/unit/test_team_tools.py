@@ -513,7 +513,7 @@ class TestRegisterTeamTools:
         module.register_team_tools(mock_mcp)
 
         # Find create_team function
-        create_team_fn = next((t for t in registered_tools if t.__name__ == "create_team"), None)
+        create_team_fn = next((t for t in registered_tools if t.__name__ == "session_buddy_create_team"), None)
         assert create_team_fn is not None
 
         # Check parameters - should have team_id, name, description, owner_id
@@ -542,7 +542,7 @@ class TestRegisterTeamTools:
         module.register_team_tools(mock_mcp)
 
         # Find vote_on_reflection function
-        vote_fn = next((t for t in registered_tools if t.__name__ == "vote_on_reflection"), None)
+        vote_fn = next((t for t in registered_tools if t.__name__ == "session_buddy_vote_on_reflection"), None)
         assert vote_fn is not None
 
         import inspect
@@ -569,7 +569,7 @@ class TestRegisterTeamTools:
         module.register_team_tools(mock_mcp)
 
         # Find get_team_statistics function
-        stats_fn = next((t for t in registered_tools if t.__name__ == "get_team_statistics"), None)
+        stats_fn = next((t for t in registered_tools if t.__name__ == "session_buddy_get_team_statistics"), None)
         assert stats_fn is not None
 
         import inspect
@@ -595,7 +595,7 @@ class TestRegisterTeamTools:
         module.register_team_tools(mock_mcp)
 
         # Find search_team_knowledge function
-        search_fn = next((t for t in registered_tools if t.__name__ == "search_team_knowledge"), None)
+        search_fn = next((t for t in registered_tools if t.__name__ == "session_buddy_search_team_knowledge"), None)
         assert search_fn is not None
 
         import inspect

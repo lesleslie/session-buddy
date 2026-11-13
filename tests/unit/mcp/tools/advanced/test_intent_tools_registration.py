@@ -440,9 +440,9 @@ class TestRegisterIntentDetectionTools:
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
         assert set(mcp.tools) == {
-            "detect_intent",
-            "get_intent_suggestions",
-            "list_supported_intents",
+            "session_buddy_detect_intent",
+            "session_buddy_get_intent_suggestions",
+            "session_buddy_list_supported_intents",
         }
 
     def test_registered_callables_are_async(self) -> None:
@@ -459,7 +459,7 @@ class TestRegisterIntentDetectionTools:
         patch_detector(match=_make_match(tool_name="remember", confidence=0.88))
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["detect_intent"]("remember this", 0.7)
+        out = await mcp.tools["session_buddy_detect_intent"]("remember this", 0.7)
         assert out["detected"] is True
         assert out["tool_name"] == "remember"
 
@@ -469,7 +469,7 @@ class TestRegisterIntentDetectionTools:
         patch_detector(match=None, suggestions=[{"tool": "x", "confidence": 0.1}])
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["detect_intent"]("???", 0.9)
+        out = await mcp.tools["session_buddy_detect_intent"]("???", 0.9)
         assert out["detected"] is False
         assert "Possible matches" in out["message"]
 
@@ -486,7 +486,7 @@ class TestRegisterIntentDetectionTools:
         )
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["detect_intent"]("hi", 0.7)
+        out = await mcp.tools["session_buddy_detect_intent"]("hi", 0.7)
         assert out["detected"] is False
         assert out["error"] == "detector unavailable"
         assert "Intent detection system encountered an error" in out["message"]
@@ -502,7 +502,7 @@ class TestRegisterIntentDetectionTools:
         )
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["get_intent_suggestions"]("msg", 5)
+        out = await mcp.tools["session_buddy_get_intent_suggestions"]("msg", 5)
         assert out["count"] == 2
         assert out["suggestions"][0]["tool"] == "a"
 
@@ -519,7 +519,7 @@ class TestRegisterIntentDetectionTools:
         )
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["get_intent_suggestions"]("msg", 5)
+        out = await mcp.tools["session_buddy_get_intent_suggestions"]("msg", 5)
         assert out["suggestions"] == []
         assert out["count"] == 0
         assert out["error"] == "disk gone"
@@ -532,7 +532,7 @@ class TestRegisterIntentDetectionTools:
         )
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["list_supported_intents"]()
+        out = await mcp.tools["session_buddy_list_supported_intents"]()
         assert out["total_tools"] == 1
         assert "remember" in out["tools"]
 
@@ -549,7 +549,7 @@ class TestRegisterIntentDetectionTools:
         )
         mcp = _FakeMCP()
         register_intent_detection_tools(mcp)
-        out = await mcp.tools["list_supported_intents"]()
+        out = await mcp.tools["session_buddy_list_supported_intents"]()
         assert out["tools"] == {}
         assert out["total_tools"] == 0
         assert out["error"] == "nope"

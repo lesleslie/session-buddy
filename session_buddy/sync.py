@@ -90,7 +90,7 @@ class MemorySyncClient:
         payload: dict[str, Any] = {
             "method": "tools/call",
             "params": {
-                "name": "quick_search",
+                "name": "session_buddy_quick_search",
                 "arguments": {
                     "query": query,
                     "limit": limit,

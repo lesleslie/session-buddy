@@ -111,7 +111,7 @@ class TestRegisterAccessLogTools:
     def test_registers_tool(self) -> None:
         mcp = _FakeMCP()
         register_access_log_tools(mcp)
-        assert "access_log_stats" in mcp.tools
+        assert "session_buddy_access_log_stats" in mcp.tools
 
     def test_returns_none(self) -> None:
         mcp = _FakeMCP()
@@ -326,7 +326,7 @@ class TestAccessLogStatsHappyPath:
     def test_returns_full_payload(self, monkeypatch: pytest.MonkeyPatch) -> None:
         mcp = _FakeMCP()
         register_access_log_tools(mcp)
-        tool_fn = mcp.tools["access_log_stats"]
+        tool_fn = mcp.tools["session_buddy_access_log_stats"]
 
         # Stub duckdb and get_database_path.
         fake_duckdb = ModuleType("duckdb")
@@ -379,7 +379,7 @@ class TestAccessLogStatsArguments:
     def test_passes_filters_to_query_config(self, monkeypatch: pytest.MonkeyPatch) -> None:
         mcp = _FakeMCP()
         register_access_log_tools(mcp)
-        tool_fn = mcp.tools["access_log_stats"]
+        tool_fn = mcp.tools["session_buddy_access_log_stats"]
 
         captured_params: list[Any] = []
 
@@ -432,7 +432,7 @@ class TestAccessLogStatsErrorPath:
     def test_returns_error_dict_on_exception(self, monkeypatch: pytest.MonkeyPatch) -> None:
         mcp = _FakeMCP()
         register_access_log_tools(mcp)
-        tool_fn = mcp.tools["access_log_stats"]
+        tool_fn = mcp.tools["session_buddy_access_log_stats"]
 
         # Force duckdb import to raise.
         fake_duckdb = ModuleType("duckdb")
@@ -461,7 +461,7 @@ class TestAccessLogStatsErrorPath:
 
         mcp = _FakeMCP()
         register_access_log_tools(mcp)
-        tool_fn = mcp.tools["access_log_stats"]
+        tool_fn = mcp.tools["session_buddy_access_log_stats"]
 
         # Patch the import inside the function: insert a fake that raises on import.
         def fake_import(name: str, *args: Any, **kwargs: Any):

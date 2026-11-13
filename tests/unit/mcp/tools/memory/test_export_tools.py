@@ -708,7 +708,10 @@ class TestRegisterExportTools:
     def test_registers_both_tools(self) -> None:
         mcp = _FakeMCP()
         register_export_tools(mcp)
-        assert set(mcp.tools.keys()) == {"export_markdown", "lint_memory"}
+        assert set(mcp.tools.keys()) == {
+            "session_buddy_export_markdown",
+            "session_buddy_lint_memory",
+        }
 
     async def test_export_markdown_tool_validates_empty_id(
         self, monkeypatch: pytest.MonkeyPatch
@@ -719,7 +722,7 @@ class TestRegisterExportTools:
         mcp = _FakeMCP()
         register_export_tools(mcp)
         with pytest.raises(ValidationError):
-            await mcp.tools["export_markdown"](reflection_id="")
+            await mcp.tools["session_buddy_export_markdown"](reflection_id="")
 
     async def test_export_markdown_tool_validates_format(
         self, monkeypatch: pytest.MonkeyPatch
@@ -727,7 +730,7 @@ class TestRegisterExportTools:
         """Unsupported format returns ToolMessages.validation_error."""
         mcp = _FakeMCP()
         register_export_tools(mcp)
-        out = await mcp.tools["export_markdown"](reflection_id="r1", format="xml")
+        out = await mcp.tools["session_buddy_export_markdown"](reflection_id="r1", format="xml")
         assert "format" in out.lower() or "validation" in out.lower()
 
     async def test_export_markdown_tool_delegates_to_wrapper(
@@ -744,7 +747,7 @@ class TestRegisterExportTools:
 
         mcp = _FakeMCP()
         register_export_tools(mcp)
-        out = await mcp.tools["export_markdown"](reflection_id="r1")
+        out = await mcp.tools["session_buddy_export_markdown"](reflection_id="r1")
         assert "body" in out
 
     async def test_lint_memory_tool_validates_empty_id(self) -> None:
@@ -754,7 +757,7 @@ class TestRegisterExportTools:
         mcp = _FakeMCP()
         register_export_tools(mcp)
         with pytest.raises(ValidationError):
-            await mcp.tools["lint_memory"](reflection_id="")
+            await mcp.tools["session_buddy_lint_memory"](reflection_id="")
 
     async def test_lint_memory_tool_delegates_to_wrapper(
         self, monkeypatch: pytest.MonkeyPatch
@@ -770,7 +773,7 @@ class TestRegisterExportTools:
 
         mcp = _FakeMCP()
         register_export_tools(mcp)
-        out = await mcp.tools["lint_memory"](reflection_id="r1")
+        out = await mcp.tools["session_buddy_lint_memory"](reflection_id="r1")
         assert len(out) >= 1
 
 

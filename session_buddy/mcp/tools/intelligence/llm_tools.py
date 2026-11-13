@@ -210,7 +210,7 @@ def _format_provider_config_output(
         (
             "",
             "✅ Configuration saved successfully!",
-            "💡 Use `test_llm_providers` to verify the configuration",
+            "💡 Use `session_buddy_test_llm_providers` to verify the configuration",
         )
     )
 
@@ -372,17 +372,17 @@ def register_llm_tools(mcp: FastMCP) -> None:
     """
 
     @mcp.tool()
-    async def list_llm_providers() -> str:
+    async def session_buddy_list_llm_providers() -> str:
         """List all available LLM providers and their models."""
         return await _list_llm_providers_impl()
 
     @mcp.tool()
-    async def test_llm_providers() -> str:
+    async def session_buddy_test_llm_providers() -> str:
         """Test all LLM providers to check their availability and functionality."""
         return await _test_llm_providers_impl()
 
     @mcp.tool()
-    async def generate_with_llm(
+    async def session_buddy_generate_with_llm(
         prompt: str,
         provider: str | None = None,
         model: str | None = None,
@@ -401,7 +401,7 @@ def register_llm_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def chat_with_llm(
+    async def session_buddy_chat_with_llm(
         messages: list[dict[str, str]],
         provider: str | None = None,
         model: str | None = None,
@@ -418,7 +418,7 @@ def register_llm_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def configure_llm_provider(
+    async def session_buddy_configure_llm_provider(
         provider: str,
         api_key: str | None = None,
         base_url: str | None = None,
@@ -433,7 +433,7 @@ def register_llm_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def sync_claude_qwen_config(
+    async def session_buddy_sync_claude_qwen_config(
         source: str = "claude",
         destination: str = "qwen",
         sync_types: list[str] | None = None,

@@ -131,10 +131,10 @@ class TestRegisterConversationTools:
         mcp = _FakeMCP()
         register_conversation_tools(mcp)
         expected = {
-            "store_conversation",
-            "store_conversation_checkpoint",
-            "get_conversation_statistics",
-            "search_conversations",
+            "session_buddy_store_conversation",
+            "session_buddy_store_conversation_checkpoint",
+            "session_buddy_get_conversation_statistics",
+            "session_buddy_search_conversations",
         }
         assert expected.issubset(set(mcp.tools))
         assert len(mcp.tools) == 4
@@ -155,7 +155,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, store_conversation="conv-1")
-        out = await mcp.tools["store_conversation"](
+        out = await mcp.tools["session_buddy_store_conversation"](
             "this is the conversation body for storage",  # > 10 chars
             project="my-proj",
             metadata={"user": "alice"},
@@ -176,7 +176,7 @@ class TestStoreConversation:
     ) -> None:
         db = _patch_reflection_db(monkeypatch, store_conversation="conv-x")
         monkeypatch.chdir(tmp_path)
-        out = await mcp.tools["store_conversation"](
+        out = await mcp.tools["session_buddy_store_conversation"](
             "some reasonably long content", project=None
         )
         assert "✅" in out
@@ -190,7 +190,7 @@ class TestStoreConversation:
     ) -> None:
         """Exactly 10 chars must succeed (boundary)."""
         db = _patch_reflection_db(monkeypatch, store_conversation="ok")
-        out = await mcp.tools["store_conversation"]("1234567890")
+        out = await mcp.tools["session_buddy_store_conversation"]("1234567890")
         assert "✅" in out
         db.store_conversation.assert_awaited_once()
 
@@ -198,7 +198,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, store_conversation="never")
-        out = await mcp.tools["store_conversation"]("short")
+        out = await mcp.tools["session_buddy_store_conversation"]("short")
         assert "❌" in out
         assert "minimum 10" in out
         db.store_conversation.assert_not_awaited()
@@ -207,7 +207,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, store_conversation="never")
-        out = await mcp.tools["store_conversation"]("123456789")
+        out = await mcp.tools["session_buddy_store_conversation"]("123456789")
         assert "❌" in out
         db.store_conversation.assert_not_awaited()
 
@@ -215,7 +215,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _patch_reflection_db_raises(monkeypatch, RuntimeError("disk gone"))
-        out = await mcp.tools["store_conversation"](
+        out = await mcp.tools["session_buddy_store_conversation"](
             "some content that is long enough to pass"
         )
         assert "❌" in out
@@ -226,7 +226,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, store_conversation="conv-y")
-        await mcp.tools["store_conversation"](
+        await mcp.tools["session_buddy_store_conversation"](
             "long enough content body", project="p1", metadata={"a": 1, "b": 2}
         )
         meta = db.store_conversation.await_args.kwargs["metadata"]
@@ -256,7 +256,7 @@ class TestStoreConversationCheckpoint:
                 return_value={"success": True, "conversation_id": "ck-1"}
             ),
         )
-        out = await mcp.tools["store_conversation_checkpoint"](
+        out = await mcp.tools["session_buddy_store_conversation_checkpoint"](
             checkpoint_type="manual", quality_score=85
         )
         assert "✅" in out
@@ -278,7 +278,7 @@ class TestStoreConversationCheckpoint:
                 return_value={"success": False, "error": "no session"}
             ),
         )
-        out = await mcp.tools["store_conversation_checkpoint"]()
+        out = await mcp.tools["session_buddy_store_conversation_checkpoint"]()
         assert "❌" in out
         assert "no session" in out
 
@@ -293,7 +293,7 @@ class TestStoreConversationCheckpoint:
             "store_conversation_checkpoint_helper",
             AsyncMock(side_effect=ValueError("boom")),
         )
-        out = await mcp.tools["store_conversation_checkpoint"]()
+        out = await mcp.tools["session_buddy_store_conversation_checkpoint"]()
         assert "❌" in out
         assert "boom" in out
 
@@ -308,7 +308,7 @@ class TestStoreConversationCheckpoint:
             "store_conversation_checkpoint_helper",
             AsyncMock(return_value={"success": True, "conversation_id": "ck-2"}),
         )
-        out = await mcp.tools["store_conversation_checkpoint"](
+        out = await mcp.tools["session_buddy_store_conversation_checkpoint"](
             checkpoint_type="checkpoint", quality_score=None
         )
         assert "N/A" in out
@@ -330,7 +330,7 @@ class TestStoreConversationCheckpoint:
         monkeypatch.setattr(
             ct, "store_conversation_checkpoint_helper", fake_helper
         )
-        await mcp.tools["store_conversation_checkpoint"]()
+        await mcp.tools["session_buddy_store_conversation_checkpoint"]()
         assert captured["checkpoint_type"] == "manual"
         assert captured["is_manual"] is True
 
@@ -357,7 +357,7 @@ class TestGetConversationStatistics:
                 }
             ),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "📊" in out
         assert "Total conversations: 100" in out
         assert "With embeddings: 90" in out
@@ -384,7 +384,7 @@ class TestGetConversationStatistics:
                 }
             ),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "Total conversations: 5" in out
         assert "Projects with conversations" not in out
 
@@ -404,7 +404,7 @@ class TestGetConversationStatistics:
                 }
             ),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "Total conversations: 0" in out
         assert "Tip" in out
         assert "checkpoint" in out
@@ -426,7 +426,7 @@ class TestGetConversationStatistics:
                 }
             ),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "❌" in out
         assert "duckdb missing" in out
 
@@ -438,7 +438,7 @@ class TestGetConversationStatistics:
             "get_conversation_stats",
             AsyncMock(side_effect=OSError("io error")),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "❌" in out
         assert "io error" in out
 
@@ -458,7 +458,7 @@ class TestGetConversationStatistics:
                 }
             ),
         )
-        out = await mcp.tools["get_conversation_statistics"]()
+        out = await mcp.tools["session_buddy_get_conversation_statistics"]()
         assert "only-one" in out
 
 
@@ -472,7 +472,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](query="")
+        out = await mcp.tools["session_buddy_search_conversations"](query="")
         assert "❌" in out
         assert "empty" in out.lower()
         db.search_conversations.assert_not_awaited()
@@ -481,7 +481,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](query="   ")
+        out = await mcp.tools["session_buddy_search_conversations"](query="   ")
         assert "❌" in out
         db.search_conversations.assert_not_awaited()
 
@@ -489,7 +489,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](query="hello", limit=0)
+        out = await mcp.tools["session_buddy_search_conversations"](query="hello", limit=0)
         assert "❌" in out
         assert "1 and 100" in out
         db.search_conversations.assert_not_awaited()
@@ -498,7 +498,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](query="hello", limit=101)
+        out = await mcp.tools["session_buddy_search_conversations"](query="hello", limit=101)
         assert "❌" in out
         db.search_conversations.assert_not_awaited()
 
@@ -506,7 +506,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](
+        out = await mcp.tools["session_buddy_search_conversations"](
             query="hi", min_score=-0.1
         )
         assert "❌" in out
@@ -517,7 +517,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](
+        out = await mcp.tools["session_buddy_search_conversations"](
             query="hi", min_score=1.5
         )
         assert "❌" in out
@@ -527,7 +527,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["search_conversations"](query="missing")
+        out = await mcp.tools["session_buddy_search_conversations"](query="missing")
         assert "No conversations found" in out
         assert "missing" in out
         assert "checkpoint" in out  # tip line
@@ -546,7 +546,7 @@ class TestSearchConversations:
                 }
             ],
         )
-        out = await mcp.tools["search_conversations"](
+        out = await mcp.tools["session_buddy_search_conversations"](
             query="foo", limit=5, min_score=0.7, project="alpha"
         )
         assert "🔍" in out
@@ -570,7 +570,7 @@ class TestSearchConversations:
                 {"score": 0.5, "content": "bare"}
             ],
         )
-        out = await mcp.tools["search_conversations"](query="foo")
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         assert "Found 1" in out
         # No project line, no timestamp line for missing fields
         assert "📁 Project:" not in out
@@ -586,7 +586,7 @@ class TestSearchConversations:
             monkeypatch,
             search_conversations=[{"score": 0.8, "content": long}],
         )
-        out = await mcp.tools["search_conversations"](query="foo")
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         # Truncation marker
         assert "..." in out
         # Full long string must not appear contiguously
@@ -599,7 +599,7 @@ class TestSearchConversations:
             monkeypatch,
             search_conversations=[{"score": 0.8, "content": "hi"}],
         )
-        out = await mcp.tools["search_conversations"](query="foo")
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         assert "hi" in out
         assert "..." not in out
 
@@ -607,7 +607,7 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _patch_reflection_db_raises(monkeypatch, RuntimeError("search down"))
-        out = await mcp.tools["search_conversations"](query="foo")
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         assert "❌" in out
         assert "search down" in out
 
@@ -622,7 +622,7 @@ class TestSearchConversations:
                 {"score": 0.7, "content": "third"},
             ],
         )
-        out = await mcp.tools["search_conversations"](query="foo")
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         assert "Found 3 conversations" in out
         assert "1. Score:" in out
         assert "2. Score:" in out

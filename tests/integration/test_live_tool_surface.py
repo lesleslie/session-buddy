@@ -29,13 +29,13 @@ from typing import Any
 
 TASK_SYSTEM_TOOLS = frozenset(
     {
-        "tasks_create",
-        "tasks_list",
-        "tasks_get",
-        "tasks_update",
-        "tasks_complete",
-        "tasks_search",
-        "tasks_history",
+        "session_buddy_tasks_create",
+        "session_buddy_tasks_list",
+        "session_buddy_tasks_get",
+        "session_buddy_tasks_update",
+        "session_buddy_tasks_complete",
+        "session_buddy_tasks_search",
+        "session_buddy_tasks_history",
     }
 )
 

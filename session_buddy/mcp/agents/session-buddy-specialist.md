@@ -2,7 +2,7 @@
 name: session-buddy-specialist
 description: Use proactively for anything touching the Session-Buddy MCP server — its 49 tools, the Phase 1/1.5 signer feed, the Phase 3 agent catalog, the reflection database, and the lifespan-owned ``SkillsSigner``. Routes through ``mcp__session_buddy__session_buddy_list_skills`` and ``mcp__session_buddy__session_buddy_get_skill`` for skill discovery and through ``mcp__session_buddy__session_buddy_list_agents`` plus ``mcp__session_buddy__session_buddy_get_agent`` for agent installs. Self-published from the session-buddy server (genuinely new — no adjacent specialist in the ecosystem; see Scope).
 model: sonnet
-allowed-tools: mcp__session_buddy__session_buddy_list_skills, mcp__session_buddy__session_buddy_get_skill, mcp__session_buddy__session_buddy_list_agents, mcp__session_buddy__session_buddy_get_agent, mcp__session_buddy__search_by_concept, mcp__session_buddy__quick_search, mcp__session_buddy__capture_successful_pattern, Read
+allowed-tools: mcp__session_buddy__session_buddy_list_skills, mcp__session_buddy__session_buddy_get_skill, mcp__session_buddy__session_buddy_list_agents, mcp__session_buddy__session_buddy_get_agent, mcp__session_buddy__session_buddy_search_by_concept, mcp__session_buddy__session_buddy_quick_search, mcp__session_buddy__session_buddy_capture_successful_pattern, Read
 ---
 
 # session-buddy-specialist
@@ -63,13 +63,13 @@ Phase 2 installer writes ``body`` verbatim to
 ``~/.claude/agents/session-buddy-<name>.md`` so Claude Code can read the
 frontmatter at agent-invocation time.
 
-### ``mcp__session_buddy__search_by_concept``
+### ``mcp__session_buddy__session_buddy_search_by_concept``
 
 Hybrid semantic + lexical retrieval against the reflection database.
 Preferred for "what did we do last time X" questions where the answer
 lives in past sessions, captured reflections, or learned patterns.
 
-### ``mcp__session_buddy__capture_successful_pattern``
+### ``mcp__session_buddy__session_buddy_capture_successful_pattern``
 
 Persists a high-quality workflow pattern into the reflection database.
 Threshold ``outcome_score >= 0.75`` for cross-project promotion, 0.50-0.74
@@ -94,9 +94,9 @@ server what it ships" dispatcher. Adjacent surfaces and where to find them:
 This specialist DOES NOT:
 
 - Run quality checks. Use ``mcp__crackerjack__crackerjack_run`` for that.
-- Orchestrate workflows. Use ``mcp__mahavishnu__pool_route_execute`` for
+- Orchestrate workflows. Use ``mcp__mahavishnu__mahavishnu_pool_route_execute`` for
   that.
-- Store persistent objects. Use ``mcp__session-buddy__store_reflection`` for
+- Store persistent objects. Use ``mcp__session-buddy__session_buddy_store_reflection`` for
   that.
 - Provide semantic search across the entire ecosystem. Use
   ``mcp__akosha__search`` for that.

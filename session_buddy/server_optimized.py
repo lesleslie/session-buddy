@@ -766,7 +766,7 @@ register_subagent_marker_tools(mcp)
 
 
 @mcp.tool()
-async def session_welcome() -> str:
+async def session_buddy_session_welcome() -> str:
     """Display session connection information and previous session details."""
     global _connection_info
 
@@ -862,7 +862,9 @@ def _get_permissions_manager() -> SessionPermissionsManager:
 
 
 @mcp.tool()
-async def permissions(action: str = "status", operation: str | None = None) -> str:
+async def session_buddy_permissions(
+    action: str = "status", operation: str | None = None
+) -> str:
     """Manage session permissions for trusted operations to avoid repeated prompts.
 
     Args:
@@ -1127,7 +1129,7 @@ async def _execute_auto_compact() -> str:
 
 # Enhanced tools with auto-compaction
 @mcp.tool()
-async def auto_compact() -> str:
+async def session_buddy_auto_compact() -> str:
     """Automatically trigger conversation compaction with intelligent summary."""
     output = []
     output.extend(("🗜️ Auto-Compaction Feature", "=" * 30))
@@ -1146,7 +1148,7 @@ async def auto_compact() -> str:
 
 
 @mcp.tool()
-async def quality_monitor() -> str:
+async def session_buddy_quality_monitor() -> str:
     """Phase 3: Proactive quality monitoring with early warning system."""
     output = []
     output.extend(

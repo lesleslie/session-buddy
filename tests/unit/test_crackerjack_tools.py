@@ -302,14 +302,14 @@ class TestExecuteCrackerjackCommand:
     async def test_valid_command_passes_validation(self) -> None:
         """Should execute valid command after validation."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
         with patch(
             "session_buddy.mcp.tools.session.crackerjack_tools._execute_crackerjack_command_impl"
         ) as mock_impl:
             mock_impl.return_value = "Success output"
-            result = await execute_crackerjack_command(command="test")
+            result = await session_buddy_execute_crackerjack_command(command="test")
 
             assert result == "Success output"
             mock_impl.assert_called_once()
@@ -318,10 +318,10 @@ class TestExecuteCrackerjackCommand:
     async def test_flag_prefix_rejected(self) -> None:
         """Should reject commands starting with --."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
-        result = await execute_crackerjack_command(command="--ai-fix -t")
+        result = await session_buddy_execute_crackerjack_command(command="--ai-fix -t")
 
         assert "❌" in result
         assert "Invalid Command" in result
@@ -330,10 +330,10 @@ class TestExecuteCrackerjackCommand:
     async def test_unknown_command_suggests_alternative(self) -> None:
         """Should suggest closest valid command for typos."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
-        result = await execute_crackerjack_command(command="linting")
+        result = await session_buddy_execute_crackerjack_command(command="linting")
 
         assert "❌" in result
         assert "Unknown Command" in result
@@ -343,10 +343,10 @@ class TestExecuteCrackerjackCommand:
     async def test_ai_fix_in_args_rejected(self) -> None:
         """Should reject --ai-fix in args parameter."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
-        result = await execute_crackerjack_command(command="test", args="--ai-fix")
+        result = await session_buddy_execute_crackerjack_command(command="test", args="--ai-fix")
 
         assert "❌" in result
         assert "Invalid Args" in result
@@ -356,7 +356,7 @@ class TestExecuteCrackerjackCommand:
     async def test_all_valid_commands_accepted(self) -> None:
         """Should accept all valid command names."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
         valid_commands = {
@@ -380,21 +380,21 @@ class TestExecuteCrackerjackCommand:
             mock_impl.return_value = "OK"
 
             for cmd in valid_commands:
-                result = await execute_crackerjack_command(command=cmd)
+                result = await session_buddy_execute_crackerjack_command(command=cmd)
                 assert result == "OK"
 
     @pytest.mark.asyncio
     async def test_ai_agent_mode_passed_to_impl(self) -> None:
         """Should pass ai_agent_mode parameter to implementation."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
         with patch(
             "session_buddy.mcp.tools.session.crackerjack_tools._execute_crackerjack_command_impl"
         ) as mock_impl:
             mock_impl.return_value = "OK"
-            await execute_crackerjack_command(
+            await session_buddy_execute_crackerjack_command(
                 command="test",
                 ai_agent_mode=False,
             )
@@ -410,13 +410,13 @@ class TestCrackerjackRun:
     @pytest.mark.asyncio
     async def test_valid_command_calls_impl(self) -> None:
         """Should call implementation for valid command."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import crackerjack_run
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_crackerjack_run
 
         with patch(
             "session_buddy.mcp.tools.session.crackerjack_tools._crackerjack_run_impl"
         ) as mock_impl:
             mock_impl.return_value = "Result"
-            result = await crackerjack_run(command="lint", args="--verbose")
+            result = await session_buddy_crackerjack_run(command="lint", args="--verbose")
 
             assert result == "Result"
             mock_impl.assert_called_once()
@@ -424,9 +424,9 @@ class TestCrackerjackRun:
     @pytest.mark.asyncio
     async def test_flag_prefix_rejected(self) -> None:
         """Should reject flag-style commands."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import crackerjack_run
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_crackerjack_run
 
-        result = await crackerjack_run(command="--help")
+        result = await session_buddy_crackerjack_run(command="--help")
 
         assert "❌" in result
         assert "Invalid Command" in result
@@ -434,9 +434,9 @@ class TestCrackerjackRun:
     @pytest.mark.asyncio
     async def test_unknown_command_suggests(self) -> None:
         """Should suggest alternatives for unknown commands."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import crackerjack_run
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_crackerjack_run
 
-        result = await crackerjack_run(command="formatting")  # typo
+        result = await session_buddy_crackerjack_run(command="formatting")  # typo
 
         assert "❌" in result
         assert "Did you mean" in result
@@ -444,9 +444,9 @@ class TestCrackerjackRun:
     @pytest.mark.asyncio
     async def test_ai_fix_in_args_rejected(self) -> None:
         """Should reject --ai-fix in args."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import crackerjack_run
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_crackerjack_run
 
-        result = await crackerjack_run(command="test", args="--ai-fix --verbose")
+        result = await session_buddy_crackerjack_run(command="test", args="--ai-fix --verbose")
 
         assert "❌" in result
         assert "ai_agent_mode=True" in result
@@ -454,7 +454,7 @@ class TestCrackerjackRun:
     @pytest.mark.asyncio
     async def test_valid_commands_subset(self) -> None:
         """Should accept only valid commands for crackerjack_run."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import crackerjack_run
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_crackerjack_run
 
         valid_commands = {
             "test",
@@ -472,7 +472,7 @@ class TestCrackerjackRun:
             mock_impl.return_value = "OK"
 
             for cmd in valid_commands:
-                result = await crackerjack_run(command=cmd)
+                result = await session_buddy_crackerjack_run(command=cmd)
                 assert result == "OK"
 
 
@@ -483,7 +483,7 @@ class TestCrackerjackHistory:
     async def test_history_returns_string(self) -> None:
         """Should return formatted history string."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_history,
+            session_buddy_crackerjack_history,
         )
 
         with patch(
@@ -493,7 +493,7 @@ class TestCrackerjackHistory:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_history(
+            result = await session_buddy_crackerjack_history(
                 command_filter="",
                 days=7,
                 working_directory=".",
@@ -505,7 +505,7 @@ class TestCrackerjackHistory:
     async def test_history_with_filter(self) -> None:
         """Should pass filter to implementation."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_history,
+            session_buddy_crackerjack_history,
         )
 
         with patch(
@@ -515,7 +515,7 @@ class TestCrackerjackHistory:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_history(
+            result = await session_buddy_crackerjack_history(
                 command_filter="test",
                 days=14,
                 working_directory="/project",
@@ -531,7 +531,7 @@ class TestCrackerjackMetrics:
     async def test_metrics_returns_string(self) -> None:
         """Should return metrics output string."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_metrics,
+            session_buddy_crackerjack_metrics,
         )
 
         with patch(
@@ -541,7 +541,7 @@ class TestCrackerjackMetrics:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_metrics(working_directory=".", days=30)
+            result = await session_buddy_crackerjack_metrics(working_directory=".", days=30)
 
             assert isinstance(result, str)
 
@@ -549,7 +549,7 @@ class TestCrackerjackMetrics:
     async def test_get_crackerjack_quality_metrics(self) -> None:
         """Should return quality metrics."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            get_crackerjack_quality_metrics,
+            session_buddy_get_crackerjack_quality_metrics,
         )
 
         with patch(
@@ -559,7 +559,7 @@ class TestCrackerjackMetrics:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await get_crackerjack_quality_metrics(days=60)
+            result = await session_buddy_get_crackerjack_quality_metrics(days=60)
 
             assert isinstance(result, str)
 
@@ -571,7 +571,7 @@ class TestCrackerjackPatterns:
     async def test_patterns_returns_string(self) -> None:
         """Should return patterns analysis."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_patterns,
+            session_buddy_crackerjack_patterns,
         )
 
         with patch(
@@ -581,7 +581,7 @@ class TestCrackerjackPatterns:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_patterns(days=7)
+            result = await session_buddy_crackerjack_patterns(days=7)
 
             assert isinstance(result, str)
 
@@ -589,7 +589,7 @@ class TestCrackerjackPatterns:
     async def test_analyze_crackerjack_test_patterns(self) -> None:
         """Should analyze test failure patterns."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            analyze_crackerjack_test_patterns,
+            session_buddy_analyze_crackerjack_test_patterns,
         )
 
         with patch(
@@ -599,7 +599,7 @@ class TestCrackerjackPatterns:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await analyze_crackerjack_test_patterns(days=14)
+            result = await session_buddy_analyze_crackerjack_test_patterns(days=14)
 
             assert isinstance(result, str)
 
@@ -611,10 +611,10 @@ class TestCrackerjackHelp:
     async def test_help_returns_comprehensive_guide(self) -> None:
         """Should return help text."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_help,
+            session_buddy_crackerjack_help,
         )
 
-        result = await crackerjack_help()
+        result = await session_buddy_crackerjack_help()
 
         assert isinstance(result, str)
         assert len(result) > 100
@@ -629,7 +629,7 @@ class TestGetCrackerjackResultsHistory:
     async def test_returns_history_string(self) -> None:
         """Should return history string."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            get_crackerjack_results_history,
+            session_buddy_get_crackerjack_results_history,
         )
 
         with patch(
@@ -639,7 +639,7 @@ class TestGetCrackerjackResultsHistory:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await get_crackerjack_results_history(
+            result = await session_buddy_get_crackerjack_results_history(
                 command_filter="lint",
                 days=7,
                 working_directory=".",
@@ -655,7 +655,7 @@ class TestCrackerjackQualityTrends:
     async def test_quality_trends_returns_string(self) -> None:
         """Should return trends analysis."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_quality_trends,
+            session_buddy_crackerjack_quality_trends,
         )
 
         with patch(
@@ -665,7 +665,7 @@ class TestCrackerjackQualityTrends:
             mock_db_instance.search_conversations = AsyncMock(return_value=[])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_quality_trends(days=30)
+            result = await session_buddy_crackerjack_quality_trends(days=30)
 
             assert isinstance(result, str)
 
@@ -673,7 +673,7 @@ class TestCrackerjackQualityTrends:
     async def test_quality_trends_with_insufficient_data(self) -> None:
         """Should handle insufficient data case."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_quality_trends,
+            session_buddy_crackerjack_quality_trends,
         )
 
         with patch(
@@ -684,7 +684,7 @@ class TestCrackerjackQualityTrends:
             mock_db_instance.search_conversations = AsyncMock(return_value=[{}])
             mock_db.return_value = mock_db_instance
 
-            result = await crackerjack_quality_trends(days=30)
+            result = await session_buddy_crackerjack_quality_trends(days=30)
 
             assert isinstance(result, str)
             assert "Insufficient data" in result
@@ -697,7 +697,7 @@ class TestCrackerjackHealthCheck:
     async def test_health_check_returns_status(self) -> None:
         """Should return health check status."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_health_check,
+            session_buddy_crackerjack_health_check,
         )
 
         with patch("subprocess.run") as mock_run:
@@ -707,7 +707,7 @@ class TestCrackerjackHealthCheck:
                 stderr="",
             )
 
-            result = await crackerjack_health_check()
+            result = await session_buddy_crackerjack_health_check()
 
             assert isinstance(result, str)
             assert len(result) > 0
@@ -716,13 +716,13 @@ class TestCrackerjackHealthCheck:
     async def test_health_check_handles_not_found(self) -> None:
         """Should handle crackerjack not installed."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_health_check,
+            session_buddy_crackerjack_health_check,
         )
 
         with patch("subprocess.run") as mock_run:
             mock_run.side_effect = FileNotFoundError()
 
-            result = await crackerjack_health_check()
+            result = await session_buddy_crackerjack_health_check()
 
             assert isinstance(result, str)
             assert "Not found" in result or "not available" in result.lower()
@@ -731,7 +731,7 @@ class TestCrackerjackHealthCheck:
     async def test_health_check_handles_timeout(self) -> None:
         """Should handle subprocess timeout."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            crackerjack_health_check,
+            session_buddy_crackerjack_health_check,
         )
 
         with patch("subprocess.run") as mock_run:
@@ -739,7 +739,7 @@ class TestCrackerjackHealthCheck:
 
             mock_run.side_effect = TimeoutExpired("cmd", 10)
 
-            result = await crackerjack_health_check()
+            result = await session_buddy_crackerjack_health_check()
 
             assert isinstance(result, str)
             assert "Timeout" in result
@@ -751,13 +751,13 @@ class TestQualityMonitor:
     @pytest.mark.asyncio
     async def test_quality_monitor_alias(self) -> None:
         """Should work as alias for health check."""
-        from session_buddy.mcp.tools.session.crackerjack_tools import quality_monitor
+        from session_buddy.mcp.tools.session.crackerjack_tools import session_buddy_quality_monitor
 
         with patch(
             "session_buddy.mcp.tools.session.crackerjack_tools._crackerjack_health_check_impl"
         ) as mock_impl:
             mock_impl.return_value = "Health status output"
-            result = await quality_monitor()
+            result = await session_buddy_quality_monitor()
 
             assert result == "Health status output"
 
@@ -2082,7 +2082,7 @@ class TestEndToEndCommandValidation:
     async def test_all_invalid_commands_rejected(self) -> None:
         """Should reject all invalid command patterns."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
         invalid_commands = [
@@ -2095,17 +2095,17 @@ class TestEndToEndCommandValidation:
         ]
 
         for cmd in invalid_commands:
-            result = await execute_crackerjack_command(command=cmd)
+            result = await session_buddy_execute_crackerjack_command(command=cmd)
             assert "❌" in result, f"Command {cmd!r} should be rejected"
 
     @pytest.mark.asyncio
     async def test_duplicate_ai_fix_rejected(self) -> None:
         """Should reject duplicate --ai-fix in args."""
         from session_buddy.mcp.tools.session.crackerjack_tools import (
-            execute_crackerjack_command,
+            session_buddy_execute_crackerjack_command,
         )
 
-        result = await execute_crackerjack_command(
+        result = await session_buddy_execute_crackerjack_command(
             command="test",
             args="--verbose --ai-fix --strict",
         )

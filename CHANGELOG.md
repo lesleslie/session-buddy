@@ -11,6 +11,21 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- mcp: Prefix the component-specific tool names with `session_buddy_`.
+  This is the component-prefix convention
+  (`docs/decisions/2026-11-08-mcp-tool-component-prefix-convention.md` in
+  the mahavishnu repo): every Bodai-maintained MCP server prefixes its own
+  tools so a bare name can never mean two different things across the
+  fleet. The shared contract names stay bare -- `discover_tools`,
+  `get_channel_sessions`, `get_health`, `get_liveness`, `get_readiness`,
+  `health_check_all`, `health_check_service`, `query_local_traces`,
+  `track_channel_session`, `wait_for_dependencies` and
+  `wait_for_dependency` -- because they are contracts *between* servers.
+  **This is a breaking change**: every `session_buddy_*` tool has a new
+  name, and callers that invoke them by name must be updated.
+
 ### Fixed
 
 - reflection: Initialise the DI-registered adapter before handing it out.

@@ -23,7 +23,7 @@ from session_buddy.utils.error_management import _get_logger
 logger = _get_logger()
 
 
-async def sync_to_akosha(
+async def session_buddy_sync_to_akosha(
     method: Literal["auto", "cloud", "http"] = "auto",
     enable_fallback: bool = True,
 ) -> dict[str, Any]:
@@ -111,7 +111,7 @@ async def sync_to_akosha(
         }
 
 
-async def akosha_sync_status() -> dict[str, Any]:
+async def session_buddy_akosha_sync_status() -> dict[str, Any]:
     """Get Akosha sync configuration and status.
 
     Returns:
@@ -175,14 +175,14 @@ def register_akosha_tools(mcp_instance: Any) -> None:
         >>> register_akosha_tools(mcp)
     """
     # Register tools using the mcp instance
-    mcp_instance.tool()(sync_to_akosha)
-    mcp_instance.tool()(akosha_sync_status)
+    mcp_instance.tool()(session_buddy_sync_to_akosha)
+    mcp_instance.tool()(session_buddy_akosha_sync_status)
 
     logger.info("Akosha sync tools registered")
 
 
 __all__ = [
-    "akosha_sync_status",
     "register_akosha_tools",
-    "sync_to_akosha",
+    "session_buddy_akosha_sync_status",
+    "session_buddy_sync_to_akosha",
 ]

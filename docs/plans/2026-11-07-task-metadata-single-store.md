@@ -682,7 +682,7 @@ git commit -m "refactor(tasks): retire the task metadata sidecar"
 
 | Field | Value |
 |---|---|
-| **Triggered from** | `mcp__session-buddy__tasks_get` / `tasks_list` / `tasks_update` / `tasks_complete` / `tasks_link_workflow` / `tasks_search` / `tasks_history` / `store_reflection` / `delete_reflection`; `python -m session_buddy.mcp.tools.tasks_migrate` |
+| **Triggered from** | `mcp__session-buddy__session_buddy_tasks_get` / `tasks_list` / `tasks_update` / `tasks_complete` / `tasks_link_workflow` / `tasks_search` / `tasks_history` / `store_reflection` / `delete_reflection`; `python -m session_buddy.mcp.tools.tasks_migrate` |
 | **Returns to / updates** | `reflections_v2.metadata` becomes the single source of truth for task metadata; `TaskListResult` gains `unreadable_count`; `tasks_get` gains the `reflection_unreadable` error code |
 | **Demonstrable by** | `pytest tests/unit/test_tasks_tools.py tests/unit/test_tasks_reconcile.py tests/unit/test_reflection_metadata_column.py tests/unit/test_tasks_migrate.py -v` — all PASS; plus `python -m session_buddy.mcp.tools.tasks_migrate` on a copy of the live DB reporting `scanned == N, migrated == N, skipped == 0, missing_reflection == 0` (`scanned` was added 2026-11-07 so a truncated run cannot look like a complete one) |
 | **Rollback signal** | Any task test fails after Task 5 (dual-write) → revert to Task 4 and keep the sidecar. After Task 7 the sidecar is gone, so rollback is `git revert` of the Task 7 commit **plus** re-running the backfill from a pre-Task-7 backup of `tasks_metadata.sqlite` — therefore **back up `tasks_metadata.sqlite` before Task 7** |

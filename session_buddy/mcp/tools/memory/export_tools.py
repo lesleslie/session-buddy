@@ -437,10 +437,10 @@ async def lint_memory(
 
 
 def register_export_tools(mcp: Any) -> None:
-    """Register ``export_markdown`` and ``lint_memory`` on the MCP server."""
+    """Register ``session_buddy_export_markdown`` and ``session_buddy_lint_memory`` on the MCP server."""
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def export_markdown(
+    async def session_buddy_export_markdown(
         reflection_id: str,
         format: str = "md",
     ) -> str:
@@ -461,7 +461,7 @@ def register_export_tools(mcp: Any) -> None:
         return await _export_markdown_async_wrapper(reflection_id, format)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def lint_memory(reflection_id: str) -> list[dict[str, Any]]:
+    async def session_buddy_lint_memory(reflection_id: str) -> list[dict[str, Any]]:
         """Lint a reflection for OWASP memory-guard false-negatives.
 
         Plan 3 Phase 1 Tier 1 Item #3. Detects two patterns the
@@ -482,7 +482,7 @@ def register_export_tools(mcp: Any) -> None:
 
 
 async def _export_markdown_async_wrapper(reflection_id: str, format: str) -> str:
-    """Async body for the registered ``export_markdown`` tool."""
+    """Async body for the registered ``session_buddy_export_markdown`` tool."""
     try:
         reflection = await _resolve_reflection(reflection_id, None)
     except DatabaseUnavailableError as e:
@@ -503,7 +503,7 @@ async def _export_markdown_async_wrapper(reflection_id: str, format: str) -> str
 async def _lint_memory_async_wrapper(
     reflection_id: str,
 ) -> list[dict[str, Any]]:
-    """Async body for the registered ``lint_memory`` tool."""
+    """Async body for the registered ``session_buddy_lint_memory`` tool."""
     try:
         reflection = await _resolve_reflection(reflection_id, None)
     except DatabaseUnavailableError:

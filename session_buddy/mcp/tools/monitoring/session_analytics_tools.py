@@ -24,7 +24,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
     """
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_session_length_distribution(
+    async def session_buddy_get_session_length_distribution(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Analyze session length distribution patterns."""
@@ -56,7 +56,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_temporal_patterns(
+    async def session_buddy_get_temporal_patterns(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Analyze temporal patterns in session activity."""
@@ -86,7 +86,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_activity_correlations(
+    async def session_buddy_get_activity_correlations(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Analyze correlations between session activities."""
@@ -116,7 +116,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_session_streaks(
+    async def session_buddy_get_session_streaks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Analyze session streaks and consistency."""
@@ -146,7 +146,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_productivity_insights(
+    async def session_buddy_get_productivity_insights(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Get actionable productivity insights and recommendations."""

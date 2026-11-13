@@ -24,7 +24,9 @@ def register_memory_health_tools(server: t.Any) -> None:
     logger = get_session_logger()
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_reflection_health(stale_threshold_days: int = 90) -> dict[str, t.Any]:
+    async def session_buddy_get_reflection_health(
+        stale_threshold_days: int = 90,
+    ) -> dict[str, t.Any]:
         """Get reflection database health metrics."""
         try:
             analyzer = get_memory_health_analyzer()
@@ -51,7 +53,7 @@ def register_memory_health_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_error_hotspots() -> dict[str, t.Any]:
+    async def session_buddy_get_error_hotspots() -> dict[str, t.Any]:
         """Get error pattern and hot-spot metrics."""
         try:
             analyzer = get_memory_health_analyzer()
@@ -76,7 +78,7 @@ def register_memory_health_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_cleanup_recommendations() -> dict[str, t.Any]:
+    async def session_buddy_get_cleanup_recommendations() -> dict[str, t.Any]:
         """Get cleanup and optimization recommendations."""
         try:
             analyzer = get_memory_health_analyzer()

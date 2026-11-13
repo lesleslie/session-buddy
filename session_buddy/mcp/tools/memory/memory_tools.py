@@ -853,7 +853,7 @@ async def _search_by_source_session_operation(
             [
                 "🔍 No reflections found for this session",
                 "💡 Confirm the session_id — it must match the value",
-                "    passed to store_reflection(source_session_id=...)",
+                "    passed to session_buddy_store_reflection(source_session_id=...)",
             ]
         )
         return "\n".join(lines)
@@ -1113,7 +1113,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
     """
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def store_reflection(
+    async def session_buddy_store_reflection(
         content: str,
         tags: list[str] | None = None,
         project: str | None = None,
@@ -1141,7 +1141,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         )
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def quick_search(
+    async def session_buddy_quick_search(
         query: str,
         min_score: float = 0.7,
         project: str | None = None,
@@ -1150,7 +1150,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         return await _quick_search_impl(query, min_score, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def search_summary(
+    async def session_buddy_search_summary(
         query: str,
         limit: int = 10,
         project: str | None = None,
@@ -1160,7 +1160,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         return await _search_summary_impl(query, min_score, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def search_by_file(
+    async def session_buddy_search_by_file(
         file_path: str,
         limit: int = 10,
         project: str | None = None,
@@ -1170,7 +1170,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         return await _search_by_file_impl(file_path, limit, project)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def search_by_concept(
+    async def session_buddy_search_by_concept(
         concept: str,
         include_files: bool = True,
         limit: int = 10,
@@ -1189,12 +1189,12 @@ def _register_core_memory_tools(mcp: Any) -> None:
         )
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def reflection_stats(project: str | None = None) -> str:
+    async def session_buddy_reflection_stats(project: str | None = None) -> str:
         """Get statistics about the reflection database."""
         return await _reflection_stats_impl()
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def search_by_source_session(
+    async def session_buddy_search_by_source_session(
         session_id: str,
         limit: int = 20,
     ) -> str:
@@ -1212,7 +1212,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         return await _search_by_source_session_impl(session_id, limit)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def delete_reflection(reflection_id: str) -> str:
+    async def session_buddy_delete_reflection(reflection_id: str) -> str:
         """Delete a reflection by its ID.
 
         Removes the reflection and everything derived from it — its semantic
@@ -1226,7 +1226,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         return await _delete_reflection_impl(reflection_id)
 
     @mcp.tool()  # type: ignore[untyped-decorator]
-    async def reset_reflection_database() -> str:
+    async def session_buddy_reset_reflection_database() -> str:
         """Reset the reflection database connection to fix lock issues."""
         return await _reset_reflection_database_impl()
 

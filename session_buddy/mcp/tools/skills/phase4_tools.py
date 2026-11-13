@@ -27,15 +27,15 @@ def register_phase4_tools(mcp: Any) -> None:
     Args:
         mcp: FastMCP instance to register tools with
     """
-    mcp.tool()(get_real_time_metrics)
-    mcp.tool()(detect_anomalies)
-    mcp.tool()(get_skill_trend)
-    mcp.tool()(get_collaborative_recommendations)
-    mcp.tool()(get_community_baselines)
-    mcp.tool()(get_skill_dependencies)
+    mcp.tool()(session_buddy_get_real_time_metrics)
+    mcp.tool()(session_buddy_detect_anomalies)
+    mcp.tool()(session_buddy_get_skill_trend)
+    mcp.tool()(session_buddy_get_collaborative_recommendations)
+    mcp.tool()(session_buddy_get_community_baselines)
+    mcp.tool()(session_buddy_get_skill_dependencies)
 
 
-async def get_real_time_metrics(
+async def session_buddy_get_real_time_metrics(
     limit: int = 10,
     time_window_hours: float = 1.0,
 ) -> dict[str, Any]:
@@ -108,7 +108,7 @@ async def get_real_time_metrics(
         }
 
 
-async def detect_anomalies(
+async def session_buddy_detect_anomalies(
     threshold: float = 2.0,
     time_window_hours: float = 24.0,
 ) -> dict[str, Any]:
@@ -182,7 +182,7 @@ async def detect_anomalies(
         }
 
 
-async def get_skill_trend(
+async def session_buddy_get_skill_trend(
     skill_name: str,
     days: int = 7,
 ) -> dict[str, Any]:
@@ -269,7 +269,7 @@ async def get_skill_trend(
         }
 
 
-async def get_collaborative_recommendations(
+async def session_buddy_get_collaborative_recommendations(
     user_id: str,
     limit: int = 5,
 ) -> dict[str, Any]:
@@ -361,7 +361,7 @@ async def get_collaborative_recommendations(
         }
 
 
-async def get_community_baselines(
+async def session_buddy_get_community_baselines(
     limit: int = 20,
 ) -> dict[str, Any]:
     """Get global skill effectiveness baselines.
@@ -430,7 +430,7 @@ async def get_community_baselines(
         }
 
 
-async def get_skill_dependencies(
+async def session_buddy_get_skill_dependencies(
     skill_name: str,
     limit: int = 10,
     min_lift: float = 1.5,

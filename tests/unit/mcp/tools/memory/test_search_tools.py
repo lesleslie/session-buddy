@@ -1498,11 +1498,11 @@ class TestRegisterCoreSearchTools:
         mcp = _FakeMCP()
         _register_core_search_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "_optimize_search_results",
-            "store_reflection",
-            "quick_search",
-            "search_summary",
-            "get_more_results",
+            "session_buddy__optimize_search_results",
+            "session_buddy_store_reflection",
+            "session_buddy_quick_search",
+            "session_buddy_search_summary",
+            "session_buddy_get_more_results",
         }
 
 
@@ -1511,10 +1511,10 @@ class TestRegisterIndexedSearchTools:
         mcp = _FakeMCP()
         _register_indexed_search_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "search_by_file",
-            "search_by_concept",
-            "search_by_source",
-            "memory_lineage",
+            "session_buddy_search_by_file",
+            "session_buddy_search_by_concept",
+            "session_buddy_search_by_source",
+            "session_buddy_memory_lineage",
         }
 
 
@@ -1523,10 +1523,10 @@ class TestRegisterPeerAndTemporalTools:
         mcp = _FakeMCP()
         _register_peer_and_temporal_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "peer_context",
-            "update_peer_model",
-            "causal_chain",
-            "session_learning_report",
+            "session_buddy_peer_context",
+            "session_buddy_update_peer_model",
+            "session_buddy_causal_chain",
+            "session_buddy_session_learning_report",
         }
 
 
@@ -1535,10 +1535,10 @@ class TestRegisterDistillationAndStatsTools:
         mcp = _FakeMCP()
         _register_distillation_and_stats_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "distill_skills_now",
-            "search_distilled_skills",
-            "reset_reflection_database",
-            "reflection_stats",
+            "session_buddy_distill_skills_now",
+            "session_buddy_search_distilled_skills",
+            "session_buddy_reset_reflection_database",
+            "session_buddy_reflection_stats",
         }
 
 
@@ -1547,9 +1547,9 @@ class TestRegisterCodeAndErrorSearchTools:
         mcp = _FakeMCP()
         _register_code_and_error_search_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "search_code",
-            "search_errors",
-            "search_temporal",
+            "session_buddy_search_code",
+            "session_buddy_search_errors",
+            "session_buddy_search_temporal",
         }
 
 
@@ -1557,7 +1557,7 @@ class TestRegisterDistilledSkillHealthTool:
     def test_registers_one_tool(self) -> None:
         mcp = _FakeMCP()
         _register_distilled_skill_health_tool(mcp)
-        assert set(mcp.tools.keys()) == {"distilled_skill_health"}
+        assert set(mcp.tools.keys()) == {"session_buddy_distilled_skill_health"}
 
 
 class TestRegisterProgressiveSearchTools:
@@ -1565,9 +1565,9 @@ class TestRegisterProgressiveSearchTools:
         mcp = _FakeMCP()
         _register_progressive_search_tools(mcp)
         assert set(mcp.tools.keys()) == {
-            "progressive_search",
-            "configure_tiers",
-            "tier_stats",
+            "session_buddy_progressive_search",
+            "session_buddy_configure_tiers",
+            "session_buddy_tier_stats",
         }
 
 

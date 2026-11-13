@@ -56,7 +56,7 @@ def register_hooks_tools(server: FastMCP) -> None:
     from session_buddy.core.hooks import HookType
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def list_hooks(
+    async def session_buddy_list_hooks(
         hook_type: str | None = None,
     ) -> dict[str, Any]:
         """List all registered hooks."""
@@ -90,7 +90,7 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def query_similar_errors(
+    async def session_buddy_query_similar_errors(
         error_message: str, limit: int = 5
     ) -> dict[str, Any]:
         """Find similar past errors and their fixes."""
@@ -138,7 +138,7 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def record_fix_success(
+    async def session_buddy_record_fix_success(
         error_message: str,
         action_taken: str,
         code_changes: str | None = None,
@@ -183,7 +183,7 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_causal_chain(
+    async def session_buddy_get_causal_chain(
         chain_id: str,
     ) -> dict[str, Any]:
         """Get complete causal chain by ID."""
@@ -235,7 +235,9 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def enable_hook(hook_name: str, hook_type: str) -> dict[str, Any]:
+    async def session_buddy_enable_hook(
+        hook_name: str, hook_type: str
+    ) -> dict[str, Any]:
         """Enable a specific hook."""
         # This would require hooks_manager to have a enable_hook method
         # For now, return placeholder
@@ -246,7 +248,9 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def disable_hook(hook_name: str, hook_type: str) -> dict[str, Any]:
+    async def session_buddy_disable_hook(
+        hook_name: str, hook_type: str
+    ) -> dict[str, Any]:
         """Disable a specific hook."""
         # This would require hooks_manager to have a disable_hook method
         # For now, return placeholder

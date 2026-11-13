@@ -133,7 +133,7 @@ _update_rate_limiter: RateLimiter | None = None
 
 
 def _get_update_limiter() -> RateLimiter:
-    """Return the module-level ``tasks_update`` rate limiter (lazy init)."""
+    """Return the module-level ``session_buddy_tasks_update`` rate limiter (lazy init)."""
     global _update_rate_limiter
     if _update_rate_limiter is None:
         _update_rate_limiter = RateLimiter(limit=120, window_seconds=60)
@@ -192,7 +192,7 @@ async def _ctx_to_auth_context(ctx: Context) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-async def tasks_create(
+async def session_buddy_tasks_create(
     ctx: Context,
     content: Annotated[str, Field(min_length=1, max_length=MAX_CONTENT_BYTES)],
     tags: list[Annotated[str, Field(min_length=1, max_length=MAX_TAG_LEN)]],
@@ -730,7 +730,7 @@ def _coerce_legacy_row(reflection: dict[str, Any]) -> LegacyTaskRow | None:
     )
 
 
-async def tasks_list(
+async def session_buddy_tasks_list(
     ctx: Context,
     status: (
         Literal["open", "in_progress", "blocked", "done", "cancelled"] | None
@@ -1206,7 +1206,7 @@ def _sidecar_visible_to(caller: str, sidecar_meta: dict[str, Any] | None) -> boo
     return caller == sidecar_meta.get("owner")
 
 
-async def tasks_get(
+async def session_buddy_tasks_get(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
 ) -> Task | dict[str, Any]:
@@ -1291,7 +1291,7 @@ async def tasks_get(
 # 120/min per caller — separate from ``tasks_create``'s 60/min.
 
 
-async def tasks_update(
+async def session_buddy_tasks_update(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     request: UpdateTaskRequest,
@@ -1426,7 +1426,7 @@ def _apply_complete_fields(
         task.result_notes = result_notes
 
 
-async def tasks_complete(
+async def session_buddy_tasks_complete(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     result_notes: Annotated[str | None, Field(max_length=4096)] = None,
@@ -1576,7 +1576,7 @@ def _may_link(caller: str, task: Task) -> bool:
     return caller in allowed
 
 
-async def tasks_link_workflow(
+async def session_buddy_tasks_link_workflow(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     workflow_id: Annotated[str, Field(pattern=WORKFLOW_ID_PATTERN)],
@@ -1819,7 +1819,7 @@ async def tasks_link_workflow(
 # private rows are still hidden; low-score public rows are still hidden.
 
 
-async def tasks_search(
+async def session_buddy_tasks_search(
     ctx: Context,
     query: str,
     project: str | None = None,
@@ -1929,7 +1929,7 @@ async def tasks_search(
 # sidecar row never crashes the reader.
 
 
-async def tasks_history(
+async def session_buddy_tasks_history(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     k: int = 50,
@@ -2077,14 +2077,14 @@ def register_tasks_tools(mcp: Any) -> None:
     on the same server re-registers the same tools (FastMCP dedupes by
     ``func.__name__``). Calling on a fresh server is the normal path.
     """
-    mcp.tool()(tasks_create)
-    mcp.tool()(tasks_list)
-    mcp.tool()(tasks_get)
-    mcp.tool()(tasks_update)
-    mcp.tool()(tasks_complete)
-    mcp.tool()(tasks_link_workflow)
-    mcp.tool()(tasks_search)
-    mcp.tool()(tasks_history)
+    mcp.tool()(session_buddy_tasks_create)
+    mcp.tool()(session_buddy_tasks_list)
+    mcp.tool()(session_buddy_tasks_get)
+    mcp.tool()(session_buddy_tasks_update)
+    mcp.tool()(session_buddy_tasks_complete)
+    mcp.tool()(session_buddy_tasks_link_workflow)
+    mcp.tool()(session_buddy_tasks_search)
+    mcp.tool()(session_buddy_tasks_history)
     logger.info(
         "Registered task-system tools: tasks_create, tasks_list, tasks_get, "
         "tasks_update, tasks_complete, tasks_link_workflow, tasks_search, "

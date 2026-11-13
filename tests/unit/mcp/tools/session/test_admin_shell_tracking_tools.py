@@ -136,8 +136,8 @@ def test_register_registers_both_tools() -> None:
     """Two tools (``track_session_start`` + ``track_session_end``) register."""
     mcp = _FakeMCP()
     register_admin_shell_tracking_tools(mcp)
-    assert "track_session_start" in mcp.tools
-    assert "track_session_end" in mcp.tools
+    assert "session_buddy_track_session_start" in mcp.tools
+    assert "session_buddy_track_session_end" in mcp.tools
 
 
 def test_register_attaches_coroutine_tools() -> None:
@@ -146,8 +146,8 @@ def test_register_attaches_coroutine_tools() -> None:
 
     mcp = _FakeMCP()
     register_admin_shell_tracking_tools(mcp)
-    assert inspect.iscoroutinefunction(mcp.tools["track_session_start"])
-    assert inspect.iscoroutinefunction(mcp.tools["track_session_end"])
+    assert inspect.iscoroutinefunction(mcp.tools["session_buddy_track_session_start"])
+    assert inspect.iscoroutinefunction(mcp.tools["session_buddy_track_session_end"])
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +172,7 @@ class TestTrackSessionStart:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_start"](**_start_kwargs())
+        result = await mcp.tools["session_buddy_track_session_start"](**_start_kwargs())
 
         assert result == {"session_id": "sess-1", "status": "tracked"}
         tracker.handle_session_start.assert_awaited_once()
@@ -195,7 +195,7 @@ class TestTrackSessionStart:
         register_admin_shell_tracking_tools(mcp)
         kwargs = _start_kwargs()
         kwargs.pop("metadata")
-        await mcp.tools["track_session_start"](**kwargs)
+        await mcp.tools["session_buddy_track_session_start"](**kwargs)
 
         assert captured["metadata"] == {}
 
@@ -213,7 +213,7 @@ class TestTrackSessionStart:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_start"](**_start_kwargs())
+        result = await mcp.tools["session_buddy_track_session_start"](**_start_kwargs())
 
         assert result["status"] == "error"
         assert result["session_id"] is None
@@ -234,7 +234,7 @@ class TestTrackSessionStart:
         # event_type must equal "session_start" for SessionStartEvent validation
         bad_kwargs["event_type"] = "bogus"
 
-        result = await mcp.tools["track_session_start"](**bad_kwargs)
+        result = await mcp.tools["session_buddy_track_session_start"](**bad_kwargs)
 
         assert result["status"] == "error"
         assert result["session_id"] is None
@@ -255,7 +255,7 @@ class TestTrackSessionStart:
         bad_kwargs = _start_kwargs()
         bad_kwargs["user"] = {"username": "alice"}  # missing 'home'
 
-        result = await mcp.tools["track_session_start"](**bad_kwargs)
+        result = await mcp.tools["session_buddy_track_session_start"](**bad_kwargs)
         assert result["status"] == "error"
 
     @pytest.mark.asyncio
@@ -272,7 +272,7 @@ class TestTrackSessionStart:
         bad_kwargs = _start_kwargs()
         bad_kwargs["environment"] = {"python_version": "3.13"}  # incomplete
 
-        result = await mcp.tools["track_session_start"](**bad_kwargs)
+        result = await mcp.tools["session_buddy_track_session_start"](**bad_kwargs)
         assert result["status"] == "error"
 
 
@@ -298,7 +298,7 @@ class TestTrackSessionEnd:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_end"](
+        result = await mcp.tools["session_buddy_track_session_end"](
             session_id="sess-1",
             timestamp="2026-01-01T00:01:00Z",
         )
@@ -324,7 +324,7 @@ class TestTrackSessionEnd:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_end"](
+        result = await mcp.tools["session_buddy_track_session_end"](
             session_id="sess-1",
             timestamp="2026-01-01T00:01:00Z",
         )
@@ -346,7 +346,7 @@ class TestTrackSessionEnd:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_end"](
+        result = await mcp.tools["session_buddy_track_session_end"](
             session_id="sess-fail",
             timestamp="2026-01-01T00:01:00Z",
         )
@@ -366,7 +366,7 @@ class TestTrackSessionEnd:
 
         mcp = _FakeMCP()
         register_admin_shell_tracking_tools(mcp)
-        result = await mcp.tools["track_session_end"](
+        result = await mcp.tools["session_buddy_track_session_end"](
             session_id="sess-x",
             timestamp="not-a-timestamp",
         )

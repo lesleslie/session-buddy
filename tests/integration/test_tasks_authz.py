@@ -46,11 +46,11 @@ from session_buddy.mcp.tools import tasks_storage, tasks_tools
 from session_buddy.mcp.tools.tasks_models import Task, UpdateTaskRequest
 from session_buddy.mcp.tools.tasks_security import RateLimiter
 from session_buddy.mcp.tools.tasks_tools import (
-    tasks_complete,
-    tasks_create,
-    tasks_get,
-    tasks_list,
-    tasks_update,
+    session_buddy_tasks_complete,
+    session_buddy_tasks_create,
+    session_buddy_tasks_get,
+    session_buddy_tasks_list,
+    session_buddy_tasks_update,
 )
 
 
@@ -158,7 +158,7 @@ async def test_user_a_cannot_read_user_b_private_tasks() -> None:
             # silently overwritten by the server-derived caller identity
             # (this is the load-bearing security invariant — see the
             # server-derives-owner spec contract).
-            task_a = await tasks_create(
+            task_a = await session_buddy_tasks_create(
                 ctx_a,
                 content="alice-secret-content",
                 tags=["task", "private"],
@@ -170,14 +170,14 @@ async def test_user_a_cannot_read_user_b_private_tasks() -> None:
             )
 
             # User B lists — must NOT contain User A's task.
-            listed = await tasks_list(ctx_b, include_legacy=False)
+            listed = await session_buddy_tasks_list(ctx_b, include_legacy=False)
             listed_ids = [t.id for t in listed.items]
             assert task_a.id not in listed_ids, (
                 f"User B sees User A's task; listed_ids={listed_ids!r}"
             )
 
             # User B calls tasks_get(task_A_id) — must return 404 envelope.
-            get_result = await tasks_get(ctx_b, task_id=task_a.id)
+            get_result = await session_buddy_tasks_get(ctx_b, task_id=task_a.id)
             assert isinstance(get_result, dict), (
                 f"Expected error envelope dict, got {type(get_result).__name__}"
             )
@@ -185,7 +185,7 @@ async def test_user_a_cannot_read_user_b_private_tasks() -> None:
             assert get_result["error_code"] == "not_found"
 
             # User B calls tasks_update(task_A_id, ...) — must be rejected.
-            update_result = await tasks_update(
+            update_result = await session_buddy_tasks_update(
                 ctx_b,
                 task_id=task_a.id,
                 request=UpdateTaskRequest(priority="high"),
@@ -195,7 +195,7 @@ async def test_user_a_cannot_read_user_b_private_tasks() -> None:
             assert update_result["error_code"] == "not_found"
 
             # User B calls tasks_complete(task_A_id) — must be rejected.
-            complete_result = await tasks_complete(ctx_b, task_id=task_a.id)
+            complete_result = await session_buddy_tasks_complete(ctx_b, task_id=task_a.id)
             assert isinstance(complete_result, dict)
             assert complete_result["status"] == "error"
             assert complete_result["error_code"] == "not_found"

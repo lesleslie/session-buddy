@@ -590,9 +590,9 @@ class TestRegisterPhase3KnowledgeGraphTools:
         mcp = _FakeMCP()
         register_phase3_knowledge_graph_tools(mcp)
         expected = {
-            "discover_transitive_relationships",
-            "extract_pattern_relationships",
-            "get_relationship_confidence_stats",
+            "session_buddy_discover_transitive_relationships",
+            "session_buddy_extract_pattern_relationships",
+            "session_buddy_get_relationship_confidence_stats",
         }
         assert expected == set(mcp.tools)
         assert len(mcp.tools) == 3
@@ -613,7 +613,7 @@ class TestRegisterPhase3KnowledgeGraphTools:
         )
         mcp = _FakeMCP()
         register_phase3_knowledge_graph_tools(mcp)
-        out = await mcp.tools["discover_transitive_relationships"]()
+        out = await mcp.tools["session_buddy_discover_transitive_relationships"]()
         assert "Transitive Relationship Discovery" in out
         adapter.discover_transitive_relationships.assert_awaited()
 
@@ -623,7 +623,7 @@ class TestRegisterPhase3KnowledgeGraphTools:
         _patch_kg_backend(monkeypatch, _make_kg(find_entity_by_name=None))
         mcp = _FakeMCP()
         register_phase3_knowledge_graph_tools(mcp)
-        out = await mcp.tools["extract_pattern_relationships"]("missing")
+        out = await mcp.tools["session_buddy_extract_pattern_relationships"]("missing")
         assert "not found" in out
 
     async def test_registered_get_confidence_stats_is_callable(
@@ -636,5 +636,5 @@ class TestRegisterPhase3KnowledgeGraphTools:
         _patch_kg_backend(monkeypatch, adapter)
         mcp = _FakeMCP()
         register_phase3_knowledge_graph_tools(mcp)
-        out = await mcp.tools["get_relationship_confidence_stats"]()
+        out = await mcp.tools["session_buddy_get_relationship_confidence_stats"]()
         assert "Total Relationships: 0" in out

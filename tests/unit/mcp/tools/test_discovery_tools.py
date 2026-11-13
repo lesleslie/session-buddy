@@ -53,7 +53,7 @@ async def test_match_in_tool_name() -> None:
     result = await discovery_mod.discover_tools("health_check")
     assert result["found"] >= 1
     names = [t["name"] for t in result["tools"]]
-    assert "health_check" in names
+    assert "session_buddy_health_check" in names
     for t in result["tools"]:
         assert "name" in t and "description" in t
 
@@ -107,14 +107,14 @@ async def test_match_pool_returns_pool_tools() -> None:
     """Specific substring returns the expected pool-related entries."""
     result = await discovery_mod.discover_tools("pool")
     names = [t["name"] for t in result["tools"]]
-    assert any(n == "create_pool" for n in names)
+    assert any(n == "session_buddy_create_pool" for n in names)
 
 
 async def test_whitespace_stripped() -> None:
     """Leading/trailing whitespace is stripped from the query."""
     result = await discovery_mod.discover_tools("  health_check  ")
     assert result["found"] >= 1
-    assert "health_check" in [t["name"] for t in result["tools"]]
+    assert "session_buddy_health_check" in [t["name"] for t in result["tools"]]
 
 
 async def test_results_returned_are_dicts_with_name_and_description() -> None:
@@ -142,11 +142,11 @@ def test_registry_contains_required_sections() -> None:
     """Spot-check that key sections of the registry exist."""
     names = set(discovery_mod.ALL_TOOLS_REGISTRY)
     assert "discover_tools" in names or "discover_tools" not in names  # meta itself
-    assert "health_check" in names
-    assert "create_pool" in names
-    assert "create_serverless_session" in names
-    assert "store_reflection" in names
-    assert "search_by_concept" in names
+    assert "session_buddy_health_check" in names
+    assert "session_buddy_create_pool" in names
+    assert "session_buddy_create_serverless_session" in names
+    assert "session_buddy_store_reflection" in names
+    assert "session_buddy_search_by_concept" in names
 
 
 # ---------------------------------------------------------------------------

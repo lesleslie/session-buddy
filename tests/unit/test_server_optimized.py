@@ -434,7 +434,7 @@ class TestSessionWelcomeTool:
         # Reset global state
         so._connection_info = None
 
-        result = await so.session_welcome()
+        result = await so.session_buddy_session_welcome()
         assert "Session information not available" in result
 
     async def test_returns_full_connection_info(self) -> None:
@@ -454,7 +454,7 @@ class TestSessionWelcomeTool:
         }
 
         try:
-            result = await so.session_welcome()
+            result = await so.session_buddy_session_welcome()
             assert "test-project" in result
             assert "85" in result
             assert "just now" in result
@@ -475,7 +475,7 @@ class TestSessionWelcomeTool:
             "recommendations": [],
         }
 
-        await so.session_welcome()
+        await so.session_buddy_session_welcome()
         assert so._connection_info is None
 
 
@@ -501,7 +501,7 @@ class TestPermissionsTool:
 
         monkeypatch.setattr(so, "_get_permissions_manager", mock_get_permissions)
 
-        result = await so.permissions(action="status")
+        result = await so.session_buddy_permissions(action="status")
         assert "2 trusted operations" in result or "uv_package_management" in result
 
     async def test_status_with_no_operations(
@@ -519,14 +519,14 @@ class TestPermissionsTool:
 
         monkeypatch.setattr(so, "_get_permissions_manager", mock_get_permissions)
 
-        result = await so.permissions(action="status")
+        result = await so.session_buddy_permissions(action="status")
         assert "No operations are currently trusted" in result or "⚠️" in result
 
     async def test_trust_operation_requires_operation_param(self) -> None:
         """Should return error when operation param is missing for trust action."""
         import session_buddy.server_optimized as so
 
-        result = await so.permissions(action="trust", operation=None)
+        result = await so.session_buddy_permissions(action="trust", operation=None)
         assert "Error" in result or "required" in result
 
     async def test_trust_operation_adds_to_trusted(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -542,7 +542,7 @@ class TestPermissionsTool:
 
         monkeypatch.setattr(so, "_get_permissions_manager", mock_get_permissions)
 
-        result = await so.permissions(action="trust", operation="test_operation")
+        result = await so.session_buddy_permissions(action="trust", operation="test_operation")
         assert "✅" in result or "added" in result.lower()
 
     async def test_revoke_all_clears_operations(
@@ -563,7 +563,7 @@ class TestPermissionsTool:
 
         monkeypatch.setattr(so, "_get_permissions_manager", mock_get_permissions)
 
-        result = await so.permissions(action="revoke_all")
+        result = await so.session_buddy_permissions(action="revoke_all")
         assert "revoked" in result.lower() or "🗑️" in result
         mock_set.clear.assert_called_once()
 
@@ -571,7 +571,7 @@ class TestPermissionsTool:
         """Should return error for unknown action."""
         import session_buddy.server_optimized as so
 
-        result = await so.permissions(action="unknown_action")
+        result = await so.session_buddy_permissions(action="unknown_action")
         assert "Unknown action" in result or "❌" in result
 
 
@@ -586,7 +586,7 @@ class TestAutoCompactTool:
         # Patch should_suggest_compact to return no compaction needed
         monkeypatch.setattr(so, "should_suggest_compact", lambda: (False, "Test reason"))
 
-        result = await so.auto_compact()
+        result = await so.session_buddy_auto_compact()
         assert "Auto-Compaction Feature" in result
         assert "Test reason" in result
         assert "✅" in result or "not needed" in result
@@ -602,7 +602,7 @@ class TestAutoCompactTool:
         )
         monkeypatch.setattr(so, "_execute_auto_compact", AsyncMock(return_value="✅ Done"))
 
-        result = await so.auto_compact()
+        result = await so.session_buddy_auto_compact()
         assert "Large codebase detected" in result
         assert "Executing automatic compaction" in result
 
@@ -615,7 +615,7 @@ class TestQualityMonitorTool:
         """Should return quality monitoring information."""
         import session_buddy.server_optimized as so
 
-        result = await so.quality_monitor()
+        result = await so.session_buddy_quality_monitor()
         assert "Quality Monitoring" in result
         assert "status" in result.lower()
         assert "checkpoint" in result.lower()
@@ -1061,7 +1061,7 @@ class TestServerIntegration:
 
         # Set as current directory
         with patch("os.environ.get", return_value=str(tmp_path)):
-            result = await so.auto_compact()
+            result = await so.session_buddy_auto_compact()
             assert "Auto-Compaction Feature" in result
 
     async def test_permissions_workflow(self, tmp_path: Path) -> None:
@@ -1082,15 +1082,15 @@ class TestServerIntegration:
             return mock_manager
 
         with patch.object(so, "_get_permissions_manager", mock_get_permissions):
-            status_result = await so.permissions(action="status")
+            status_result = await so.session_buddy_permissions(action="status")
             assert isinstance(status_result, str)
 
-            trust_result = await so.permissions(
+            trust_result = await so.session_buddy_permissions(
                 action="trust", operation="new_operation"
             )
             assert isinstance(trust_result, str)
 
-            revoke_result = await so.permissions(action="revoke_all")
+            revoke_result = await so.session_buddy_permissions(action="revoke_all")
             assert isinstance(revoke_result, str)
 
 

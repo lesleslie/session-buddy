@@ -29,13 +29,13 @@ def register_fingerprint_tools(mcp: Any) -> None:
     Args:
         mcp: FastMCP instance to register tools with
     """
-    mcp.tool()(find_duplicates)
-    mcp.tool()(fingerprint_search)
-    mcp.tool()(deduplication_stats)
-    mcp.tool()(deduplicate_content)
+    mcp.tool()(session_buddy_find_duplicates)
+    mcp.tool()(session_buddy_fingerprint_search)
+    mcp.tool()(session_buddy_deduplication_stats)
+    mcp.tool()(session_buddy_deduplicate_content)
 
 
-async def find_duplicates(
+async def session_buddy_find_duplicates(
     content: str,
     content_type: t.Literal["conversation", "reflection"] = "reflection",
     threshold: float = 0.85,
@@ -121,7 +121,7 @@ async def find_duplicates(
         }
 
 
-async def fingerprint_search(
+async def session_buddy_fingerprint_search(
     query: str,
     content_type: t.Literal["conversation", "reflection"] | None = None,
     threshold: float = 0.70,
@@ -329,7 +329,7 @@ def _search_by_token_overlap(
     return results[:limit]
 
 
-async def deduplication_stats(
+async def session_buddy_deduplication_stats(
     collection_name: str = "default",
     threshold: float = 0.85,
     db_path: str | None = None,
@@ -540,7 +540,7 @@ def _format_stats_error(error_message: str) -> dict[str, t.Any]:
     }
 
 
-async def deduplicate_content(
+async def session_buddy_deduplicate_content(
     content_type: t.Literal["conversation", "reflection", "both"] = "both",
     threshold: float = 0.85,
     dry_run: bool = True,

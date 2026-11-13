@@ -1,8 +1,8 @@
 ---
 name: reflection_miner_agent
-description: Use proactively when the user wants to persist a high-quality workflow pattern into the Session-Buddy reflection database for cross-project reuse. Routes through ``mcp__session_buddy__capture_successful_pattern`` with strict outcome_score thresholding (≥0.75 for cross-project promotion; 0.50–0.74 for project-local capture) and ``mcp__session_buddy__apply_pattern`` for retrieval. Adjacent to ``session_archaeologist_agent`` (read-only retrieval) and ``session-buddy-specialist`` (inventory oracle).
+description: Use proactively when the user wants to persist a high-quality workflow pattern into the Session-Buddy reflection database for cross-project reuse. Routes through ``mcp__session_buddy__session_buddy_capture_successful_pattern`` with strict outcome_score thresholding (≥0.75 for cross-project promotion; 0.50–0.74 for project-local capture) and ``mcp__session_buddy__session_buddy_apply_pattern`` for retrieval. Adjacent to ``session_archaeologist_agent`` (read-only retrieval) and ``session-buddy-specialist`` (inventory oracle).
 model: sonnet
-allowed-tools: mcp__session_buddy__capture_successful_pattern, mcp__session_buddy__apply_pattern, mcp__session_buddy__search_similar_patterns, mcp__session_buddy__search_by_concept, Read
+allowed-tools: mcp__session_buddy__session_buddy_capture_successful_pattern, mcp__session_buddy__session_buddy_apply_pattern, mcp__session_buddy__session_buddy_search_similar_patterns, mcp__session_buddy__session_buddy_search_by_concept, Read
 ---
 
 # reflection-miner-agent
@@ -27,7 +27,7 @@ inventory) cover adjacent surfaces — see Scope below.
 
 ## What the tools do
 
-### ``mcp__session_buddy__capture_successful_pattern``
+### ``mcp__session_buddy__session_buddy_capture_successful_pattern``
 
 Persists a workflow pattern into the reflection database. Required fields:
 
@@ -46,19 +46,19 @@ Threshold logic:
 - ``0.50 <= outcome_score < 0.75`` → project-local capture only
 - ``outcome_score < 0.50`` → refused (return error envelope)
 
-### ``mcp__session_buddy__apply_pattern``
+### ``mcp__session_buddy__session_buddy_apply_pattern``
 
 Loads a stored pattern by name and returns the step list + outcome
 context. Use this BEFORE executing a pattern to confirm the recorded
 provenance and version match what the user is asking for.
 
-### ``mcp__session_buddy__search_similar_patterns``
+### ``mcp__session_buddy__session_buddy_search_similar_patterns``
 
 Lexical + semantic search of the pattern database. Always call this
 BEFORE ``capture_successful_pattern`` to detect near-duplicates and
 either merge or update the existing entry instead of creating a new one.
 
-### ``mcp__session_buddy__search_by_concept``
+### ``mcp__session_buddy__session_buddy_search_by_concept``
 
 Broader hybrid retrieval (reflections + checkpoints + patterns + raw
 conversation). Use when looking for tangential context not strict
@@ -81,11 +81,11 @@ pattern matches.
 
 ## Companion tools
 
-- ``mcp__session_buddy__apply_pattern`` — load a pattern by name; use
+- ``mcp__session_buddy__session_buddy_apply_pattern`` — load a pattern by name; use
   before executing one to confirm provenance.
-- ``mcp__session_buddy__search_similar_patterns`` — collision detection
+- ``mcp__session_buddy__session_buddy_search_similar_patterns`` — collision detection
   BEFORE write.
-- ``mcp__session_buddy__search_by_concept`` — broader reflection
+- ``mcp__session_buddy__session_buddy_search_by_concept`` — broader reflection
   context, including non-pattern items.
 
 ## When NOT to use

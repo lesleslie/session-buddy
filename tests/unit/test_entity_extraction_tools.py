@@ -479,14 +479,14 @@ class TestExtractAndStoreMemoryTool:
         _, self.tools = _make_server_and_tools()
 
     def test_tool_is_registered(self) -> None:
-        assert "extract_and_store_memory_tool" in self.tools
+        assert "session_buddy_extract_and_store_memory_tool" in self.tools
 
     @pytest.mark.asyncio
     async def test_tool_returns_skipped_when_disabled(
         self, mock_feature_flags_disabled
     ) -> None:
         with mock_feature_flags_disabled:
-            result = await self.tools["extract_and_store_memory_tool"](
+            result = await self.tools["session_buddy_extract_and_store_memory_tool"](
                 user_input="Hello",
                 ai_output="Hi",
             )
@@ -520,7 +520,7 @@ class TestExtractAndStoreMemoryTool:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()
 
-                        result = await self.tools["extract_and_store_memory_tool"](
+                        result = await self.tools["session_buddy_extract_and_store_memory_tool"](
                             user_input="I like Python",
                             ai_output="Python is great",
                             project="test-proj",
@@ -559,7 +559,7 @@ class TestExtractAndStoreMemoryTool:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()
 
-                        result = await self.tools["extract_and_store_memory_tool"](
+                        result = await self.tools["session_buddy_extract_and_store_memory_tool"](
                             user_input="Hello",
                             ai_output="Hi",
                         )
@@ -574,9 +574,9 @@ class TestRegistration:
         _, tools = _make_server_and_tools()
         # extract_and_store_memory_tool is the only tool defined
         assert len(tools) == 1
-        assert "extract_and_store_memory_tool" in tools
+        assert "session_buddy_extract_and_store_memory_tool" in tools
 
     def test_tool_function_has_docstring(self) -> None:
         _, tools = _make_server_and_tools()
-        assert tools["extract_and_store_memory_tool"].__doc__ is not None
-        assert "Extract entities" in tools["extract_and_store_memory_tool"].__doc__
+        assert tools["session_buddy_extract_and_store_memory_tool"].__doc__ is not None
+        assert "Extract entities" in tools["session_buddy_extract_and_store_memory_tool"].__doc__

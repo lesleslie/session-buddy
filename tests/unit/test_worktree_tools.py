@@ -316,9 +316,9 @@ class TestRegisterWorktreeTools:
         mcp = FakeFastMCP()
         register_fn(mcp)
         assert set(mcp.tools) == {
-            "list_worktrees",
-            "create_worktree",
-            "remove_worktree",
+            "session_buddy_list_worktrees",
+            "session_buddy_create_worktree",
+            "session_buddy_remove_worktree",
         }
 
     @pytest.mark.asyncio
@@ -364,7 +364,7 @@ class TestRegisterWorktreeTools:
         mcp = FakeFastMCP()
         register_fn(mcp)
 
-        list_fn = mcp.tools["list_worktrees"]  # type: ignore[attr-defined]
+        list_fn = mcp.tools["session_buddy_list_worktrees"]  # type: ignore[attr-defined]
         result = await list_fn(repository_path=str(tmp_path))
         payload = json.loads(result)
         assert payload["success"] is True
@@ -383,7 +383,7 @@ class TestRegisterWorktreeTools:
         register_fn = _import_register_worktree_tools()
         mcp = FakeFastMCP()
         register_fn(mcp)
-        list_fn = mcp.tools["list_worktrees"]  # type: ignore[attr-defined]
+        list_fn = mcp.tools["session_buddy_list_worktrees"]  # type: ignore[attr-defined]
         result = await list_fn(repository_path="/nonexistent/path/that/does/not/exist")
         payload = json.loads(result)
         # Should return success=False with a clear error rather than raising

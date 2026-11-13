@@ -84,7 +84,7 @@ async def test_subagent_marker_tool_is_registered() -> None:
     """The tool is exposed on the FastMCP app under its public name."""
     app = _build_app()
     names = {getattr(t, "name", None) for t in await app.list_tools()}
-    assert "subagent_marker" in names
+    assert "session_buddy_subagent_marker" in names
 
 
 # ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ async def test_subagent_marker_tool_is_registered() -> None:
 async def test_subagent_marker_mark_creates_lockfile(tmp_path: Path) -> None:
     """Mark action writes the lockfile with a JSON payload and returns success."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     result_str = await tool(
         working_dir=str(tmp_path),
@@ -120,7 +120,7 @@ async def test_subagent_marker_mark_creates_lockfile(tmp_path: Path) -> None:
 async def test_subagent_marker_clear_removes_lockfile(tmp_path: Path) -> None:
     """Clear action unlinks the lockfile."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     # Mark first so there's something to clear.
     await tool(working_dir=str(tmp_path), action="mark")
@@ -138,7 +138,7 @@ async def test_subagent_marker_clear_removes_lockfile(tmp_path: Path) -> None:
 async def test_subagent_marker_rejects_invalid_action(tmp_path: Path) -> None:
     """Invalid actions are surfaced as structured errors, not raised."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     result_str = await tool(
         working_dir=str(tmp_path),
@@ -154,7 +154,7 @@ async def test_subagent_marker_rejects_invalid_action(tmp_path: Path) -> None:
 async def test_subagent_marker_rejects_relative_working_dir(tmp_path: Path) -> None:
     """Relative paths are rejected at the boundary (defense in depth)."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     result_str = await tool(working_dir="relative/path", action="mark")
     result = json.loads(result_str)
@@ -166,7 +166,7 @@ async def test_subagent_marker_rejects_relative_working_dir(tmp_path: Path) -> N
 async def test_subagent_marker_rejects_nonexistent_dir(tmp_path: Path) -> None:
     """Non-existent directories are surfaced as structured errors."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     result_str = await tool(
         working_dir=str(tmp_path / "does-not-exist"),
@@ -181,7 +181,7 @@ async def test_subagent_marker_rejects_nonexistent_dir(tmp_path: Path) -> None:
 async def test_subagent_marker_clear_is_idempotent(tmp_path: Path) -> None:
     """Clearing a non-existent lockfile succeeds (matches LockfileSignalSource semantics)."""
     app = _build_app()
-    tool = await _resolve_tool(app, "subagent_marker")
+    tool = await _resolve_tool(app, "session_buddy_subagent_marker")
 
     # Never marked; clear should still succeed.
     result_str = await tool(working_dir=str(tmp_path), action="clear")

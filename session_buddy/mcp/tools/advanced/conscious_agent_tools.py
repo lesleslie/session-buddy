@@ -17,7 +17,9 @@ _agent: ConsciousAgent | None = None
 
 def register_conscious_agent_tools(mcp: FastMCP) -> None:
     @mcp.tool()
-    async def start_conscious_agent(interval_hours: int = 6) -> dict[str, t.Any]:
+    async def session_buddy_start_conscious_agent(
+        interval_hours: int = 6,
+    ) -> dict[str, t.Any]:
         """Start background Conscious Agent if enabled by flags."""
         flags = get_feature_flags()
         if not flags.enable_conscious_agent:
@@ -32,7 +34,7 @@ def register_conscious_agent_tools(mcp: FastMCP) -> None:
         return {"status": "started", "interval_hours": interval_hours}
 
     @mcp.tool()
-    async def stop_conscious_agent() -> dict[str, t.Any]:
+    async def session_buddy_stop_conscious_agent() -> dict[str, t.Any]:
         """Stop background Conscious Agent if running."""
         global _agent
         if _agent is None:
@@ -42,7 +44,7 @@ def register_conscious_agent_tools(mcp: FastMCP) -> None:
         return {"status": "stopped"}
 
     @mcp.tool()
-    async def force_conscious_analysis() -> dict[str, t.Any]:
+    async def session_buddy_force_conscious_analysis() -> dict[str, t.Any]:
         """Force a one-time analysis run."""
         global _agent
         if _agent is None:

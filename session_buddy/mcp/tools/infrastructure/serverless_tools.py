@@ -379,7 +379,7 @@ def register_serverless_tools(mcp: FastMCP) -> None:
     """Register all serverless session management tools."""
 
     @mcp.tool()
-    async def create_serverless_session(
+    async def session_buddy_create_serverless_session(
         user_id: str,
         project_id: str,
         session_data: dict[str, Any] | None = None,
@@ -391,12 +391,12 @@ def register_serverless_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def get_serverless_session(session_id: str) -> str:
+    async def session_buddy_get_serverless_session(session_id: str) -> str:
         """Get serverless session state from external storage."""
         return await _get_serverless_session_impl(session_id)
 
     @mcp.tool()
-    async def update_serverless_session(
+    async def session_buddy_update_serverless_session(
         session_id: str,
         session_data: dict[str, Any],
         extend_ttl_hours: int | None = None,
@@ -407,12 +407,12 @@ def register_serverless_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def delete_serverless_session(session_id: str) -> str:
+    async def session_buddy_delete_serverless_session(session_id: str) -> str:
         """Delete a serverless session from external storage."""
         return await _delete_serverless_session_impl(session_id)
 
     @mcp.tool()
-    async def list_serverless_sessions(
+    async def session_buddy_list_serverless_sessions(
         user_id: str | None = None,
         project_id: str | None = None,
         include_expired: bool = False,
@@ -423,17 +423,17 @@ def register_serverless_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def cleanup_serverless_sessions() -> str:
+    async def session_buddy_cleanup_serverless_sessions() -> str:
         """Clean up expired serverless sessions from storage."""
         return await _cleanup_serverless_sessions_impl()
 
     @mcp.tool()
-    async def test_serverless_storage() -> str:
+    async def session_buddy_test_serverless_storage() -> str:
         """Test all configured storage backends (Redis, S3, local)."""
         return await _test_serverless_storage_impl()
 
     @mcp.tool()
-    async def configure_serverless_storage(
+    async def session_buddy_configure_serverless_storage(
         backend: str,
         config: dict[str, Any],
     ) -> str:

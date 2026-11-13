@@ -10,7 +10,7 @@
 
 ## Context
 
-Session-buddy's checkpoint pipeline is currently strictly single-project: when a session runs `mcp__session-buddy__checkpoint`, the work captured is scoped to `working_directory.name` only. Other Bodai ecosystem repos (mahavishnu, akosha, crackerjack, oneiric) are invisible to the checkpoint.
+Session-buddy's checkpoint pipeline is currently strictly single-project: when a session runs `mcp__session-buddy__session_buddy_checkpoint`, the work captured is scoped to `working_directory.name` only. Other Bodai ecosystem repos (mahavishnu, akosha, crackerjack, oneiric) are invisible to the checkpoint.
 
 This breaks down when a single session spans multiple repos — e.g., the session that built mahavishnu's pool routing AND ran crackerjack quality work AND fixed session-buddy itself. The handoff doc captures session-buddy work but not the cross-repo work. Future consumers (routing, trigger follow-ups) have no audit trail.
 
@@ -64,7 +64,7 @@ session-buddy
 │                                                │   └─────────────────────────────────────┘
 │                                                                 ▲
 │                                                                 │
-│                                  mcp__session-buddy__store_cross_repo_work
+│                                  mcp__session-buddy__session_buddy_store_cross_repo_work
 │                                                                 │
 │                            ┌──────────────────────────────┐    │
 │                            │ mahavishnu (and other Bodai)   │────┘
@@ -103,7 +103,7 @@ session-buddy
 
 - Location: `session_buddy/mcp/tools/cross_repo_work.py`
 
-- FastMCP registers the tool as `store_cross_repo_work`; Claude clients display it as `mcp__session-buddy__store_cross_repo_work` (the `mcp__session-buddy__` prefix is the client namespace, not the registered name — review mcp-integration-expert Minor #1).
+- FastMCP registers the tool as `store_cross_repo_work`; Claude clients display it as `mcp__session-buddy__session_buddy_store_cross_repo_work` (the `mcp__session-buddy__` prefix is the client namespace, not the registered name — review mcp-integration-expert Minor #1).
 
 - Signature (Pydantic-typed, per review mcp-integration-expert Critical #1):
 
@@ -212,7 +212,7 @@ session-buddy
 [Mahavishnu's checkpoint workflow]
    │
    ▼
-mcp__session-buddy__store_cross_repo_work(conversation_id, repos=[...])
+mcp__session-buddy__session_buddy_store_cross_repo_work(conversation_id, repos=[...])
    │
    ▼
 [CrossRepoPusher validates + writes to cross_repo_work_v2]

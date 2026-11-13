@@ -835,18 +835,18 @@ class TestRegisterCrackerjackTools:
     """
 
     EXPECTED_TOOLS = (
-        "execute_crackerjack_command",
-        "crackerjack_run",
-        "crackerjack_history",
-        "crackerjack_metrics",
-        "crackerjack_patterns",
-        "crackerjack_help",
-        "get_crackerjack_results_history",
-        "get_crackerjack_quality_metrics",
-        "analyze_crackerjack_test_patterns",
-        "crackerjack_quality_trends",
-        "crackerjack_health_check",
-        "quality_monitor",
+        "session_buddy_execute_crackerjack_command",
+        "session_buddy_crackerjack_run",
+        "session_buddy_crackerjack_history",
+        "session_buddy_crackerjack_metrics",
+        "session_buddy_crackerjack_patterns",
+        "session_buddy_crackerjack_help",
+        "session_buddy_get_crackerjack_results_history",
+        "session_buddy_get_crackerjack_quality_metrics",
+        "session_buddy_analyze_crackerjack_test_patterns",
+        "session_buddy_crackerjack_quality_trends",
+        "session_buddy_crackerjack_health_check",
+        "session_buddy_quality_monitor",
     )
 
     def test_registers_all_tools_via_public_decorator(self) -> None:

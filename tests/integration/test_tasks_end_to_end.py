@@ -161,7 +161,7 @@ async def test_full_task_lifecycle_create_update_complete_history() -> None:
             patch.object(tasks_tools, "_update_reflection", new=AsyncMock()),
         ):
             # 1. Create
-            created = await tasks_tools.tasks_create(
+            created = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content="end-to-end lifecycle test",
                 tags=["task", "integration"],
@@ -172,12 +172,12 @@ async def test_full_task_lifecycle_create_update_complete_history() -> None:
             assert created.status == "open"
 
             # 2. Get round-trips
-            fetched = await tasks_tools.tasks_get(ctx, task_id=created.id)
+            fetched = await tasks_tools.session_buddy_tasks_get(ctx, task_id=created.id)
             assert isinstance(fetched, Task)
             assert fetched.id == created.id
 
             # 3. Update mutates
-            updated = await tasks_tools.tasks_update(
+            updated = await tasks_tools.session_buddy_tasks_update(
                 ctx,
                 task_id=created.id,
                 request=UpdateTaskRequest(priority="high"),
@@ -186,7 +186,7 @@ async def test_full_task_lifecycle_create_update_complete_history() -> None:
             assert updated.priority == "high"
 
             # 4. Complete
-            completed = await tasks_tools.tasks_complete(
+            completed = await tasks_tools.session_buddy_tasks_complete(
                 ctx,
                 task_id=created.id,
                 result_notes="Lifecycle test passed",
@@ -196,7 +196,7 @@ async def test_full_task_lifecycle_create_update_complete_history() -> None:
             assert completed.completed_by == "user:lifecycle@example.com"
 
             # 5. History shows the lifecycle
-            history = await tasks_tools.tasks_history(ctx, task_id=created.id)
+            history = await tasks_tools.session_buddy_tasks_history(ctx, task_id=created.id)
             assert isinstance(history, TaskHistoryResult)
             assert len(history.items) >= 1, (
                 f"history should record at least the priority diff; "
@@ -278,7 +278,7 @@ async def test_tasks_search_finds_newly_created_task_after_akosha_reindex() -> N
                 ),
             ),
         ):
-            created = await tasks_tools.tasks_create(
+            created = await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=f"akoshareindexprobe-{uuid.uuid4().hex[:8]}",
                 tags=["task"],
@@ -288,7 +288,7 @@ async def test_tasks_search_finds_newly_created_task_after_akosha_reindex() -> N
             found = False
             unique_token = created.content
             for _ in range(12):
-                results = await tasks_tools.tasks_search(
+                results = await tasks_tools.session_buddy_tasks_search(
                     ctx,
                     query=unique_token,
                     k=10,
@@ -354,7 +354,7 @@ async def test_legacy_coercion_in_list_with_include_legacy() -> None:
             ),
         ):
             # Default tasks_list excludes legacy.
-            default_list = await tasks_tools.tasks_list(
+            default_list = await tasks_tools.session_buddy_tasks_list(
                 ctx,
                 include_legacy=False,
             )
@@ -364,7 +364,7 @@ async def test_legacy_coercion_in_list_with_include_legacy() -> None:
             )
 
             # include_legacy=True includes legacy.
-            legacy_list = await tasks_tools.tasks_list(
+            legacy_list = await tasks_tools.session_buddy_tasks_list(
                 ctx,
                 include_legacy=True,
             )
@@ -404,7 +404,7 @@ async def test_input_size_caps_enforced() -> None:
             patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
             pytest.raises((ValidationError, ValueError)),
         ):
-            await tasks_tools.tasks_create(
+            await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content=big_content,
                 tags=["task"],
@@ -421,7 +421,7 @@ async def test_input_size_caps_enforced() -> None:
             patch.object(tasks_tools, "publish_task_event", new=AsyncMock()),
             pytest.raises((ValidationError, ValueError)),
         ):
-            await tasks_tools.tasks_create(
+            await tasks_tools.session_buddy_tasks_create(
                 ctx,
                 content="ok",
                 tags=["task"],

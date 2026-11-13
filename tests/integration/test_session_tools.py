@@ -65,13 +65,13 @@ class TestSessionToolsRegistration:
 
         # Should have session tools
         expected_tools = [
-            "start",
-            "checkpoint",
-            "end",
-            "status",
-            "health_check",
-            "server_info",
-            "ping",
+            "session_buddy_start",
+            "session_buddy_checkpoint",
+            "session_buddy_end",
+            "session_buddy_status",
+            "session_buddy_health_check",
+            "session_buddy_server_info",
+            "session_buddy_ping",
         ]
 
         for tool_name in expected_tools:
@@ -83,7 +83,7 @@ class TestSessionToolsRegistration:
         tools = await mcp_server.get_tools()
 
         # Find the start tool
-        start_tool = tools.get("start")
+        start_tool = tools.get("session_buddy_start")
         assert start_tool is not None, "start tool not found"
 
         # Check tool has expected parameters
@@ -103,7 +103,7 @@ class TestSessionToolsRegistration:
         tools = await mcp_server.get_tools()
 
         # Find the checkpoint tool
-        checkpoint_tool = tools.get("checkpoint")
+        checkpoint_tool = tools.get("session_buddy_checkpoint")
 
         assert checkpoint_tool is not None, "checkpoint tool not found"
 
@@ -113,7 +113,7 @@ class TestSessionToolsRegistration:
         tools = await mcp_server.get_tools()
 
         # Find the end tool
-        end_tool = tools.get("end")
+        end_tool = tools.get("session_buddy_end")
 
         assert end_tool is not None, "end tool not found"
 
@@ -123,7 +123,7 @@ class TestSessionToolsRegistration:
         tools = await mcp_server.get_tools()
 
         # Find the status tool
-        status_tool = tools.get("status")
+        status_tool = tools.get("session_buddy_status")
 
         assert status_tool is not None, "status tool not found"
 
@@ -212,7 +212,7 @@ class TestSessionToolExecution:
         mock_session_manager.initialize_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("start", {"working_directory": "/tmp/test"})
+        result = await mcp_server.call_tool("session_buddy_start", {"working_directory": "/tmp/test"})
 
         # Verify the session manager method was called correctly
         mock_session_manager.initialize_session.assert_called_once_with("/tmp/test")
@@ -236,7 +236,7 @@ class TestSessionToolExecution:
         mock_session_manager.initialize_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("start", {})
+        result = await mcp_server.call_tool("session_buddy_start", {})
 
         # Verify result includes error
         assert isinstance(result, str)
@@ -261,7 +261,7 @@ class TestSessionToolExecution:
         mock_session_manager.checkpoint_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("checkpoint", {})
+        result = await mcp_server.call_tool("session_buddy_checkpoint", {})
 
         # Verify the session manager method was called correctly
         mock_session_manager.checkpoint_session.assert_called_once()
@@ -284,7 +284,7 @@ class TestSessionToolExecution:
         mock_session_manager.checkpoint_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("checkpoint", {})
+        result = await mcp_server.call_tool("session_buddy_checkpoint", {})
 
         # Verify result includes error
         assert isinstance(result, str)
@@ -311,7 +311,7 @@ class TestSessionToolExecution:
         mock_session_manager.end_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("end", {})
+        result = await mcp_server.call_tool("session_buddy_end", {})
 
         # Verify the session manager method was called correctly
         mock_session_manager.end_session.assert_called_once()
@@ -335,7 +335,7 @@ class TestSessionToolExecution:
         mock_session_manager.end_session = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("end", {})
+        result = await mcp_server.call_tool("session_buddy_end", {})
 
         # Verify result includes error
         assert isinstance(result, str)
@@ -372,7 +372,7 @@ class TestSessionToolExecution:
 
         # Execute the tool
         result = await mcp_server.call_tool(
-            "status", {"working_directory": "/tmp/test"}
+            "session_buddy_status", {"working_directory": "/tmp/test"}
         )
 
         # Verify the session manager method was called correctly
@@ -397,7 +397,7 @@ class TestSessionToolExecution:
         mock_session_manager.get_session_status = AsyncMock(return_value=mock_result)
 
         # Execute the tool
-        result = await mcp_server.call_tool("status", {})
+        result = await mcp_server.call_tool("session_buddy_status", {})
 
         # Verify result includes error
         assert isinstance(result, str)
@@ -454,7 +454,7 @@ class TestUtilityTools:
     @pytest.mark.asyncio
     async def test_health_check_tool(self, mcp_server):
         """Test health_check tool execution."""
-        result = await mcp_server.call_tool("health_check", {})
+        result = await mcp_server.call_tool("session_buddy_health_check", {})
 
         # Verify result format
         assert isinstance(result, str)
@@ -464,7 +464,7 @@ class TestUtilityTools:
     @pytest.mark.asyncio
     async def test_server_info_tool(self, mcp_server):
         """Test server_info tool execution."""
-        result = await mcp_server.call_tool("server_info", {})
+        result = await mcp_server.call_tool("session_buddy_server_info", {})
 
         # Verify result format
         assert isinstance(result, str)
@@ -478,7 +478,7 @@ class TestUtilityTools:
         canonical liveness envelope, not the legacy ``"🏓 Pong!"`` string.
         See ``session_tools.py:ping`` for the deprecation note.
         """
-        result = await mcp_server.call_tool("ping", {})
+        result = await mcp_server.call_tool("session_buddy_ping", {})
 
         # Verify the liveness envelope shape (ping is a get_liveness alias).
         assert isinstance(result, str)

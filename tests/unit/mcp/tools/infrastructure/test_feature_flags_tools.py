@@ -81,8 +81,8 @@ class TestRegisterFeatureFlagsTools:
     def test_registers_two_tools(self) -> None:
         mcp = _FakeMCP()
         register_feature_flags_tools(mcp)
-        assert "feature_flags_status" in mcp.tools
-        assert "rollout_plan" in mcp.tools
+        assert "session_buddy_feature_flags_status" in mcp.tools
+        assert "session_buddy_rollout_plan" in mcp.tools
 
     def test_does_not_register_extra(self) -> None:
         mcp = _FakeMCP()
@@ -107,7 +107,7 @@ class TestFeatureFlagsStatus:
         patched_flags: _FakeFlags,
     ) -> None:
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["feature_flags_status"])
+        result = asyncio_check(tools.tools["session_buddy_feature_flags_status"])
         assert result == {
             "enable_llm_entity_extraction": False,
             "enable_anthropic": False,
@@ -123,7 +123,7 @@ class TestFeatureFlagsStatus:
         # Add an extra attribute to make sure it doesn't leak through.
         patched_flags.extras = {"enable_experimental": True}
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["feature_flags_status"])
+        result = asyncio_check(tools.tools["session_buddy_feature_flags_status"])
         assert "enable_experimental" not in result
         assert "enable_crackerjack_fallback" not in result
 
@@ -134,7 +134,7 @@ class TestFeatureFlagsStatus:
     ) -> None:
         patched_flags.enable_anthropic = True
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["feature_flags_status"])
+        result = asyncio_check(tools.tools["session_buddy_feature_flags_status"])
         assert result["enable_anthropic"] is True
 
     def test_all_flags_true(
@@ -150,7 +150,7 @@ class TestFeatureFlagsStatus:
         ):
             setattr(patched_flags, fname, True)
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["feature_flags_status"])
+        result = asyncio_check(tools.tools["session_buddy_feature_flags_status"])
         assert all(result.values())
 
 
@@ -162,7 +162,7 @@ class TestFeatureFlagsStatus:
 class TestRolloutPlan:
     def test_returns_expected_keys(self, registered) -> None:
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["rollout_plan"])
+        result = asyncio_check(tools.tools["session_buddy_rollout_plan"])
         assert set(result.keys()) == {
             "day_1_2",
             "day_5_6",
@@ -172,7 +172,7 @@ class TestRolloutPlan:
 
     def test_day_segments_are_lists_of_strings(self, registered) -> None:
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["rollout_plan"])
+        result = asyncio_check(tools.tools["session_buddy_rollout_plan"])
         for key in ("day_1_2", "day_5_6", "day_7"):
             assert isinstance(result[key], list)
             for item in result[key]:
@@ -181,13 +181,13 @@ class TestRolloutPlan:
 
     def test_mentions_env_var_in_day_1_2(self, registered) -> None:
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["rollout_plan"])
+        result = asyncio_check(tools.tools["session_buddy_rollout_plan"])
         joined = " ".join(result["day_1_2"])
         assert "SESSION_BUDDY_ENABLE_LLM_ENTITY_EXTRACTION" in joined
 
     def test_notes_mentions_monitoring(self, registered) -> None:
         _mcp, tools = registered
-        result = asyncio_check(tools.tools["rollout_plan"])
+        result = asyncio_check(tools.tools["session_buddy_rollout_plan"])
         assert "access_log_stats" in result["notes"]
 
 

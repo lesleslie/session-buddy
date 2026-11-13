@@ -418,14 +418,14 @@ def test_register_serverless_tools_registers_all_eight() -> None:
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
     assert set(mcp.tools) == {
-        "create_serverless_session",
-        "get_serverless_session",
-        "update_serverless_session",
-        "delete_serverless_session",
-        "list_serverless_sessions",
-        "cleanup_serverless_sessions",
-        "test_serverless_storage",
-        "configure_serverless_storage",
+        "session_buddy_create_serverless_session",
+        "session_buddy_get_serverless_session",
+        "session_buddy_update_serverless_session",
+        "session_buddy_delete_serverless_session",
+        "session_buddy_list_serverless_sessions",
+        "session_buddy_cleanup_serverless_sessions",
+        "session_buddy_test_serverless_storage",
+        "session_buddy_configure_serverless_storage",
     }
 
 
@@ -439,7 +439,7 @@ async def test_create_session_mcp_wrapper(fake_manager) -> None:
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
     fake_manager.create_session.return_value = "sess-z"
-    result = await mcp.tools["create_serverless_session"](
+    result = await mcp.tools["session_buddy_create_serverless_session"](
         user_id="u1", project_id="p1", session_data={"a": 1}, ttl_hours=4
     )
     assert "✅ Created serverless session: sess-z" in result
@@ -457,7 +457,7 @@ async def test_get_session_mcp_wrapper(fake_manager) -> None:
     }
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["get_serverless_session"](session_id="sess-1")
+    out = await mcp.tools["session_buddy_get_serverless_session"](session_id="sess-1")
     assert "📦 Serverless Session: sess-1" in out
 
 
@@ -465,7 +465,7 @@ async def test_update_session_mcp_wrapper(fake_manager) -> None:
     """update_serverless_session forwards through to manager.update_session."""
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["update_serverless_session"](
+    out = await mcp.tools["session_buddy_update_serverless_session"](
         session_id="sess-1", session_data={"x": 2}, extend_ttl_hours=6
     )
     assert "✅ Updated session: sess-1" in out
@@ -476,7 +476,7 @@ async def test_delete_session_mcp_wrapper(fake_manager) -> None:
     """delete_serverless_session deletes."""
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["delete_serverless_session"](session_id="sess-1")
+    out = await mcp.tools["session_buddy_delete_serverless_session"](session_id="sess-1")
     assert out == "✅ Deleted session: sess-1"
 
 
@@ -484,7 +484,7 @@ async def test_list_sessions_mcp_wrapper(fake_manager) -> None:
     """list_serverless_sessions with default filters."""
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["list_serverless_sessions"]()
+    out = await mcp.tools["session_buddy_list_serverless_sessions"]()
     assert out == "🔍 No sessions found"
 
 
@@ -493,7 +493,7 @@ async def test_cleanup_sessions_mcp_wrapper(fake_manager) -> None:
     fake_manager.cleanup_expired_sessions.return_value = 0
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["cleanup_serverless_sessions"]()
+    out = await mcp.tools["session_buddy_cleanup_serverless_sessions"]()
     assert "✅ Cleaned up 0 expired session(s)" in out
 
 
@@ -501,7 +501,7 @@ async def test_test_storage_mcp_wrapper(fake_manager) -> None:
     """test_serverless_storage renders backends."""
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["test_serverless_storage"]()
+    out = await mcp.tools["session_buddy_test_serverless_storage"]()
     assert "🧪 Storage Backend Test Results:" in out
 
 
@@ -509,7 +509,7 @@ async def test_configure_storage_mcp_wrapper(fake_manager) -> None:
     """configure_serverless_storage renders the config."""
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
-    out = await mcp.tools["configure_serverless_storage"](
+    out = await mcp.tools["session_buddy_configure_serverless_storage"](
         backend="s3", config={"region": "us-east-1"}
     )
     assert "✅ Configured S3 storage backend" in out
@@ -526,26 +526,26 @@ async def test_all_mcp_wrappers_when_no_manager(no_manager) -> None:
     mcp = _FakeMCP()
     sl_mod.register_serverless_tools(mcp)
     assert (
-        await mcp.tools["create_serverless_session"](user_id="u", project_id="p")
+        await mcp.tools["session_buddy_create_serverless_session"](user_id="u", project_id="p")
     ).startswith("❌")
     assert (
-        await mcp.tools["get_serverless_session"](session_id="x")
+        await mcp.tools["session_buddy_get_serverless_session"](session_id="x")
     ).startswith("❌")
     assert (
-        await mcp.tools["update_serverless_session"](session_id="x", session_data={})
+        await mcp.tools["session_buddy_update_serverless_session"](session_id="x", session_data={})
     ).startswith("❌")
     assert (
-        await mcp.tools["delete_serverless_session"](session_id="x")
+        await mcp.tools["session_buddy_delete_serverless_session"](session_id="x")
     ).startswith("❌")
     assert (
-        await mcp.tools["list_serverless_sessions"]()
+        await mcp.tools["session_buddy_list_serverless_sessions"]()
     ).startswith("❌")
     assert (
-        await mcp.tools["cleanup_serverless_sessions"]()
+        await mcp.tools["session_buddy_cleanup_serverless_sessions"]()
     ).startswith("❌")
     assert (
-        await mcp.tools["test_serverless_storage"]()
+        await mcp.tools["session_buddy_test_serverless_storage"]()
     ).startswith("❌")
     assert (
-        await mcp.tools["configure_serverless_storage"](backend="x", config={})
+        await mcp.tools["session_buddy_configure_serverless_storage"](backend="x", config={})
     ).startswith("❌")

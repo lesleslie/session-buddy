@@ -338,7 +338,7 @@ def register_team_tools(mcp: FastMCP) -> None:
     """
 
     @mcp.tool()
-    async def create_team(
+    async def session_buddy_create_team(
         team_id: str,
         name: str,
         description: str,
@@ -348,7 +348,7 @@ def register_team_tools(mcp: FastMCP) -> None:
         return await _create_team_impl(team_id, name, description, owner_id)
 
     @mcp.tool()
-    async def search_team_knowledge(
+    async def session_buddy_search_team_knowledge(
         query: str,
         user_id: str,
         team_id: str | None = None,
@@ -367,12 +367,12 @@ def register_team_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    async def get_team_statistics(team_id: str, user_id: str) -> str:
+    async def session_buddy_get_team_statistics(team_id: str, user_id: str) -> str:
         """Get team statistics and activity."""
         return await _get_team_statistics_impl(team_id, user_id)
 
     @mcp.tool()
-    async def vote_on_reflection(
+    async def session_buddy_vote_on_reflection(
         reflection_id: str,
         user_id: str,
         vote_delta: int = 1,

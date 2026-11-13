@@ -78,7 +78,7 @@ class TestChannelSessionGetStateTool:
         """
         _server, tools = _make_server_and_tools()
 
-        assert "channel_session_get_state_tool" in tools
+        assert "session_buddy_channel_session_get_state_tool" in tools
         assert len(tools) == 1
 
     def test_always_returns_none_post_phase5(self) -> None:
@@ -90,7 +90,7 @@ class TestChannelSessionGetStateTool:
         representation of "no backing store available."
         """
         _server, tools = _make_server_and_tools()
-        tool = tools["channel_session_get_state_tool"]
+        tool = tools["session_buddy_channel_session_get_state_tool"]
 
         result = asyncio.run(
             tool(channel_id="C-ANY", sender_id="U-ANY")
@@ -121,7 +121,7 @@ class TestChannelSessionGetStateTool:
         monkeypatch.setattr(consumer_module, "logger", fake_logger)
 
         _server, tools = _make_server_and_tools()
-        tool = tools["channel_session_get_state_tool"]
+        tool = tools["session_buddy_channel_session_get_state_tool"]
 
         asyncio.run(tool(channel_id="C-OBS", sender_id="U-OBS"))
 

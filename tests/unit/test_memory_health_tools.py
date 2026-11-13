@@ -98,9 +98,9 @@ async def test_register_memory_health_tools_happy_path_and_prompt(
     server = DummyServer()
     mod.register_memory_health_tools(server)
 
-    reflection = await server.tools["get_reflection_health"]()
-    errors = await server.tools["get_error_hotspots"]()
-    cleanup = await server.tools["get_cleanup_recommendations"]()
+    reflection = await server.tools["session_buddy_get_reflection_health"]()
+    errors = await server.tools["session_buddy_get_error_hotspots"]()
+    cleanup = await server.tools["session_buddy_get_cleanup_recommendations"]()
     help_text = server.prompts["memory_health_help"]()
 
     assert reflection["success"] is True

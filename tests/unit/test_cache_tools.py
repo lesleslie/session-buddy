@@ -83,11 +83,11 @@ def test_register_cache_tools_registers_expected_tools(cache_tools_module) -> No
     cache_tools_module.register_cache_tools(mcp)
 
     assert {
-        "query_cache_stats",
-        "clear_query_cache",
-        "warm_cache",
-        "invalidate_cache",
-        "optimize_cache",
+        "session_buddy_query_cache_stats",
+        "session_buddy_clear_query_cache",
+        "session_buddy_warm_cache",
+        "session_buddy_invalidate_cache",
+        "session_buddy_optimize_cache",
     }.issubset(mcp.tools)
 
 
@@ -103,12 +103,12 @@ async def test_query_cache_stats_and_clear_cache_paths(
         lambda key: db,
     )
 
-    stats = json.loads(await cache_tools_module.query_cache_stats(None))
+    stats = json.loads(await cache_tools_module.session_buddy_query_cache_stats(None))
     assert stats["success"] is True
     assert stats["stats"]["max_entries"] == 100
     assert stats["stats"]["backend"] == "oneiric.MemoryCacheAdapter"
 
-    cleared = json.loads(await cache_tools_module.clear_query_cache(None))
+    cleared = json.loads(await cache_tools_module.session_buddy_clear_query_cache(None))
     assert cleared["success"] is True
     assert cache.cleared is True
 
@@ -123,8 +123,8 @@ async def test_query_cache_stats_and_clear_cache_without_cache(
         lambda key: DummyDb(None),
     )
 
-    stats = json.loads(await cache_tools_module.query_cache_stats(None))
-    cleared = json.loads(await cache_tools_module.clear_query_cache(None))
+    stats = json.loads(await cache_tools_module.session_buddy_query_cache_stats(None))
+    cleared = json.loads(await cache_tools_module.session_buddy_clear_query_cache(None))
 
     assert stats["success"] is False
     assert "not initialized" in stats["error"]
@@ -144,23 +144,23 @@ async def test_warm_and_invalidate_cache_paths(
         lambda key: db,
     )
 
-    empty = json.loads(await cache_tools_module.warm_cache(None, []))
+    empty = json.loads(await cache_tools_module.session_buddy_warm_cache(None, []))
     assert empty["success"] is False
 
     warmed = json.loads(
-        await cache_tools_module.warm_cache(None, ["alpha", "beta"])
+        await cache_tools_module.session_buddy_warm_cache(None, ["alpha", "beta"])
     )
     assert warmed["success"] is True
     assert len(db.search_calls) == 2
     assert warmed["results"][0]["success"] is True
 
     invalidated = json.loads(
-        await cache_tools_module.invalidate_cache(None, "alpha", project="p1")
+        await cache_tools_module.session_buddy_invalidate_cache(None, "alpha", project="p1")
     )
     assert invalidated["success"] is True
     assert cache.deleted[-1] == invalidated["cache_key"]
 
-    optimized = json.loads(await cache_tools_module.optimize_cache(None))
+    optimized = json.loads(await cache_tools_module.session_buddy_optimize_cache(None))
     assert optimized["success"] is True
     assert optimized["entries_cleaned"] == 0
     assert cache.cleanup_called is True

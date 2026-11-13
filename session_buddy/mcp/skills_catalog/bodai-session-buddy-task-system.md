@@ -1,7 +1,7 @@
 ---
 name: bodai-session-buddy-task-system
 description: Use when the user asks to track, list, or complete work items that should survive the session — "what's on my plate", "create a todo", "show my open tasks", "what's overdue for me", "what's blocking me", "find tasks like X", "complete task t-...", or "track this for later". Routes to one of 5 backends (in-session checklist, subagent TodoWrite delegation, session-buddy tasks_*, mahavishnu workflows, akosha read) using the decision tree in the body.
-allowed-tools: mcp__session-buddy__tasks_*, mcp__mahavishnu__tasks_handoff_to_workflow, mcp__akosha__tasks_*, Read, Write
+allowed-tools: mcp__session-buddy__tasks_*, mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow, mcp__akosha__tasks_*, Read, Write
 ---
 
 # task-system (Bodai)
@@ -29,11 +29,11 @@ Do NOT use this skill for: pure exploratory questions, ephemeral session-local n
 |---|---|
 | Ephemeral, single-session, <5 items | In-session markdown checklist or `/tmp/todos-<sid>.md` |
 | Subagent dispatched, subagent HAS TodoWrite (`feature-dev:*`, `Explore`, `claude-security:*`) | Pass nothing; let subagent own its TodoWrite list |
-| Subagent dispatched, subagent LACKS TodoWrite (`mahavishnu-orchestrator`, generic worker) | Call `mcp__session-buddy__tasks_create` BEFORE `Agent` dispatch with content = the subagent's task; pass `task_id` in the dispatch prompt so the worker can update via `tasks_complete` |
-| Cross-session persistence needed | `mcp__session-buddy__tasks_create` |
-| Triggers async follow-on work | `mcp__session-buddy__tasks_create` + `mcp__mahavishnu__tasks_handoff_to_workflow` (two separate calls; never implicit) |
+| Subagent dispatched, subagent LACKS TodoWrite (`mahavishnu-orchestrator`, generic worker) | Call `mcp__session-buddy__session_buddy_tasks_create` BEFORE `Agent` dispatch with content = the subagent's task; pass `task_id` in the dispatch prompt so the worker can update via `tasks_complete` |
+| Cross-session persistence needed | `mcp__session-buddy__session_buddy_tasks_create` |
+| Triggers async follow-on work | `mcp__session-buddy__session_buddy_tasks_create` + `mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow` (two separate calls; never implicit) |
 | Read-only analytics ("what's blocking me?", "tasks like X") | `mcp__akosha__tasks_blocking` / `tasks_overdue_for` / `tasks_similar_to` (eventual consistency ~30s) |
-| Fast read ("what's on my plate?") | `mcp__session-buddy__tasks_list(status="open")` — immediate, write-side |
+| Fast read ("what's on my plate?") | `mcp__session-buddy__session_buddy_tasks_list(status="open")` — immediate, write-side |
 
 ## Tool surface (session-buddy)
 
@@ -95,9 +95,9 @@ Fetch the change history for a task with cursor-based pagination. Reads `metadat
 If subagent has TodoWrite (feature-dev:*, Explore, claude-security:*):
     Pass nothing extra; let the subagent maintain its own list.
 If subagent lacks TodoWrite (mahavishnu-orchestrator, generic Mahavishnu worker):
-    Call mcp__session-buddy__tasks_create BEFORE Agent dispatch with content = the subagent's task.
+    Call mcp__session-buddy__session_buddy_tasks_create BEFORE Agent dispatch with content = the subagent's task.
     Pass task_id in the dispatch prompt so the worker can update via tasks_complete.
-    Worker should call mcp__session-buddy__tasks_complete when done.
+    Worker should call mcp__session-buddy__session_buddy_tasks_complete when done.
 ```
 
 ## Handoff to workflow (the ONLY dispatch edge)
@@ -107,7 +107,7 @@ If subagent lacks TodoWrite (mahavishnu-orchestrator, generic Mahavishnu worker)
 task = await tasks_create(content="...", tags=["task", "workflow"])
 
 # Step 2: Hand off to a mahavishnu workflow (separate call; never implicit)
-workflow_id = await mcp__mahavishnu__tasks_handoff_to_workflow(
+workflow_id = await mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow(
     task_id=task.id,
     adapter="prefect",  # or "llamaindex" | "agno"
     params={"repo": "/path/to/repo"},  # ONE repo — an unscoped dispatch

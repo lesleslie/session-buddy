@@ -1034,18 +1034,18 @@ class TestRegisterKnowledgeGraphTools:
         mcp = _FakeMCP()
         register_knowledge_graph_tools(mcp)
         expected = {
-            "create_entity",
-            "add_observation",
-            "create_relation",
-            "search_entities",
-            "get_entity_relationships",
-            "find_path",
-            "get_knowledge_graph_stats",
-            "extract_entities_from_context",
-            "batch_create_entities",
-            "generate_embeddings",
-            "discover_relationships",
-            "analyze_graph_connectivity",
+            "session_buddy_create_entity",
+            "session_buddy_add_observation",
+            "session_buddy_create_relation",
+            "session_buddy_search_entities",
+            "session_buddy_get_entity_relationships",
+            "session_buddy_find_path",
+            "session_buddy_get_knowledge_graph_stats",
+            "session_buddy_extract_entities_from_context",
+            "session_buddy_batch_create_entities",
+            "session_buddy_generate_embeddings",
+            "session_buddy_discover_relationships",
+            "session_buddy_analyze_graph_connectivity",
         }
         assert expected.issubset(set(mcp.tools))
         assert len(mcp.tools) == 12
@@ -1065,6 +1065,6 @@ class TestRegisterKnowledgeGraphTools:
         )
         mcp = _FakeMCP()
         register_knowledge_graph_tools(mcp)
-        out = await mcp.tools["create_entity"]("foo", "project")
+        out = await mcp.tools["session_buddy_create_entity"]("foo", "project")
         assert "foo" in out
         adapter.create_entity.assert_awaited()

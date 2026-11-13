@@ -49,9 +49,9 @@ class TestRegisterConsciousAgentTools:
         register_conscious_agent_tools(mcp)
 
         assert len(mcp.tools) == 3
-        assert "start_conscious_agent" in mcp.tools
-        assert "stop_conscious_agent" in mcp.tools
-        assert "force_conscious_analysis" in mcp.tools
+        assert "session_buddy_start_conscious_agent" in mcp.tools
+        assert "session_buddy_stop_conscious_agent" in mcp.tools
+        assert "session_buddy_force_conscious_analysis" in mcp.tools
 
 
 class TestStartConsciousAgentTool:
@@ -72,7 +72,7 @@ class TestStartConsciousAgentTool:
             mock_flags.return_value.enable_conscious_agent = False
 
             register_conscious_agent_tools(mcp)
-            result = await mcp.tools["start_conscious_agent"]()
+            result = await mcp.tools["session_buddy_start_conscious_agent"]()
 
             assert result == {"status": "disabled"}
 
@@ -97,7 +97,7 @@ class TestStartConsciousAgentTool:
                 mock_db.return_value = None
 
                 register_conscious_agent_tools(mcp)
-                result = await mcp.tools["start_conscious_agent"]()
+                result = await mcp.tools["session_buddy_start_conscious_agent"]()
 
                 assert result == {
                     "status": "error",
@@ -134,7 +134,7 @@ class TestStartConsciousAgentTool:
                     MockAgent.return_value = mock_agent
 
                     register_conscious_agent_tools(mcp)
-                    result = await mcp.tools["start_conscious_agent"](interval_hours=3)
+                    result = await mcp.tools["session_buddy_start_conscious_agent"](interval_hours=3)
 
                     MockAgent.assert_called_once()
                     assert MockAgent.call_args[1]["analysis_interval_hours"] == 3
@@ -173,7 +173,7 @@ class TestStartConsciousAgentTool:
                     "session_buddy.mcp.tools.advanced.conscious_agent_tools.ConsciousAgent",
                 ) as MockAgent:
                     register_conscious_agent_tools(mcp)
-                    result = await mcp.tools["start_conscious_agent"]()
+                    result = await mcp.tools["session_buddy_start_conscious_agent"]()
 
                     MockAgent.assert_not_called()
                     mock_agent.start.assert_called_once()
@@ -192,7 +192,7 @@ class TestStopConsciousAgentTool:
 
         mcp = DummyMCP()
         register_conscious_agent_tools(mcp)
-        result = await mcp.tools["stop_conscious_agent"]()
+        result = await mcp.tools["session_buddy_stop_conscious_agent"]()
 
         assert result == {"status": "not_running"}
 
@@ -212,7 +212,7 @@ class TestStopConsciousAgentTool:
 
         mcp = DummyMCP()
         register_conscious_agent_tools(mcp)
-        result = await mcp.tools["stop_conscious_agent"]()
+        result = await mcp.tools["session_buddy_stop_conscious_agent"]()
 
         mock_agent.stop.assert_called_once()
         assert tools_mod._agent is None
@@ -242,7 +242,7 @@ class TestForceConsciousAnalysisTool:
             mock_db.return_value = None
 
             register_conscious_agent_tools(mcp)
-            result = await mcp.tools["force_conscious_analysis"]()
+            result = await mcp.tools["session_buddy_force_conscious_analysis"]()
 
             assert result == {
                 "status": "error",
@@ -283,7 +283,7 @@ class TestForceConsciousAnalysisTool:
                 MockAgent.return_value = mock_agent
 
                 register_conscious_agent_tools(mcp)
-                result = await mcp.tools["force_conscious_analysis"]()
+                result = await mcp.tools["session_buddy_force_conscious_analysis"]()
 
                 MockAgent.assert_called_once()
                 mock_agent.force_analysis.assert_called_once()
@@ -318,7 +318,7 @@ class TestForceConsciousAnalysisTool:
                 "session_buddy.mcp.tools.advanced.conscious_agent_tools.ConsciousAgent",
             ) as MockAgent:
                 register_conscious_agent_tools(mcp)
-                result = await mcp.tools["force_conscious_analysis"]()
+                result = await mcp.tools["session_buddy_force_conscious_analysis"]()
 
                 MockAgent.assert_not_called()
                 mock_agent.force_analysis.assert_called_once()

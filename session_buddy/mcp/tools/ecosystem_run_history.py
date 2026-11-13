@@ -50,7 +50,7 @@ SUBSTRATE_CAP_KEY_FMT = "akosha://capabilities/{repo}/{kind}/{name}.json"
 
 
 class EcosystemRunHistoryRequest(BaseModel):
-    """Validation schema for ``ecosystem_run_history`` MCP tool (Phase 1)."""
+    """Validation schema for ``session_buddy_ecosystem_run_history`` MCP tool (Phase 1)."""
 
     workflow_id: str = Field(
         ...,
@@ -203,10 +203,10 @@ def aggregate_run_history(
 
 
 def register_ecosystem_run_history_tools(mcp: FastMCP) -> None:
-    """Register ``ecosystem_run_history`` on the supplied FastMCP app."""
+    """Register ``session_buddy_ecosystem_run_history`` on the supplied FastMCP app."""
 
     @mcp.tool()
-    async def ecosystem_run_history(
+    async def session_buddy_ecosystem_run_history(
         workflow_id: str,
         scope: str | None = None,
         include_steps: bool = False,

@@ -1,8 +1,8 @@
 ---
 name: session_archaeologist_agent
-description: Use proactively for "what did we do last time X" queries across indexed Session-Buddy conversation history — searches past Claude Code sessions, captured reflections, learned patterns, and stored checkpoints for any topic the user names. Routes through ``mcp__session_buddy__search_by_concept`` (hybrid semantic + lexical) and ``mcp__session_buddy__search_by_source`` (entity-keyed) with optional project scoping.
+description: Use proactively for "what did we do last time X" queries across indexed Session-Buddy conversation history — searches past Claude Code sessions, captured reflections, learned patterns, and stored checkpoints for any topic the user names. Routes through ``mcp__session_buddy__session_buddy_search_by_concept`` (hybrid semantic + lexical) and ``mcp__session_buddy__session_buddy_search_by_source`` (entity-keyed) with optional project scoping.
 model: sonnet
-allowed-tools: mcp__session_buddy__search_by_concept, mcp__session_buddy__search_by_source, mcp__session_buddy__quick_search, mcp__session_buddy__code_call_chain, mcp__session_buddy__code_search_symbols, Read
+allowed-tools: mcp__session_buddy__session_buddy_search_by_concept, mcp__session_buddy__session_buddy_search_by_source, mcp__session_buddy__session_buddy_quick_search, mcp__session_buddy__session_buddy_code_call_chain, mcp__session_buddy__code_search_symbols, Read
 ---
 
 # session-archaeologist-agent
@@ -28,7 +28,7 @@ session.
 
 ## What the tools do
 
-### ``mcp__session_buddy__search_by_concept``
+### ``mcp__session_buddy__session_buddy_search_by_concept``
 
 Performs **hybrid semantic + lexical** retrieval against the Session-Buddy
 reflection database. Encodes the query with the local embedding model,
@@ -51,20 +51,20 @@ Notes:
   scope to one project
 - Returns a formatted reflection dump (LLM-readable string), not JSON
 
-### ``mcp__session_buddy__search_by_source``
+### ``mcp__session_buddy__session_buddy_search_by_source``
 
 Entity-keyed lexical search by ``source_type`` (``"checkpoint"``,
 ``"reflection"``, ``"pattern"``, etc.) and ``project``. Use this when the
 user names an entity — "find reflections from project X specifically" — and
 you want exact-token matching instead of semantic recall.
 
-### ``mcp__session_buddy__quick_search``
+### ``mcp__session_buddy__session_buddy_quick_search``
 
 Fast lexical-only search across the corpus. Prefer this when the user wants
 exact-token matches and not semantic similarity. Useful as a cheap fallback
 when the embedding service is degraded.
 
-### ``mcp__session_buddy__code_call_chain``
+### ``mcp__session_buddy__session_buddy_code_call_chain``
 
 Symbol-level transitive caller/callee walk in the indexed code graph.
 Direction is ``callers`` | ``callees`` | ``both``; ``max_depth`` is 1..10.
@@ -77,7 +77,7 @@ conversations.
 2. If the user names a specific project, pass it through ``project=`` so
    results scope to that project; otherwise leave ``project=None`` for
    cross-project search.
-3. Call ``mcp__session_buddy__search_by_concept`` with ``limit=10``,
+3. Call ``mcp__session_buddy__session_buddy_search_by_concept`` with ``limit=10``,
    ``include_files=True``.
 4. Synthesize the answer from the top-3 results, citing each
    ``session_id`` / ``checkpoint_id`` so the user can drill back into the
@@ -85,11 +85,11 @@ conversations.
 
 ## Companion tools
 
-- ``mcp__session_buddy__search_by_source`` — entity-keyed lexical search.
+- ``mcp__session_buddy__session_buddy_search_by_source`` — entity-keyed lexical search.
   Use when the user names a ``source_type``.
-- ``mcp__session_buddy__quick_search`` — pure lexical, no embedding cost.
+- ``mcp__session_buddy__session_buddy_quick_search`` — pure lexical, no embedding cost.
   Use when the embedding service is degraded.
-- ``mcp__session_buddy__code_call_chain`` — symbol-level transitive caller
+- ``mcp__session_buddy__session_buddy_code_call_chain`` — symbol-level transitive caller
   walk. Use when the archaeology question is about call paths.
 
 ## When NOT to use

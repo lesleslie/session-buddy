@@ -141,14 +141,14 @@ async def check_code_index_round_trip() -> ComponentHealth:
         target.write_text(src)
         try:
             from session_buddy.mcp.tools.code_analysis.tools import (
-                _code_ingest_file_impl,
-                _code_search_symbols_impl,
+                session_buddy__code_ingest_file_impl,
+                session_buddy__code_search_symbols_impl,
             )
 
-            ingest = await _code_ingest_file_impl(
+            ingest = await session_buddy__code_ingest_file_impl(
                 str(target), project="doctor_round_trip"
             )
-            search = await _code_search_symbols_impl(
+            search = await session_buddy__code_search_symbols_impl(
                 marker, project="doctor_round_trip", limit=5
             )
         except Exception as exc:  # noqa: BLE001 - doctor round-trip check must report ComponentHealth even on any code-analysis failure

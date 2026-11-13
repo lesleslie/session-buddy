@@ -3,9 +3,11 @@
 Composition:
   - @require_auth(optional=False) — session-buddy's local auth wrapper;
     requires a valid token kwarg.
-  - @mcp_server.tool(name="store_cross_repo_work") — FastMCP registration.
+  - @mcp_server.tool(name="session_buddy_store_cross_repo_work") — FastMCP
+    registration.
 
-The client-visible name is "mcp__session-buddy__store_cross_repo_work"
+The client-visible name is
+"mcp__session-buddy__session_buddy_store_cross_repo_work"
 (the client prefix is added by FastMCP).
 """
 
@@ -36,7 +38,7 @@ def register_cross_repo_work_tools(mcp_server: FastMCP) -> None:
     merge_primitive = MergePrimitive()
 
     @require_auth(optional=False)
-    @mcp_server.tool(name="store_cross_repo_work")
+    @mcp_server.tool(name="session_buddy_store_cross_repo_work")
     async def _store_cross_repo_work(
         request: StoreCrossRepoWorkRequest,
         token: str | None = None,  # populated by FastMCP auth context

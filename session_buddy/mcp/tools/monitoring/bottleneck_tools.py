@@ -25,7 +25,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
     """
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def detect_quality_bottlenecks(
+    async def session_buddy_detect_quality_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Detect quality-related workflow bottlenecks."""
@@ -55,7 +55,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def detect_velocity_bottlenecks(
+    async def session_buddy_detect_velocity_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Detect velocity-related workflow bottlenecks."""
@@ -85,7 +85,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def detect_session_pattern_bottlenecks(
+    async def session_buddy_detect_session_pattern_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Detect session pattern workflow bottlenecks."""
@@ -115,7 +115,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
             }
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_bottleneck_insights(
+    async def session_buddy_get_bottleneck_insights(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
         """Get comprehensive bottleneck insights and recommendations."""

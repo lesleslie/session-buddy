@@ -1924,7 +1924,7 @@ git commit -m "feat(mcp): store_cross_repo_work with conversation_id check + mul
 
 **Integration Contract:**
 
-- Triggered from: external Bodai repos calling `mcp__session-buddy__store_cross_repo_work` (e.g., mahavishnu workers, akosha aggregations).
+- Triggered from: external Bodai repos calling `mcp__session-buddy__session_buddy_store_cross_repo_work` (e.g., mahavishnu workers, akosha aggregations).
 - Returns to / updates: `cross_repo_work_v2` rows + `CrossRepoStoreResult` to caller.
 - Demonstrable by: `tests/unit/mcp/tools/test_cross_repo_work.py` (3 tests including rejection paths and atomic rollback).
 - Rollback signal: revert commit; callers fall back to ambient-only path.
@@ -2010,7 +2010,7 @@ Composition:
     config= — those are mcp-common concepts that don't apply here.
   - @mcp_server.tool(name="store_cross_repo_work") — FastMCP registration.
 
-The client-visible name is "mcp__session-buddy__store_cross_repo_work"
+The client-visible name is "mcp__session-buddy__session_buddy_store_cross_repo_work"
 (the client prefix is added by FastMCP).
 """
 from __future__ import annotations
@@ -2105,7 +2105,7 @@ git commit -m "feat(mcp): register store_cross_repo_work (3 wiring steps + STAND
 **Integration Contract:**
 
 - Triggered from: `session_buddy/mcp/server.py` startup; `register_all()` loops over `_ALL_REGISTRATIONS` and calls each.
-- Returns to / updates: tool available under `mcp__session-buddy__store_cross_repo_work` for STANDARD profile deployments.
+- Returns to / updates: tool available under `mcp__session-buddy__session_buddy_store_cross_repo_work` for STANDARD profile deployments.
 - Demonstrable by: `tests/integration/test_mcp_registration_standard_profile.py`.
 - Rollback signal: remove the line from `STANDARD_REGISTRATIONS`, remove from `_ALL_REGISTRATIONS`, remove the export.
 - Observability added: FastMCP server logs tool registration at startup.

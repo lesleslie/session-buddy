@@ -89,18 +89,18 @@ from session_buddy.mcp.tools.session.crackerjack_tools import (
     _should_parse_line,
     _store_execution_result,
     _suggest_command,
-    analyze_crackerjack_test_patterns,
-    crackerjack_health_check,
-    crackerjack_help,
-    crackerjack_history,
-    crackerjack_metrics,
-    crackerjack_patterns,
-    crackerjack_quality_trends,
-    crackerjack_run,
-    execute_crackerjack_command,
-    get_crackerjack_quality_metrics,
-    get_crackerjack_results_history,
-    quality_monitor,
+    session_buddy_analyze_crackerjack_test_patterns,
+    session_buddy_crackerjack_health_check,
+    session_buddy_crackerjack_help,
+    session_buddy_crackerjack_history,
+    session_buddy_crackerjack_metrics,
+    session_buddy_crackerjack_patterns,
+    session_buddy_crackerjack_quality_trends,
+    session_buddy_crackerjack_run,
+    session_buddy_execute_crackerjack_command,
+    session_buddy_get_crackerjack_quality_metrics,
+    session_buddy_get_crackerjack_results_history,
+    session_buddy_quality_monitor,
     register_crackerjack_tools,
 )
 
@@ -249,20 +249,20 @@ class TestParseCrackerjackArgs:
 class TestExecuteCrackerjackCommandValidator:
     @pytest.mark.asyncio
     async def test_rejects_flag_command(self) -> None:
-        out = await execute_crackerjack_command(command="--ai-fix -t")
+        out = await session_buddy_execute_crackerjack_command(command="--ai-fix -t")
         assert "Invalid Command" in out
         assert "--ai-fix" in out
 
     @pytest.mark.asyncio
     async def test_rejects_unknown_command(self) -> None:
-        out = await execute_crackerjack_command(command="frobnicate")
+        out = await session_buddy_execute_crackerjack_command(command="frobnicate")
         assert "Unknown Command" in out
         # Suggestion should be a valid command (fuzzy match fallback).
         assert "Did you mean" in out
 
     @pytest.mark.asyncio
     async def test_rejects_ai_fix_in_args(self) -> None:
-        out = await execute_crackerjack_command(command="test", args="--ai-fix")
+        out = await session_buddy_execute_crackerjack_command(command="test", args="--ai-fix")
         assert "Invalid Args" in out
         assert "ai_agent_mode" in out
 
@@ -272,24 +272,24 @@ class TestExecuteCrackerjackCommandValidator:
             return "delegated-ok"
 
         monkeypatch.setattr(mod, "_execute_crackerjack_command_impl", fake_impl)
-        out = await execute_crackerjack_command(command="test")
+        out = await session_buddy_execute_crackerjack_command(command="test")
         assert out == "delegated-ok"
 
 
 class TestCrackerjackRunValidator:
     @pytest.mark.asyncio
     async def test_rejects_flag_command(self) -> None:
-        out = await crackerjack_run(command="--ai-fix -t")
+        out = await session_buddy_crackerjack_run(command="--ai-fix -t")
         assert "Invalid Command" in out
 
     @pytest.mark.asyncio
     async def test_rejects_unknown_command(self) -> None:
-        out = await crackerjack_run(command="frobnicate")
+        out = await session_buddy_crackerjack_run(command="frobnicate")
         assert "Unknown Command" in out
 
     @pytest.mark.asyncio
     async def test_rejects_ai_fix_in_args(self) -> None:
-        out = await crackerjack_run(command="test", args="--ai-fix")
+        out = await session_buddy_crackerjack_run(command="test", args="--ai-fix")
         assert "Invalid Args" in out
 
     @pytest.mark.asyncio
@@ -298,7 +298,7 @@ class TestCrackerjackRunValidator:
             return "delegated-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_run_impl", fake_impl)
-        out = await crackerjack_run(command="test")
+        out = await session_buddy_crackerjack_run(command="test")
         assert out == "delegated-ok"
 
 
@@ -1692,7 +1692,7 @@ class TestAliases:
             return "history-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_history_impl", fake_impl)
-        out = await get_crackerjack_results_history()
+        out = await session_buddy_get_crackerjack_results_history()
         assert out == "history-ok"
 
     @pytest.mark.asyncio
@@ -1703,7 +1703,7 @@ class TestAliases:
             return "metrics-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_metrics_impl", fake_impl)
-        out = await get_crackerjack_quality_metrics()
+        out = await session_buddy_get_crackerjack_quality_metrics()
         assert out == "metrics-ok"
 
     @pytest.mark.asyncio
@@ -1714,7 +1714,7 @@ class TestAliases:
             return "patterns-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_patterns_impl", fake_impl)
-        out = await analyze_crackerjack_test_patterns()
+        out = await session_buddy_analyze_crackerjack_test_patterns()
         assert out == "patterns-ok"
 
     @pytest.mark.asyncio
@@ -1725,7 +1725,7 @@ class TestAliases:
             return "history-top-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_history_impl", fake_impl)
-        out = await crackerjack_history()
+        out = await session_buddy_crackerjack_history()
         assert out == "history-top-ok"
 
     @pytest.mark.asyncio
@@ -1736,7 +1736,7 @@ class TestAliases:
             return "metrics-top-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_metrics_impl", fake_impl)
-        out = await crackerjack_metrics()
+        out = await session_buddy_crackerjack_metrics()
         assert out == "metrics-top-ok"
 
     @pytest.mark.asyncio
@@ -1747,7 +1747,7 @@ class TestAliases:
             return "patterns-top-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_patterns_impl", fake_impl)
-        out = await crackerjack_patterns()
+        out = await session_buddy_crackerjack_patterns()
         assert out == "patterns-top-ok"
 
     @pytest.mark.asyncio
@@ -1758,7 +1758,7 @@ class TestAliases:
             return "trends-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_quality_trends_impl", fake_impl)
-        out = await crackerjack_quality_trends()
+        out = await session_buddy_crackerjack_quality_trends()
         assert out == "trends-ok"
 
     @pytest.mark.asyncio
@@ -1769,7 +1769,7 @@ class TestAliases:
             return "health-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_health_check_impl", fake_impl)
-        out = await crackerjack_health_check()
+        out = await session_buddy_crackerjack_health_check()
         assert out == "health-ok"
 
     @pytest.mark.asyncio
@@ -1780,7 +1780,7 @@ class TestAliases:
             return "help-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_help_impl", fake_impl)
-        out = await crackerjack_help()
+        out = await session_buddy_crackerjack_help()
         assert out == "help-ok"
 
     @pytest.mark.asyncio
@@ -1791,7 +1791,7 @@ class TestAliases:
             return "qm-ok"
 
         monkeypatch.setattr(mod, "_crackerjack_health_check_impl", fake_impl)
-        out = await quality_monitor()
+        out = await session_buddy_quality_monitor()
         assert out == "qm-ok"
 
 
@@ -1887,18 +1887,18 @@ class TestRegisterCrackerjackTools:
         register_crackerjack_tools(_Capturing())  # type: ignore[arg-type]
         registered_names = {fn.__name__ for fn in captured}
         expected = {
-            "execute_crackerjack_command",
-            "crackerjack_run",
-            "crackerjack_history",
-            "crackerjack_metrics",
-            "crackerjack_patterns",
-            "crackerjack_help",
-            "get_crackerjack_results_history",
-            "get_crackerjack_quality_metrics",
-            "analyze_crackerjack_test_patterns",
-            "crackerjack_quality_trends",
-            "crackerjack_health_check",
-            "quality_monitor",
+            "session_buddy_execute_crackerjack_command",
+            "session_buddy_crackerjack_run",
+            "session_buddy_crackerjack_history",
+            "session_buddy_crackerjack_metrics",
+            "session_buddy_crackerjack_patterns",
+            "session_buddy_crackerjack_help",
+            "session_buddy_get_crackerjack_results_history",
+            "session_buddy_get_crackerjack_quality_metrics",
+            "session_buddy_analyze_crackerjack_test_patterns",
+            "session_buddy_crackerjack_quality_trends",
+            "session_buddy_crackerjack_health_check",
+            "session_buddy_quality_monitor",
         }
         # At minimum, the core set should be present (allows for renames).
         assert expected.issubset(registered_names)

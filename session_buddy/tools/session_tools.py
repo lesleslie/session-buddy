@@ -94,7 +94,7 @@ def register_session_tools(mcp_server: t.Any) -> None:
     _canonical_register_session_tools(mcp_server)
 
     @mcp_server.tool()
-    async def start(working_directory: str | None = None) -> str:
+    async def session_buddy_start(working_directory: str | None = None) -> str:
         """Initialize Claude session with comprehensive setup including UV dependencies and automation tools.
 
         Unpacks the typed envelope from ``_start_impl`` and discards the
@@ -110,7 +110,7 @@ def register_session_tools(mcp_server: t.Any) -> None:
         return result
 
     @mcp_server.tool()
-    async def checkpoint(working_directory: str | None = None) -> str:
+    async def session_buddy_checkpoint(working_directory: str | None = None) -> str:
         """Perform mid-session quality checkpoint with workflow analysis and optimization recommendations."""
         return await _checkpoint_impl(working_directory)
 

@@ -40,7 +40,7 @@ async def test_register_feature_flags_tools_uses_current_flag_values(
     mcp = DummyMCP()
     feature_flags_tools.register_feature_flags_tools(mcp)
 
-    status = await mcp.tools["feature_flags_status"]()
+    status = await mcp.tools["session_buddy_feature_flags_status"]()
     assert status == {
         "enable_llm_entity_extraction": False,
         "enable_anthropic": True,
@@ -48,7 +48,7 @@ async def test_register_feature_flags_tools_uses_current_flag_values(
         "enable_filesystem_extraction": False,
     }
 
-    plan = await mcp.tools["rollout_plan"]()
+    plan = await mcp.tools["session_buddy_rollout_plan"]()
     assert "day_1_2" in plan
     assert "day_5_6" in plan
     assert "day_7" in plan

@@ -1,7 +1,7 @@
 ---
 name: code-archaeologist
-description: Use ONLY when the user explicitly types `/session-buddy:code-archaeologist` or selects this Skill from the picker to trace caller/callee relationships of a symbol in the indexed code graph. Do not auto-trigger. Routes through `mcp__session_buddy__code_call_chain` to traverse transitive call relationships and surface the blast radius of a proposed change.
-allowed-tools: mcp__session_buddy__code_call_chain, mcp__session_buddy__code_impact_analysis, mcp__session_buddy__code_search_symbols, Read
+description: Use ONLY when the user explicitly types `/session-buddy:code-archaeologist` or selects this Skill from the picker to trace caller/callee relationships of a symbol in the indexed code graph. Do not auto-trigger. Routes through `mcp__session_buddy__session_buddy_code_call_chain` to traverse transitive call relationships and surface the blast radius of a proposed change.
+allowed-tools: mcp__session_buddy__session_buddy_code_call_chain, mcp__session_buddy__session_buddy_code_impact_analysis, mcp__session_buddy__code_search_symbols, Read
 ---
 
 # code-archaeologist
@@ -26,7 +26,7 @@ The query is a symbol name (function, method, class) optionally
 qualified by a module path. The Skill will:
 
 1. Take the symbol name from the user.
-2. Call `mcp__session_buddy__code_call_chain` with `symbol_name=<name>`,
+2. Call `mcp__session_buddy__session_buddy_code_call_chain` with `symbol_name=<name>`,
    `direction="both"`, `max_depth=5` (default).
 3. If the user wants one direction only, narrow to
    `direction="callers"` or `direction="callees"`.
@@ -34,7 +34,7 @@ qualified by a module path. The Skill will:
 
 ## What the tool does
 
-`mcp__session_buddy__code_call_chain` traverses the stored Session-Buddy
+`mcp__session_buddy__session_buddy_code_call_chain` traverses the stored Session-Buddy
 code graph (built by the tree-sitter ingestion pipeline) to find
 transitive callers and callees of a symbol. The function signature is:
 
@@ -71,7 +71,7 @@ Notes:
 
 ## Companion tools
 
-- `mcp__session_buddy__code_impact_analysis` — combine caller
+- `mcp__session_buddy__session_buddy_code_impact_analysis` — combine caller
   traversal with heuristic risk scoring. Prefer this when the user
   asks "how risky is this change?" rather than "who calls X?"
 - `mcp__session_buddy__code_search_symbols` — discover symbols by
@@ -81,7 +81,7 @@ Notes:
 ## When NOT to use
 
 - For lexical search across source code, prefer
-  `mcp__session_buddy__search_code`.
+  `mcp__session_buddy__session_buddy_search_code`.
 - For file-path searches, prefer shell `rg` / `grep`.
 - For runtime call traces (not static analysis), use the OTel-aware
   tools in `session_buddy/mcp/tools/memory/`.
@@ -108,7 +108,7 @@ session-buddy?"
 Skill action:
 
 ```python
-result = await mcp__session_buddy__code_call_chain(
+result = await mcp__session_buddy__session_buddy_code_call_chain(
     symbol_name="init_signer_feed_state",
     direction="both",
     max_depth=10,

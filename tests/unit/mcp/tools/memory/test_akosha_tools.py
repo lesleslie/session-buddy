@@ -23,9 +23,9 @@ import pytest
 
 from session_buddy.mcp.tools.memory import akosha_tools
 from session_buddy.mcp.tools.memory.akosha_tools import (
-    akosha_sync_status,
+    session_buddy_akosha_sync_status,
     register_akosha_tools,
-    sync_to_akosha,
+    session_buddy_sync_to_akosha,
 )
 from session_buddy.storage.akosha_sync import HybridAkoshaSync
 
@@ -94,7 +94,7 @@ class TestSyncToAkosha:
             HybridAkoshaSync, "sync_memories", fake_sync_memories
         )
 
-        result = await sync_to_akosha(method="auto")
+        result = await session_buddy_sync_to_akosha(method="auto")
         assert result["method"] == "cloud"
         assert result["success"] is True
         assert result["triggered_by"] == "manual"
@@ -124,7 +124,7 @@ class TestSyncToAkosha:
             HybridAkoshaSync, "sync_memories", fake_sync_memories
         )
 
-        result = await sync_to_akosha(method="http")
+        result = await session_buddy_sync_to_akosha(method="http")
         assert result["method"] == "http"
         assert result["triggered_by"] == "manual"
 
@@ -144,7 +144,7 @@ class TestSyncToAkosha:
 
         monkeypatch.setattr(HybridAkoshaSync, "sync_memories", boom)
 
-        result = await sync_to_akosha(method="auto")
+        result = await session_buddy_sync_to_akosha(method="auto")
         assert result["method"] == "auto"
         assert result["success"] is False
         assert "adapter construction failed" in result["error"]
@@ -179,7 +179,7 @@ class TestSyncToAkosha:
             HybridAkoshaSync, "sync_memories", fake_sync_memories
         )
 
-        await sync_to_akosha(method="cloud", enable_fallback=False)
+        await session_buddy_sync_to_akosha(method="cloud", enable_fallback=False)
         # enable_fallback was True in settings, but sync_to_akosha
         # overrode it to False on the constructed config.
         assert captured_config == [False]
@@ -212,7 +212,7 @@ class TestSyncToAkosha:
             HybridAkoshaSync, "sync_memories", fake_sync_memories
         )
 
-        await sync_to_akosha(method="cloud")
+        await session_buddy_sync_to_akosha(method="cloud")
         assert captured == ["cloud"]
 
 
@@ -232,7 +232,7 @@ class TestAkoshaSyncStatus:
             lambda: fake_settings,
         )
 
-        result = await akosha_sync_status()
+        result = await session_buddy_akosha_sync_status()
         assert result["cloud_configured"] is True
         assert result["system_id"] == "test-system"
         # The should_use_* helpers depend on internal config logic; we
@@ -269,7 +269,7 @@ class TestAkoshaSyncStatus:
             lambda: SimpleNamespace(cloud_sync=SimpleNamespace()),
         )
 
-        result = await akosha_sync_status()
+        result = await session_buddy_akosha_sync_status()
         assert result["cloud_configured"] is False
         assert result["configuration"]["cloud_bucket"] == ""
 
@@ -293,10 +293,10 @@ class TestRegister:
         mcp.tool = tool_decorator
         register_akosha_tools(mcp)
         # Both tools registered.
-        assert sync_to_akosha in tool_calls
-        assert akosha_sync_status in tool_calls
+        assert session_buddy_sync_to_akosha in tool_calls
+        assert session_buddy_akosha_sync_status in tool_calls
 
     def test_module_exports(self) -> None:
-        assert "akosha_sync_status" in akosha_tools.__all__
+        assert "session_buddy_akosha_sync_status" in akosha_tools.__all__
         assert "register_akosha_tools" in akosha_tools.__all__
-        assert "sync_to_akosha" in akosha_tools.__all__
+        assert "session_buddy_sync_to_akosha" in akosha_tools.__all__

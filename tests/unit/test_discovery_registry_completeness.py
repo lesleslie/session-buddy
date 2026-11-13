@@ -154,11 +154,11 @@ class TestDiscoveryRegistryStaticCompleteness:
         without the test catching it.
         """
         phase_1_5_tools = {
-            "peer_context",
-            "update_peer_model",
-            "causal_chain",
-            "distill_skills_now",
-            "search_distilled_skills",
+            "session_buddy_peer_context",
+            "session_buddy_update_peer_model",
+            "session_buddy_causal_chain",
+            "session_buddy_distill_skills_now",
+            "session_buddy_search_distilled_skills",
         }
         missing = sorted(phase_1_5_tools - set(ALL_TOOLS_REGISTRY.keys()))
         assert not missing, (
@@ -169,11 +169,11 @@ class TestDiscoveryRegistryStaticCompleteness:
     @pytest.mark.parametrize(
         "tool_name",
         [
-            "peer_context",
-            "update_peer_model",
-            "causal_chain",
-            "distill_skills_now",
-            "search_distilled_skills",
+            "session_buddy_peer_context",
+            "session_buddy_update_peer_model",
+            "session_buddy_causal_chain",
+            "session_buddy_distill_skills_now",
+            "session_buddy_search_distilled_skills",
         ],
     )
     def test_phase_1_5_description_mentions_new_contract(self, tool_name: str) -> None:
@@ -194,11 +194,11 @@ class TestDiscoveryRegistryStaticCompleteness:
         )
         lower = description.lower()
         marker_keywords = {
-            "peer_context": ("peer", "context"),
-            "update_peer_model": ("peer", "model"),
-            "causal_chain": ("causal",),
-            "distill_skills_now": ("distill", "skill"),
-            "search_distilled_skills": ("distill", "skill"),
+            "session_buddy_peer_context": ("peer", "context"),
+            "session_buddy_update_peer_model": ("peer", "model"),
+            "session_buddy_causal_chain": ("causal",),
+            "session_buddy_distill_skills_now": ("distill", "skill"),
+            "session_buddy_search_distilled_skills": ("distill", "skill"),
         }
         keywords = marker_keywords[tool_name]
         assert all(kw in lower for kw in keywords), (
@@ -231,7 +231,7 @@ class TestDiscoverToolsDistillSkills:
             f"got {result['found']}"
         )
         top_3_names = [tool["name"] for tool in result["tools"][:3]]
-        assert "distill_skills_now" in top_3_names, (
+        assert "session_buddy_distill_skills_now" in top_3_names, (
             f"distill_skills_now should be in the top 3 results, "
             f"got: {top_3_names}"
         )
@@ -242,7 +242,7 @@ class TestDiscoverToolsDistillSkills:
         result = await discover_tools("distill skills")
 
         top_3_names = [tool["name"] for tool in result["tools"][:3]]
-        assert "search_distilled_skills" in top_3_names, (
+        assert "session_buddy_search_distilled_skills" in top_3_names, (
             f"search_distilled_skills should be in the top 3 results, "
             f"got: {top_3_names}"
         )
@@ -253,5 +253,5 @@ class TestDiscoverToolsDistillSkills:
         result = await discover_tools("distill skills")
 
         names = {tool["name"] for tool in result["tools"]}
-        assert "distill_skills_now" in names
-        assert "search_distilled_skills" in names
+        assert "session_buddy_distill_skills_now" in names
+        assert "session_buddy_search_distilled_skills" in names

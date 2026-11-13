@@ -412,7 +412,7 @@ class TestBodaiSessionBuddyTaskSystemSkill:
         entry = _STATIC_SKILLS_BY_NAME["bodai-session-buddy-task-system"]
         assert entry["version"] == "1.0.0"
         assert entry["body_filename"] == "bodai-session-buddy-task-system.md"
-        assert "mcp__session_buddy__tasks_create" in entry["tool_refs"]
+        assert "mcp__session_buddy__session_buddy_tasks_create" in entry["tool_refs"]
 
     def test_bodai_session_buddy_task_system_body_loads(self) -> None:
         """The skill body markdown file is readable and parses as frontmatter + body."""
@@ -446,14 +446,14 @@ class TestBodaiSessionBuddyTaskSystemSkill:
         akosha tool surface (per the spec, all 11 task tools + Read + Write)."""
         entry = _STATIC_SKILLS_BY_NAME["bodai-session-buddy-task-system"]
         expected_tool_refs = {
-            "mcp__session_buddy__tasks_create",
-            "mcp__session_buddy__tasks_list",
-            "mcp__session_buddy__tasks_get",
-            "mcp__session_buddy__tasks_update",
-            "mcp__session_buddy__tasks_complete",
-            "mcp__session_buddy__tasks_search",
-            "mcp__session_buddy__tasks_history",
-            "mcp__mahavishnu__tasks_handoff_to_workflow",
+            "mcp__session_buddy__session_buddy_tasks_create",
+            "mcp__session_buddy__session_buddy_tasks_list",
+            "mcp__session_buddy__session_buddy_tasks_get",
+            "mcp__session_buddy__session_buddy_tasks_update",
+            "mcp__session_buddy__session_buddy_tasks_complete",
+            "mcp__session_buddy__session_buddy_tasks_search",
+            "mcp__session_buddy__session_buddy_tasks_history",
+            "mcp__mahavishnu__mahavishnu_tasks_handoff_to_workflow",
             "mcp__akosha__tasks_blocking",
             "mcp__akosha__tasks_overdue_for",
             "mcp__akosha__tasks_similar_to",

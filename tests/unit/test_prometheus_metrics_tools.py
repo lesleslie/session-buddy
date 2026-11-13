@@ -33,7 +33,7 @@ async def test_prometheus_metrics_tools_cover_available_and_unavailable_paths(
     monkeypatch.setattr(tools, "METRICS_AVAILABLE", False)
     tools.register_prometheus_metrics_tools(mcp)
     assert (
-        await mcp.tools["get_prometheus_metrics"]()
+        await mcp.tools["session_buddy_get_prometheus_metrics"]()
         == "Error: Prometheus metrics module not available. Install prometheus_client to enable metrics."
     )
 
@@ -75,9 +75,9 @@ async def test_prometheus_metrics_tools_cover_available_and_unavailable_paths(
     mcp = DummyMCP()
     tools.register_prometheus_metrics_tools(mcp)
 
-    metrics_text = await mcp.tools["get_prometheus_metrics"]()
-    summary = await mcp.tools["get_metrics_summary"]()
-    listing = await mcp.tools["list_session_metrics"]()
+    metrics_text = await mcp.tools["session_buddy_get_prometheus_metrics"]()
+    summary = await mcp.tools["session_buddy_get_metrics_summary"]()
+    listing = await mcp.tools["session_buddy_list_session_metrics"]()
 
     assert "session_buddy_metric 1" in metrics_text
     assert summary == {

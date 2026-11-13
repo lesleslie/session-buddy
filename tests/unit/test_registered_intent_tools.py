@@ -79,7 +79,7 @@ class TestRegisteredDetectIntent:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["detect_intent"]
+            handler = registered["session_buddy_detect_intent"]
             raw = await handler("save my progress", 0.7)
 
         payload = json.loads(raw) if isinstance(raw, str) else raw
@@ -106,7 +106,7 @@ class TestRegisteredDetectIntent:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["detect_intent"]
+            handler = registered["session_buddy_detect_intent"]
             raw = await handler("vague query", 0.7)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -126,7 +126,7 @@ class TestRegisteredDetectIntent:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["detect_intent"]
+            handler = registered["session_buddy_detect_intent"]
             raw = await handler("xyzzy", 0.7)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -142,7 +142,7 @@ class TestRegisteredDetectIntent:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(side_effect=RuntimeError("detector down")),
             )
-            handler = registered["detect_intent"]
+            handler = registered["session_buddy_detect_intent"]
             raw = await handler("anything", 0.5)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -171,7 +171,7 @@ class TestRegisteredGetIntentSuggestions:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["get_intent_suggestions"]
+            handler = registered["session_buddy_get_intent_suggestions"]
             raw = await handler("vague", 3)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -188,7 +188,7 @@ class TestRegisteredGetIntentSuggestions:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["get_intent_suggestions"]
+            handler = registered["session_buddy_get_intent_suggestions"]
             raw = await handler("nothing", 3)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -205,7 +205,7 @@ class TestRegisteredGetIntentSuggestions:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(side_effect=RuntimeError("boom")),
             )
-            handler = registered["get_intent_suggestions"]
+            handler = registered["session_buddy_get_intent_suggestions"]
             raw = await handler("anything", 5)
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -232,7 +232,7 @@ class TestRegisteredListSupportedIntents:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(return_value=detector),
             )
-            handler = registered["list_supported_intents"]
+            handler = registered["session_buddy_list_supported_intents"]
             raw = await handler()
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)
@@ -250,7 +250,7 @@ class TestRegisteredListSupportedIntents:
                 "session_buddy.mcp.tools.advanced.intent_detection_tools.get_intent_detector",
                 AsyncMock(side_effect=RuntimeError("listing boom")),
             )
-            handler = registered["list_supported_intents"]
+            handler = registered["session_buddy_list_supported_intents"]
             raw = await handler()
 
         payload = raw if isinstance(raw, dict) else json.loads(raw)

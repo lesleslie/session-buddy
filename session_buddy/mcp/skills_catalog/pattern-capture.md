@@ -1,7 +1,7 @@
 ---
 name: pattern-capture
-description: Use ONLY when the user explicitly types `/session-buddy:pattern-capture` or selects this Skill from the picker to persist a high-quality workflow pattern into the Session-Buddy reflection database for cross-project reuse. Do not auto-trigger. Routes through `mcp__session_buddy__capture_successful_pattern` with strict outcome_score thresholding (≥0.75) and pattern_type validation.
-allowed-tools: mcp__session_buddy__capture_successful_pattern, mcp__session_buddy__search_similar_patterns, mcp__session_buddy__apply_pattern, Read
+description: Use ONLY when the user explicitly types `/session-buddy:pattern-capture` or selects this Skill from the picker to persist a high-quality workflow pattern into the Session-Buddy reflection database for cross-project reuse. Do not auto-trigger. Routes through `mcp__session_buddy__session_buddy_capture_successful_pattern` with strict outcome_score thresholding (≥0.75) and pattern_type validation.
+allowed-tools: mcp__session_buddy__session_buddy_capture_successful_pattern, mcp__session_buddy__session_buddy_search_similar_patterns, mcp__session_buddy__session_buddy_apply_pattern, Read
 ---
 
 # pattern-capture
@@ -28,7 +28,7 @@ database from accumulating low-signal noise.
 
 ## What the tool does
 
-`mcp__session_buddy__capture_successful_pattern` persists a pattern
+`mcp__session_buddy__session_buddy_capture_successful_pattern` persists a pattern
 record into the Session-Buddy intelligence engine. The function
 signature is:
 
@@ -79,19 +79,19 @@ The `pattern_type` must be one of `["solution", "workaround",
 
 ## Companion tools
 
-- `mcp__session_buddy__search_similar_patterns` — before capturing,
+- `mcp__session_buddy__session_buddy_search_similar_patterns` — before capturing,
   search for existing patterns to avoid duplicates. Pass the
   `current_context` matching the problem context.
-- `mcp__session_buddy__apply_pattern` — record a pattern application
+- `mcp__session_buddy__session_buddy_apply_pattern` — record a pattern application
   for tracking. Use after a captured pattern is applied to a new
   project.
-- `mcp__session_buddy__rate_pattern_outcome` — provide feedback on
+- `mcp__session_buddy__session_buddy_rate_pattern_outcome` — provide feedback on
   whether an applied pattern worked. Closes the learning loop.
 
 ## When NOT to use
 
 - For low-quality or speculative patterns, do NOT use this Skill —
-  use `mcp__session_buddy__store_reflection` directly to record a
+  use `mcp__session_buddy__session_buddy_store_reflection` directly to record a
   lower-fidelity memory without the cross-project propagation.
 - For project-specific one-offs, use the project-local reflection
   store; patterns are for cross-project reuse.
@@ -107,7 +107,7 @@ The `pattern_type` must be one of `["solution", "workaround",
   suggest running `mcp__session_buddy__init_reflection_adapter`.
 - **Duplicate pattern (same context hash)**: tool may return
   `success=False` with a duplicate-detection error. Surface and
-  suggest `mcp__session_buddy__search_similar_patterns` to verify
+  suggest `mcp__session_buddy__session_buddy_search_similar_patterns` to verify
   the existing pattern is what you meant to capture.
 
 ## Example flow
@@ -120,7 +120,7 @@ the mistake."
 Skill action:
 
 ```python
-result = await mcp__session_buddy__capture_successful_pattern(
+result = await mcp__session_buddy__session_buddy_capture_successful_pattern(
     pattern_type="solution",
     project_id="session-buddy",
     context={
@@ -154,4 +154,4 @@ result = await mcp__session_buddy__capture_successful_pattern(
 
 Synthesize the result into a short report: the `pattern_id` for
 follow-up references, the `outcome_score` for context, and a pointer
-to `mcp__session_buddy__apply_pattern` for future invocations.
+to `mcp__session_buddy__session_buddy_apply_pattern` for future invocations.

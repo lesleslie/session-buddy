@@ -663,7 +663,7 @@ class TestDetectIntentTool:
     async def test_detect_intent_returns_formatted_result(self, mock_tool_match):
         """Test that detect_intent returns properly formatted result."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            detect_intent,
+            session_buddy_detect_intent,
         )
 
         with patch(
@@ -674,7 +674,7 @@ class TestDetectIntentTool:
             mock_detector.detect_intent = AsyncMock(return_value=mock_tool_match)
             mock_get_detector.return_value = mock_detector
 
-            result = await detect_intent("save my progress")
+            result = await session_buddy_detect_intent("save my progress")
 
             assert result["detected"] is True
             assert result["tool_name"] == "checkpoint"
@@ -684,7 +684,7 @@ class TestDetectIntentTool:
     async def test_detect_intent_handles_exception(self):
         """Test that detect_intent handles exceptions gracefully."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            detect_intent,
+            session_buddy_detect_intent,
         )
 
         with patch(
@@ -693,7 +693,7 @@ class TestDetectIntentTool:
         ) as mock_impl:
             mock_impl.side_effect = Exception("Detection failed")
 
-            result = await detect_intent("save my progress")
+            result = await session_buddy_detect_intent("save my progress")
 
             assert result["detected"] is False
             assert "error" in result
@@ -707,7 +707,7 @@ class TestGetIntentSuggestionsTool:
     async def test_get_intent_suggestions_returns_suggestions(self):
         """Test that get_intent_suggestions returns suggestions list."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            get_intent_suggestions,
+            session_buddy_get_intent_suggestions,
         )
 
         with patch(
@@ -723,7 +723,7 @@ class TestGetIntentSuggestionsTool:
             )
             mock_get_detector.return_value = mock_detector
 
-            result = await get_intent_suggestions("save or check quality")
+            result = await session_buddy_get_intent_suggestions("save or check quality")
 
             assert "suggestions" in result
             assert result["count"] == 2
@@ -733,7 +733,7 @@ class TestGetIntentSuggestionsTool:
     async def test_get_intent_suggestions_handles_exception(self):
         """Test that get_intent_suggestions handles exceptions gracefully."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            get_intent_suggestions,
+            session_buddy_get_intent_suggestions,
         )
 
         with patch(
@@ -742,7 +742,7 @@ class TestGetIntentSuggestionsTool:
         ) as mock_impl:
             mock_impl.side_effect = Exception("Suggestions failed")
 
-            result = await get_intent_suggestions("some message")
+            result = await session_buddy_get_intent_suggestions("some message")
 
             assert result["suggestions"] == []
             assert result["count"] == 0
@@ -756,7 +756,7 @@ class TestListSupportedIntentsTool:
     async def test_list_supported_intents_returns_tools_dict(self, mock_intent_detector):
         """Test that list_supported_intents returns tools dictionary."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            list_supported_intents,
+            session_buddy_list_supported_intents,
         )
 
         with patch(
@@ -765,7 +765,7 @@ class TestListSupportedIntentsTool:
         ) as mock_get_detector:
             mock_get_detector.return_value = mock_intent_detector
 
-            result = await list_supported_intents()
+            result = await session_buddy_list_supported_intents()
 
             assert "tools" in result
             assert "total_tools" in result
@@ -776,7 +776,7 @@ class TestListSupportedIntentsTool:
     async def test_list_supported_intents_handles_exception(self):
         """Test that list_supported_intents handles exceptions gracefully."""
         from session_buddy.mcp.tools.advanced.intent_detection_tools import (
-            list_supported_intents,
+            session_buddy_list_supported_intents,
         )
 
         with patch(
@@ -785,7 +785,7 @@ class TestListSupportedIntentsTool:
         ) as mock_impl:
             mock_impl.side_effect = Exception("List failed")
 
-            result = await list_supported_intents()
+            result = await session_buddy_list_supported_intents()
 
             assert result["tools"] == {}
             assert result["total_tools"] == 0

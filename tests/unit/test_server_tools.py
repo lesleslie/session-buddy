@@ -193,7 +193,7 @@ class TestToolParameterValidation:
         register_session_tools(mock_server)
 
         # Get start tool
-        start_tool = registered_tools.get("start")
+        start_tool = registered_tools.get("session_buddy_start")
         assert start_tool is not None
 
         # Call with valid directory
@@ -229,7 +229,7 @@ class TestToolParameterValidation:
         register_session_tools(mock_server)
 
         # Get checkpoint tool
-        checkpoint_tool = registered_tools.get("checkpoint")
+        checkpoint_tool = registered_tools.get("session_buddy_checkpoint")
         assert checkpoint_tool is not None
 
         # Call with None (should use PWD)
@@ -270,7 +270,7 @@ class TestToolErrorHandling:
         register_session_tools(mock_server)
 
         # Get start tool
-        start_tool = registered_tools.get("start")
+        start_tool = registered_tools.get("session_buddy_start")
         assert start_tool is not None
 
         # Call should propagate exception (FastMCP handles error formatting)

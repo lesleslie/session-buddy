@@ -36,7 +36,7 @@ def _register_conversation_tools_impl(mcp_server: FastMCP) -> None:
 
 def _register_store_conversation_tool(mcp_server: FastMCP) -> None:
     @mcp_server.tool()
-    async def store_conversation(
+    async def session_buddy_store_conversation(
         content: str,
         project: str | None = None,
         metadata: dict[str, Any] | None = None,
@@ -97,7 +97,7 @@ The conversation is now available for semantic search."""
 
 def _register_store_conversation_checkpoint_tool(mcp_server: FastMCP) -> None:
     @mcp_server.tool()
-    async def store_conversation_checkpoint(
+    async def session_buddy_store_conversation_checkpoint(
         checkpoint_type: str = "manual",
         quality_score: int | None = None,
     ) -> str:
@@ -138,7 +138,7 @@ The conversation checkpoint is now available for semantic search."""
 
 def _register_get_conversation_statistics_tool(mcp_server: FastMCP) -> None:
     @mcp_server.tool()
-    async def get_conversation_statistics() -> str:
+    async def session_buddy_get_conversation_statistics() -> str:
         """Get statistics about stored conversations."""
         logger = _get_logger()
 
@@ -175,7 +175,7 @@ def _register_get_conversation_statistics_tool(mcp_server: FastMCP) -> None:
                     (
                         "",
                         "💡 Tip: Use `/checkpoint` to store conversations automatically",
-                        "   or use `store_conversation` to manually store conversations.",
+                        "   or use `session_buddy_store_conversation` to manually store conversations.",
                     )
                 )
 
@@ -188,7 +188,7 @@ def _register_get_conversation_statistics_tool(mcp_server: FastMCP) -> None:
 
 def _register_search_conversations_tool(mcp_server: FastMCP) -> None:
     @mcp_server.tool()
-    async def search_conversations(
+    async def session_buddy_search_conversations(
         query: str,
         limit: int = 10,
         min_score: float = 0.7,

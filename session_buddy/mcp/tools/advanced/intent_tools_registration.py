@@ -245,7 +245,7 @@ def register_intent_detection_tools(server: Any) -> None:
     """
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def detect_intent(
+    async def session_buddy_detect_intent(
         user_message: str, confidence_threshold: float = 0.7
     ) -> dict[str, Any]:
         """Detect user intent and suggest appropriate MCP tool."""
@@ -256,7 +256,7 @@ def register_intent_detection_tools(server: Any) -> None:
             return _format_intent_error(str(e))
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def get_intent_suggestions(
+    async def session_buddy_get_intent_suggestions(
         user_message: str, limit: int = 5
     ) -> dict[str, Any]:
         """Get tool suggestions for an ambiguous message."""
@@ -267,7 +267,7 @@ def register_intent_detection_tools(server: Any) -> None:
             return _format_suggestions_error(str(e))
 
     @server.tool()  # type: ignore[untyped-decorator]
-    async def list_supported_intents() -> dict[str, Any]:
+    async def session_buddy_list_supported_intents() -> dict[str, Any]:
         """List all supported intent patterns and their tools."""
         try:
             return await _list_supported_intents_impl()

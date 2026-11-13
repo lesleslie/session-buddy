@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test for ``mcp__session-buddy__quick_search`` (REQ-005).
+"""Regression test for ``mcp__session-buddy__session_buddy_quick_search`` (REQ-005).
 
 Per the bodai-search-infrastructure-fix plan §5.3.3, this test
 asserts that ``quick_search`` returns a populated, structured
@@ -152,7 +152,7 @@ def test_quick_search_python_returns_results(stubbed_db) -> None:
     async def _run() -> Any:
         async with Client(transport) as client:
             return await client.call_tool(
-                "quick_search",
+                "session_buddy_quick_search",
                 {"query": "python", "min_score": 0.3},
             )
 
@@ -202,7 +202,7 @@ def test_quick_search_through_adapter_with_min_score(stubbed_db) -> None:
     async def _run() -> Any:
         async with Client(transport) as client:
             return await client.call_tool(
-                "quick_search",
+                "session_buddy_quick_search",
                 {"query": "python", "min_score": 0.3},
             )
 
@@ -261,7 +261,7 @@ def test_quick_search_empty_results_still_renders_envelope(stubbed_db) -> None:
         async def _run() -> Any:
             async with Client(transport) as client:
                 return await client.call_tool(
-                    "quick_search",
+                    "session_buddy_quick_search",
                     {"query": "no-match-query-zzz", "min_score": 0.3},
                 )
 

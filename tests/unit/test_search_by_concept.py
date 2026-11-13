@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test for ``mcp__session-buddy__search_by_concept`` (REQ-006).
+"""Regression test for ``mcp__session-buddy__session_buddy_search_by_concept`` (REQ-006).
 
 Per the bodai-search-infrastructure-fix plan §5.3.3, this test
 asserts that ``search_by_concept`` returns a populated, structured
@@ -145,7 +145,7 @@ def test_search_by_concept_python_returns_results(stubbed_db) -> None:
     async def _run() -> Any:
         async with Client(transport) as client:
             return await client.call_tool(
-                "search_by_concept",
+                "session_buddy_search_by_concept",
                 {
                     "concept": "python",
                     "include_files": False,
@@ -208,7 +208,7 @@ def test_search_by_concept_threads_min_score_through(stubbed_db) -> None:
     async def _run() -> Any:
         async with Client(transport) as client:
             return await client.call_tool(
-                "search_by_concept",
+                "session_buddy_search_by_concept",
                 {
                     "concept": "python",
                     "include_files": False,
@@ -261,7 +261,7 @@ def test_search_by_concept_empty_results_still_renders_envelope(stubbed_db) -> N
         async def _run() -> Any:
             async with Client(transport) as client:
                 return await client.call_tool(
-                    "search_by_concept",
+                    "session_buddy_search_by_concept",
                     {
                         "concept": "no-match-concept-zzz",
                         "include_files": False,

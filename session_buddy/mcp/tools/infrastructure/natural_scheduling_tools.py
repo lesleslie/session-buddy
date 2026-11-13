@@ -192,12 +192,12 @@ def register_natural_scheduling_tools(mcp: FastMCP) -> None:
     function this small avoids the C901 complexity cap (the inline
     form pushed past 30 branches).
     """
-    mcp.tool()(create_reminder)
-    mcp.tool()(list_reminders)
-    mcp.tool()(list_due_reminders)
-    mcp.tool()(cancel_reminder)
-    mcp.tool()(execute_reminder)
-    mcp.tool()(parse_natural_time)
+    mcp.tool()(session_buddy_create_reminder)
+    mcp.tool()(session_buddy_list_reminders)
+    mcp.tool()(session_buddy_list_due_reminders)
+    mcp.tool()(session_buddy_cancel_reminder)
+    mcp.tool()(session_buddy_execute_reminder)
+    mcp.tool()(session_buddy_parse_natural_time)
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ def register_natural_scheduling_tools(mcp: FastMCP) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def create_reminder(
+async def session_buddy_create_reminder(
     title: str,
     time_expression: str,
     description: str = "",
@@ -293,7 +293,7 @@ async def create_reminder(
     return await _run("Create reminder", operation)
 
 
-async def list_reminders(
+async def session_buddy_list_reminders(
     user_id: str | None = None,
     project_id: str | None = None,
 ) -> str:
@@ -334,7 +334,7 @@ async def list_reminders(
     return await _run("List reminders", operation)
 
 
-async def list_due_reminders() -> str:
+async def session_buddy_list_due_reminders() -> str:
     """List reminders whose scheduled time has elapsed.
 
     Returns:
@@ -349,7 +349,7 @@ async def list_due_reminders() -> str:
     return await _run("List due reminders", operation)
 
 
-async def cancel_reminder(
+async def session_buddy_cancel_reminder(
     reminder_id: str,
     user_id: str = "default",
 ) -> str:
@@ -403,7 +403,7 @@ async def cancel_reminder(
     return await _run("Cancel reminder", operation)
 
 
-async def execute_reminder(
+async def session_buddy_execute_reminder(
     reminder_id: str,
     user_id: str = "default",
 ) -> str:
@@ -457,7 +457,7 @@ async def execute_reminder(
     return await _run("Execute reminder", operation)
 
 
-async def parse_natural_time(time_expression: str) -> str:
+async def session_buddy_parse_natural_time(time_expression: str) -> str:
     """Parse a natural-language time expression to ISO-8601.
 
     Args:

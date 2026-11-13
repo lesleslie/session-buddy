@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-async def _code_ingest_file_impl(
+async def session_buddy__code_ingest_file_impl(
     file_path: str, project: str | None = None, language: str | None = None
 ) -> dict[str, Any]:
     """Parse a code file and store entities in knowledge graph."""
@@ -29,7 +29,7 @@ async def _code_ingest_file_impl(
         return {"status": "error", "error": str(e), "file_path": file_path}
 
 
-async def _code_ingest_directory_impl(
+async def session_buddy__code_ingest_directory_impl(
     directory: str,
     pattern: str = "**/*.py",
     project: str | None = None,
@@ -49,7 +49,7 @@ async def _code_ingest_directory_impl(
         return {"status": "error", "error": e, "directory": directory}
 
 
-async def _code_search_symbols_impl(
+async def session_buddy__code_search_symbols_impl(
     query: str,
     symbol_kind: str | None = None,
     language: str | None = None,
@@ -103,7 +103,7 @@ async def _code_search_symbols_impl(
         }
 
 
-async def _code_get_symbol_graph_impl(
+async def session_buddy__code_get_symbol_graph_impl(
     symbol_name: str, depth: int = 2
 ) -> dict[str, Any]:
     """Get a symbol with its knowledge graph relationships."""
@@ -140,7 +140,7 @@ async def _code_get_symbol_graph_impl(
         return {"status": "error", "error": str(e), "symbol_name": symbol_name}
 
 
-async def _code_list_projects_impl() -> dict[str, Any]:
+async def session_buddy__code_list_projects_impl() -> dict[str, Any]:
     """List all projects that have been ingested."""
     from session_buddy.adapters.knowledge_graph_adapter import (
         KnowledgeGraphDatabaseAdapter,
@@ -174,8 +174,8 @@ def register_code_analysis_tools(mcp: FastMCP) -> None:
     Args:
         mcp: FastMCP server instance"""
     "Register 3 code analysis tools for Session-Buddy.\n\n    Args:\n        mcp: FastMCP server instance\n    "
-    mcp.tool()(_code_ingest_file_impl)
-    mcp.tool()(_code_ingest_directory_impl)
-    mcp.tool()(_code_search_symbols_impl)
-    mcp.tool()(_code_get_symbol_graph_impl)
-    mcp.tool()(_code_list_projects_impl)
+    mcp.tool()(session_buddy__code_ingest_file_impl)
+    mcp.tool()(session_buddy__code_ingest_directory_impl)
+    mcp.tool()(session_buddy__code_search_symbols_impl)
+    mcp.tool()(session_buddy__code_get_symbol_graph_impl)
+    mcp.tool()(session_buddy__code_list_projects_impl)

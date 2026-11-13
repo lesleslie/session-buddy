@@ -57,7 +57,7 @@ async def test_access_log_stats_reports_top_and_provider(
     # Register tool and call
     mcp = DummyMCP()
     register_access_log_tools(mcp)
-    stats = await mcp.tools["access_log_stats"](hours=24, top_n=5)
+    stats = await mcp.tools["session_buddy_access_log_stats"](hours=24, top_n=5)
 
     # Check for errors first
     if "error" in stats:

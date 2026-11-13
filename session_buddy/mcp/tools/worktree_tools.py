@@ -105,7 +105,7 @@ def register_worktree_tools(mcp: FastMCP) -> None:
     """
 
     @mcp.tool()
-    async def list_worktrees(repository_path: str) -> str:
+    async def session_buddy_list_worktrees(repository_path: str) -> str:
         """List git worktrees in the given repository.
 
         Args:
@@ -147,7 +147,7 @@ def register_worktree_tools(mcp: FastMCP) -> None:
             )
 
     @mcp.tool()
-    async def create_worktree(
+    async def session_buddy_create_worktree(
         repository_path: str,
         worktree_path: str,
         branch: str,
@@ -207,7 +207,7 @@ def register_worktree_tools(mcp: FastMCP) -> None:
             )
 
     @mcp.tool()
-    async def remove_worktree(
+    async def session_buddy_remove_worktree(
         repository_path: str,
         worktree_path: str,
         force: bool = False,

@@ -851,8 +851,8 @@ class TestHealthCheck:
         session_tools.register_session_tools(mock_server)
 
         # health_check should be registered now
-        assert "health_check" in registered_tools
-        result = await registered_tools["health_check"]()
+        assert "session_buddy_health_check" in registered_tools
+        result = await registered_tools["session_buddy_health_check"]()
         assert isinstance(result, str)
         assert "Health" in result or "health" in result.lower() or "operational" in result.lower()
 
@@ -875,8 +875,8 @@ class TestServerInfo:
         mock_server.tool = mock_tool_decorator
         session_tools.register_session_tools(mock_server)
 
-        assert "server_info" in registered_tools
-        result = await registered_tools["server_info"]()
+        assert "session_buddy_server_info" in registered_tools
+        result = await registered_tools["session_buddy_server_info"]()
         assert isinstance(result, str)
         assert "Server" in result or "server" in result.lower()
 
@@ -904,8 +904,8 @@ class TestPing:
         mock_server.tool = mock_tool_decorator
         session_tools.register_session_tools(mock_server)
 
-        assert "ping" in registered_tools
-        result = await registered_tools["ping"]()
+        assert "session_buddy_ping" in registered_tools
+        result = await registered_tools["session_buddy_ping"]()
         assert isinstance(result, dict)
         assert result["status"] == "ok"
         assert result["service"] == "session-buddy"
@@ -1075,7 +1075,7 @@ class TestRegisterSessionTools:
         session_tools.register_session_tools(mock_fastmcp)
 
         # Check that expected tools are registered
-        expected_tools = ["start", "checkpoint", "end", "status", "health_check", "server_info", "ping", "pre_compact_sync"]
+        expected_tools = ["session_buddy_start", "session_buddy_checkpoint", "session_buddy_end", "session_buddy_status", "session_buddy_health_check", "session_buddy_server_info", "session_buddy_ping", "session_buddy_pre_compact_sync"]
         for tool_name in expected_tools:
             assert tool_name in registered_tools or hasattr(mock_fastmcp, 'tools')
 

@@ -1,7 +1,7 @@
 ---
 name: search-sessions
-description: Use ONLY when the user explicitly types `/session-buddy:search-sessions` or selects this Skill from the picker to run a hybrid semantic + lexical search across the Session-Buddy memory corpus. Do not auto-trigger. Routes through `mcp__session_buddy__search_by_concept` to find semantically similar reflections, conversation checkpoints, and learned patterns scoped to a project.
-allowed-tools: mcp__session_buddy__search_by_concept, mcp__session_buddy__search_by_source, mcp__session_buddy__quick_search, Read
+description: Use ONLY when the user explicitly types `/session-buddy:search-sessions` or selects this Skill from the picker to run a hybrid semantic + lexical search across the Session-Buddy memory corpus. Do not auto-trigger. Routes through `mcp__session_buddy__session_buddy_search_by_concept` to find semantically similar reflections, conversation checkpoints, and learned patterns scoped to a project.
+allowed-tools: mcp__session_buddy__session_buddy_search_by_concept, mcp__session_buddy__session_buddy_search_by_source, mcp__session_buddy__session_buddy_quick_search, Read
 ---
 
 # search-sessions
@@ -23,7 +23,7 @@ database, learned patterns, and stored checkpoints. Common cases:
 The query is a natural-language question. The Skill will:
 
 1. Take the user's query verbatim.
-2. Call `mcp__session_buddy__search_by_concept` with
+2. Call `mcp__session_buddy__session_buddy_search_by_concept` with
    `concept=<the text>`, `limit=10`, `include_files=True`.
 3. If the user names a specific project, pass it through `project=`
    so the results are scoped to that project; otherwise leave it `None`
@@ -33,7 +33,7 @@ The query is a natural-language question. The Skill will:
 
 ## What the tool does
 
-`mcp__session_buddy__search_by_concept` performs **hybrid semantic +
+`mcp__session_buddy__session_buddy_search_by_concept` performs **hybrid semantic +
 lexical** retrieval against the Session-Buddy reflection database:
 
 - **Semantic**: encodes the query with the local embedding model and
@@ -62,17 +62,17 @@ Notes:
 
 ## Companion tools
 
-- `mcp__session_buddy__search_by_source` — filter by `source_type`
+- `mcp__session_buddy__session_buddy_search_by_source` — filter by `source_type`
   (e.g. "checkpoint", "reflection") and `project`. Use this when the
   user asks "find reflections from project X" specifically.
-- `mcp__session_buddy__quick_search` — fast lexical-only search.
+- `mcp__session_buddy__session_buddy_quick_search` — fast lexical-only search.
   Prefer this when the user wants exact-token matches and not
   semantic similarity.
 
 ## When NOT to use
 
 - For raw keyword search across one specific system, prefer
-  `mcp__session_buddy__search_by_source` (entity-keyed) instead.
+  `mcp__session_buddy__session_buddy_search_by_source` (entity-keyed) instead.
 - For OTel trace queries, use the OTel-aware tools in
   `session_buddy/mcp/tools/memory/`.
 - For code-pattern search, use
@@ -97,7 +97,7 @@ User: "What did we do last time crackerjack broke on httpx2 migration?"
 Skill action:
 
 ```python
-result = await mcp__session_buddy__search_by_concept(
+result = await mcp__session_buddy__session_buddy_search_by_concept(
     concept="crackerjack httpx2 migration regression",
     limit=10,
     include_files=True,

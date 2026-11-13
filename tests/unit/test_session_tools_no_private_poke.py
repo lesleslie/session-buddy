@@ -60,14 +60,14 @@ def fake_server() -> FakeServer:
 
 
 EXPECTED_SESSION_TOOLS = {
-    "start",
-    "checkpoint",
-    "end",
-    "status",
-    "health_check",
-    "server_info",
-    "ping",
-    "pre_compact_sync",
+    "session_buddy_start",
+    "session_buddy_checkpoint",
+    "session_buddy_end",
+    "session_buddy_status",
+    "session_buddy_health_check",
+    "session_buddy_server_info",
+    "session_buddy_ping",
+    "session_buddy_pre_compact_sync",
 }
 
 
@@ -176,10 +176,10 @@ def test_register_crackerjack_tools_registers_via_public_decorator() -> None:
 
     register_crackerjack_tools(fake)
 
-    assert "execute_crackerjack_command" in fake._registered
+    assert "session_buddy_execute_crackerjack_command" in fake._registered
     # No SimpleNamespace wrappers slipped through.
     assert not isinstance(
-        fake._registered["execute_crackerjack_command"],
+        fake._registered["session_buddy_execute_crackerjack_command"],
         SimpleNamespace,
     )
 

@@ -100,7 +100,10 @@ class TestMCPCrackerjackToolRegistration:
         tool_names = [tool.name for tool in tools]
 
         # Should have crackerjack tools
-        expected_tools = ["execute_crackerjack_command", "crackerjack_run"]
+        expected_tools = [
+            "session_buddy_execute_crackerjack_command",
+            "session_buddy_crackerjack_run",
+        ]
 
         for tool_name in expected_tools:
             assert tool_name in tool_names, f"Tool '{tool_name}' not registered"
@@ -112,7 +115,7 @@ class TestMCPCrackerjackToolRegistration:
 
         # Find the execute_crackerjack_command tool
         execute_tool = next(
-            (tool for tool in tools if tool.name == "execute_crackerjack_command"),
+            (tool for tool in tools if tool.name == "session_buddy_execute_crackerjack_command"),
             None,
         )
 
@@ -172,11 +175,11 @@ class TestMCPToolExecution:
 
         # Confirm the tool is registered before invoking it
         tool_names = [tool.name for tool in await mcp_server.list_tools()]
-        assert "execute_crackerjack_command" in tool_names
+        assert "session_buddy_execute_crackerjack_command" in tool_names
 
         # Execute the tool via MCP
         result = await mcp_server._call_tool(
-            "execute_crackerjack_command", {"command": "lint", "working_directory": "."}
+            "session_buddy_execute_crackerjack_command", {"command": "lint", "working_directory": "."}
         )
 
         # Verify the integration method was called correctly
@@ -209,7 +212,7 @@ class TestMCPToolExecution:
 
         # Execute the tool
         result = await mcp_server._call_tool(
-            "execute_crackerjack_command", {"command": "lint"}
+            "session_buddy_execute_crackerjack_command", {"command": "lint"}
         )
 
         # Should handle the error gracefully and return error message
@@ -244,7 +247,7 @@ class TestMCPToolExecution:
 
         # Execute with various options
         result = await mcp_server.call_tool(
-            "execute_crackerjack_command",
+            "session_buddy_execute_crackerjack_command",
             {
                 "command": "test",
                 "args": "--verbose --parallel",
@@ -296,7 +299,7 @@ class TestMCPToolExecution:
         mock_execute.return_value = mock_result
 
         # Execute crackerjack_run tool
-        result = await mcp_server._call_tool("crackerjack_run", {"command": "check"})
+        result = await mcp_server._call_tool("session_buddy_crackerjack_run", {"command": "check"})
 
         # Should call the integration method
         mock_execute.assert_called_once()
@@ -330,7 +333,7 @@ class TestErrorHandlingAndRecovery:
 
             # This should be handled gracefully
             result = await mcp_server._call_tool(
-                "execute_crackerjack_command", {"command": "lint"}
+                "session_buddy_execute_crackerjack_command", {"command": "lint"}
             )
 
             # Should return error message, not crash
@@ -345,7 +348,7 @@ class TestErrorHandlingAndRecovery:
         # discovery has to happen outside the patch context or the injected
         # ImportError fires in the test scaffolding instead of in the tool.
         tools = {tool.name: tool for tool in await mcp_server.list_tools()}
-        tool_func = tools["execute_crackerjack_command"].fn
+        tool_func = tools["session_buddy_execute_crackerjack_command"].fn
 
         # Simulate ImportError when importing CrackerjackIntegration
         with patch(
@@ -367,7 +370,7 @@ class TestErrorHandlingAndRecovery:
         mock_execute.side_effect = TimeoutError("Command timed out")
 
         result = await mcp_server._call_tool(
-            "execute_crackerjack_command", {"command": "test", "timeout": 1}
+            "session_buddy_execute_crackerjack_command", {"command": "test", "timeout": 1}
         )
 
         # Should handle timeout gracefully
@@ -401,7 +404,7 @@ class TestErrorHandlingAndRecovery:
         mock_execute.return_value = mock_result
 
         result = await mcp_server._call_tool(
-            "execute_crackerjack_command", {"command": "lint"}
+            "session_buddy_execute_crackerjack_command", {"command": "lint"}
         )
 
         # Should show the error but not crash
@@ -436,7 +439,7 @@ class TestRealIntegration:
 
         # Execute the tool
         result = await mcp_server._call_tool(
-            "execute_crackerjack_command", {"command": "lint", "working_directory": "."}
+            "session_buddy_execute_crackerjack_command", {"command": "lint", "working_directory": "."}
         )
 
         # Verify subprocess was called with correct command structure
@@ -486,7 +489,7 @@ class TestRealIntegration:
             mock_create_subprocess.reset_mock()
 
             result = await mcp_server._call_tool(
-                "execute_crackerjack_command", {"command": command}
+                "session_buddy_execute_crackerjack_command", {"command": command}
             )
 
             # Verify correct command was called

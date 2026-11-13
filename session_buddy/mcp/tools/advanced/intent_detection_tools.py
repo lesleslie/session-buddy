@@ -241,7 +241,7 @@ def _format_list_intents_error(error_message: str) -> dict[str, Any]:
 # ============================================================================
 
 
-async def detect_intent(
+async def session_buddy_detect_intent(
     user_message: str, confidence_threshold: float = 0.7
 ) -> dict[str, Any]:
     """Detect user intent and suggest appropriate MCP tool.
@@ -278,7 +278,9 @@ async def detect_intent(
         return _format_intent_error(str(e))
 
 
-async def get_intent_suggestions(user_message: str, limit: int = 5) -> dict[str, Any]:
+async def session_buddy_get_intent_suggestions(
+    user_message: str, limit: int = 5
+) -> dict[str, Any]:
     """Get tool suggestions for an ambiguous message.
 
     When intent is unclear, this tool provides a ranked list of potential
@@ -312,7 +314,7 @@ async def get_intent_suggestions(user_message: str, limit: int = 5) -> dict[str,
         return _format_suggestions_error(str(e))
 
 
-async def list_supported_intents() -> dict[str, Any]:
+async def session_buddy_list_supported_intents() -> dict[str, Any]:
     """List all supported intent patterns and their tools.
 
     This shows which natural language phrases can trigger which tools,
@@ -350,9 +352,9 @@ def register_intent_tools(mcp: FastMCP) -> None:
     Args:
         mcp: FastMCP instance to register tools with
     """
-    mcp.tool()(detect_intent)
-    mcp.tool()(get_intent_suggestions)
-    mcp.tool()(list_supported_intents)
+    mcp.tool()(session_buddy_detect_intent)
+    mcp.tool()(session_buddy_get_intent_suggestions)
+    mcp.tool()(session_buddy_list_supported_intents)
 
 
 # ============================================================================

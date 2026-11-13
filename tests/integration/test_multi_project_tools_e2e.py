@@ -59,12 +59,12 @@ class TestRegisterMultiProjectTools:
         mcp = _FakeMCP()
         register_multi_project_tools(mcp)
         expected = {
-            "create_project_group",
-            "add_project_dependency",
-            "link_sessions",
-            "list_project_groups",
-            "get_project_dependencies",
-            "find_related_conversations",
+            "session_buddy_create_project_group",
+            "session_buddy_add_project_dependency",
+            "session_buddy_link_sessions",
+            "session_buddy_list_project_groups",
+            "session_buddy_get_project_dependencies",
+            "session_buddy_find_related_conversations",
         }
         assert expected.issubset(mcp.tools), (
             f"missing tools: {expected - set(mcp.tools)}"
@@ -103,7 +103,7 @@ class TestRegisterMultiProjectTools:
         try:
             mcp = _FakeMCP()
             register_multi_project_tools(mcp)
-            out = await mcp.tools["create_project_group"](
+            out = await mcp.tools["session_buddy_create_project_group"](
                 name="g1",
                 projects=["p1"],
                 description="",
@@ -194,7 +194,7 @@ class TestMultiProjectToolsRoundTrip:
         register_multi_project_tools(mcp)
 
         # --- create_project_group ---
-        create_out = await mcp.tools["create_project_group"](
+        create_out = await mcp.tools["session_buddy_create_project_group"](
             name="real-backing-test",
             projects=["proj-a", "proj-b"],
             description="round-trip",
@@ -208,7 +208,7 @@ class TestMultiProjectToolsRoundTrip:
         )
 
         # --- list_project_groups sees it ---
-        list_out = await mcp.tools["list_project_groups"]()
+        list_out = await mcp.tools["session_buddy_list_project_groups"]()
         list_payload = json.loads(list_out)
         assert isinstance(list_payload, list)
         ids_in_list = {g["id"] for g in list_payload}
@@ -229,7 +229,7 @@ class TestMultiProjectToolsRoundTrip:
         register_multi_project_tools(mcp)
 
         # --- add_project_dependency ---
-        add_out = await mcp.tools["add_project_dependency"](
+        add_out = await mcp.tools["session_buddy_add_project_dependency"](
             source_project="proj-a",
             target_project="proj-b",
             dependency_type="uses",
@@ -244,7 +244,7 @@ class TestMultiProjectToolsRoundTrip:
         )
 
         # --- get_project_dependencies sees it ---
-        get_out = await mcp.tools["get_project_dependencies"](project="proj-a")
+        get_out = await mcp.tools["session_buddy_get_project_dependencies"](project="proj-a")
         get_payload = json.loads(get_out)
         assert isinstance(get_payload, list)
         ids_in_deps = {d["id"] for d in get_payload}
@@ -264,7 +264,7 @@ class TestMultiProjectToolsRoundTrip:
         mcp = _FakeMCP()
         register_multi_project_tools(mcp)
 
-        link_out = await mcp.tools["link_sessions"](
+        link_out = await mcp.tools["session_buddy_link_sessions"](
             source_session_id="sess-alpha",
             target_session_id="sess-beta",
             link_type="related",
@@ -289,7 +289,7 @@ class TestMultiProjectToolsRoundTrip:
         mcp = _FakeMCP()
         register_multi_project_tools(mcp)
 
-        out = await mcp.tools["list_project_groups"]()
+        out = await mcp.tools["session_buddy_list_project_groups"]()
         payload = json.loads(out)
         assert isinstance(payload, list)
 
@@ -304,7 +304,7 @@ class TestMultiProjectToolsRoundTrip:
         mcp = _FakeMCP()
         register_multi_project_tools(mcp)
 
-        out = await mcp.tools["get_project_dependencies"](project="nonexistent")
+        out = await mcp.tools["session_buddy_get_project_dependencies"](project="nonexistent")
         payload = json.loads(out)
         assert isinstance(payload, list)
         assert payload == [], (
@@ -331,13 +331,13 @@ class TestMultiProjectToolsRoundTrip:
         register_multi_project_tools(mcp)
 
         # Seed: one dependency so the traversal has at least one hop
-        await mcp.tools["add_project_dependency"](
+        await mcp.tools["session_buddy_add_project_dependency"](
             source_project="proj-a",
             target_project="proj-b",
             dependency_type="uses",
         )
 
-        out = await mcp.tools["find_related_conversations"](
+        out = await mcp.tools["session_buddy_find_related_conversations"](
             current_project="proj-a",
             query="test",
         )
@@ -364,7 +364,7 @@ class TestMultiProjectToolsRoundTrip:
         mcp = _FakeMCP()
         register_multi_project_tools(mcp)
 
-        out = await mcp.tools["create_project_group"](
+        out = await mcp.tools["session_buddy_create_project_group"](
             name="empty-grp",
             projects=[],
             description="",
@@ -388,7 +388,7 @@ class TestMultiProjectToolsRoundTrip:
         register_multi_project_tools(mcp)
 
         huge = "x" * 300  # > MAX_NAME_CHARS (200)
-        out = await mcp.tools["create_project_group"](
+        out = await mcp.tools["session_buddy_create_project_group"](
             name=huge,
             projects=["proj-a"],
             description="",

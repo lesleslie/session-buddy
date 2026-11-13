@@ -18,7 +18,7 @@ This document provides the complete MCP tool schema for AI agents integrating wi
 
 ### 🚀 Session Management Tools
 
-#### `mcp__session-buddy__start`
+#### `mcp__session-buddy__session_buddy_start`
 
 **Purpose**: Complete session initialization with workspace verification
 
@@ -47,7 +47,7 @@ interface StartResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__checkpoint`
+#### `mcp__session-buddy__session_buddy_checkpoint`
 
 **Purpose**: Mid-session quality monitoring with workflow analysis
 
@@ -74,7 +74,7 @@ interface CheckpointResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__end`
+#### `mcp__session-buddy__session_buddy_end`
 
 **Purpose**: Complete session cleanup with learning capture
 
@@ -101,7 +101,7 @@ interface EndResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__status`
+#### `mcp__session-buddy__session_buddy_status`
 
 **Purpose**: Current session status with health checks
 
@@ -144,7 +144,7 @@ interface ConversationResult {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__store_reflection`
+#### `mcp__session-buddy__session_buddy_store_reflection`
 
 **Purpose**: Store important insights for future reference
 
@@ -168,7 +168,7 @@ interface StoreReflectionResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__quick_search`
+#### `mcp__session-buddy__session_buddy_quick_search`
 
 **Purpose**: Fast search with count and top result only
 
@@ -193,7 +193,7 @@ interface QuickSearchResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__search_summary`
+#### `mcp__session-buddy__session_buddy_search_summary`
 
 **Purpose**: Aggregate insights without returning full result lists
 
@@ -216,7 +216,7 @@ interface SearchSummaryResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__get_more_results`
+#### `mcp__session-buddy__session_buddy_get_more_results`
 
 **Purpose**: Pagination support after initial searches
 
@@ -241,7 +241,7 @@ interface GetMoreResultsResponse {
 
 ### 🔍 Advanced Search Tools
 
-#### `mcp__session-buddy__search_by_file`
+#### `mcp__session-buddy__session_buddy_search_by_file`
 
 **Purpose**: Find conversations analyzing specific files
 
@@ -258,7 +258,7 @@ interface SearchByFileParameters {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__search_by_concept`
+#### `mcp__session-buddy__session_buddy_search_by_concept`
 
 **Purpose**: Search for conversations about development concepts
 
@@ -276,7 +276,7 @@ interface SearchByConceptParameters {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__search_code`
+#### `mcp__session-buddy__session_buddy_search_code`
 
 **Purpose**: Search code-related conversations by pattern type
 
@@ -293,7 +293,7 @@ interface SearchCodeParameters {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__search_errors`
+#### `mcp__session-buddy__session_buddy_search_errors`
 
 **Purpose**: Search error and failure-related conversations
 
@@ -310,7 +310,7 @@ interface SearchErrorsParameters {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__search_temporal`
+#### `mcp__session-buddy__session_buddy_search_temporal`
 
 **Purpose**: Search conversations using time expressions
 
@@ -327,7 +327,7 @@ interface SearchTemporalParameters {
 
 ### 📊 Analytics & Insights Tools
 
-#### `mcp__session-buddy__reflection_stats`
+#### `mcp__session-buddy__session_buddy_reflection_stats`
 
 **Purpose**: Get statistics about stored knowledge
 
@@ -349,7 +349,7 @@ interface ReflectionStatsResponse {
 
 ______________________________________________________________________
 
-#### `mcp__session-buddy__reset_reflection_database`
+#### `mcp__session-buddy__session_buddy_reset_reflection_database`
 
 **Purpose**: Reset the reflection database (use with caution)
 
@@ -403,22 +403,22 @@ interface ChunkedResponse {
 
 ```typescript
 // Always start sessions with start
-await mcp_tool("mcp__session-buddy__start", {
+await mcp_tool("mcp__session-buddy__session_buddy_start", {
   working_directory: "/path/to/project"
 })
 
 // Regular checkpoints during development
-await mcp_tool("mcp__session-buddy__checkpoint", {})
+await mcp_tool("mcp__session-buddy__session_buddy_checkpoint", {})
 
 // Always end sessions cleanly
-await mcp_tool("mcp__session-buddy__end", {})
+await mcp_tool("mcp__session-buddy__session_buddy_end", {})
 ```
 
 ### 2. Context-Aware Development
 
 ```typescript
 // Before starting new work, search for related context
-const context = await mcp_tool("mcp__session-buddy__quick_search", {
+const context = await mcp_tool("mcp__session-buddy__session_buddy_quick_search", {
   query: "authentication implementation",
   min_score: 0.75
 })
@@ -432,7 +432,7 @@ if (context.success && context.top_result) {
 
 ```typescript
 // After solving complex problems
-await mcp_tool("mcp__session-buddy__store_reflection", {
+await mcp_tool("mcp__session-buddy__session_buddy_store_reflection", {
   content: "Implemented JWT refresh token rotation with Redis storage. Key insight: Use sliding window expiration to balance security and UX.",
   tags: ["authentication", "jwt", "redis", "security"]
 })
@@ -442,13 +442,13 @@ await mcp_tool("mcp__session-buddy__store_reflection", {
 
 ```typescript
 // Start with quick search
-const quick = await mcp_tool("mcp__session-buddy__quick_search", {
+const quick = await mcp_tool("mcp__session-buddy__session_buddy_quick_search", {
   query: "database migration patterns"
 })
 
 if (quick.has_more) {
   // Get more detailed results
-  const detailed = await mcp_tool("mcp__session-buddy__get_more_results", {
+  const detailed = await mcp_tool("mcp__session-buddy__session_buddy_get_more_results", {
     query: "database migration patterns",
     limit: 10
   })
@@ -478,7 +478,7 @@ The MCP server is designed to degrade gracefully:
 async function robustSearch(query: string, retries = 2) {
   for (let i = 0; i <= retries; i++) {
     try {
-      const result = await mcp_tool("mcp__session-buddy__quick_search", { query })
+      const result = await mcp_tool("mcp__session-buddy__session_buddy_quick_search", { query })
       if (result.success) return result
     } catch (error) {
       if (i === retries) throw error

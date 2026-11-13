@@ -33,7 +33,7 @@ async def test_conscious_agent_tools_cover_disabled_running_and_force_paths(
         "get_feature_flags",
         lambda: SimpleNamespace(enable_conscious_agent=False),
     )
-    assert await mcp.tools["start_conscious_agent"]() == {"status": "disabled"}
+    assert await mcp.tools["session_buddy_start_conscious_agent"]() == {"status": "disabled"}
 
     created = []
 
@@ -65,7 +65,7 @@ async def test_conscious_agent_tools_cover_disabled_running_and_force_paths(
         return None
 
     monkeypatch.setattr(tools, "get_reflection_database", fake_missing_db)
-    assert await mcp.tools["start_conscious_agent"]() == {
+    assert await mcp.tools["session_buddy_start_conscious_agent"]() == {
         "status": "error",
         "message": "Database not available",
     }
@@ -75,19 +75,19 @@ async def test_conscious_agent_tools_cover_disabled_running_and_force_paths(
 
     monkeypatch.setattr(tools, "get_reflection_database", fake_db)
 
-    started = await mcp.tools["start_conscious_agent"](interval_hours=3)
+    started = await mcp.tools["session_buddy_start_conscious_agent"](interval_hours=3)
     assert started == {"status": "started", "interval_hours": 3}
     assert len(created) == 1
     assert created[0].started is True
     assert created[0].analysis_interval_hours == 3
 
-    assert await mcp.tools["stop_conscious_agent"]() == {"status": "stopped"}
+    assert await mcp.tools["session_buddy_stop_conscious_agent"]() == {"status": "stopped"}
     assert created[0].stopped is True
-    assert await mcp.tools["stop_conscious_agent"]() == {"status": "not_running"}
+    assert await mcp.tools["session_buddy_stop_conscious_agent"]() == {"status": "not_running"}
 
-    started_again = await mcp.tools["start_conscious_agent"]()
+    started_again = await mcp.tools["session_buddy_start_conscious_agent"]()
     assert started_again == {"status": "started", "interval_hours": 6}
-    assert await mcp.tools["force_conscious_analysis"]() == {"status": "forced"}
+    assert await mcp.tools["session_buddy_force_conscious_analysis"]() == {"status": "forced"}
 
 
 @pytest.mark.asyncio

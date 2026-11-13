@@ -24,7 +24,7 @@ async def test_feature_flags_status_shape(monkeypatch: t.Any) -> None:
     # No env settings override; just ensure keys are present
     mcp = DummyMCP()
     register_feature_flags_tools(mcp)
-    res = await mcp.tools["feature_flags_status"]()
+    res = await mcp.tools["session_buddy_feature_flags_status"]()
     keys = {
         "enable_llm_entity_extraction",
         "enable_anthropic",
@@ -39,7 +39,7 @@ async def test_rollout_plan_contains_staged_steps() -> None:
     mcp = DummyMCP()
     register_feature_flags_tools(mcp)
 
-    plan = await mcp.tools["rollout_plan"]()
+    plan = await mcp.tools["session_buddy_rollout_plan"]()
 
     assert "day_1_2" in plan
     assert "day_5_6" in plan

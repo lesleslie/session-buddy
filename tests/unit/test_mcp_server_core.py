@@ -1601,14 +1601,14 @@ class TestTasksToolsRegistration:
         registered = {t.name for t in await mcp.list_tools()}
 
         expected = {
-            "tasks_create",
-            "tasks_list",
-            "tasks_get",
-            "tasks_update",
-            "tasks_complete",
-            "tasks_link_workflow",
-            "tasks_search",
-            "tasks_history",
+            "session_buddy_tasks_create",
+            "session_buddy_tasks_list",
+            "session_buddy_tasks_get",
+            "session_buddy_tasks_update",
+            "session_buddy_tasks_complete",
+            "session_buddy_tasks_link_workflow",
+            "session_buddy_tasks_search",
+            "session_buddy_tasks_history",
         }
         missing = expected - registered
         extra = registered - expected
@@ -1641,14 +1641,14 @@ class TestTasksToolsRegistration:
         # Eight unique names, no duplicates.
         assert len(registered) == len(set(registered)) == 8
         assert set(registered) == {
-            "tasks_create",
-            "tasks_list",
-            "tasks_get",
-            "tasks_update",
-            "tasks_complete",
-            "tasks_link_workflow",
-            "tasks_search",
-            "tasks_history",
+            "session_buddy_tasks_create",
+            "session_buddy_tasks_list",
+            "session_buddy_tasks_get",
+            "session_buddy_tasks_update",
+            "session_buddy_tasks_complete",
+            "session_buddy_tasks_link_workflow",
+            "session_buddy_tasks_search",
+            "session_buddy_tasks_history",
         }
 
     def test_register_tasks_tools_is_in_profiles_registration_map(self) -> None:
