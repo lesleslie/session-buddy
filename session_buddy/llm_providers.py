@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from mcp_common.llm import FallbackChain, LLMSettings
+from oneiric.adapters.llm import FallbackChain, LLMSettings
 from oneiric.adapters.llm.bifrost import get_router
 from oneiric.adapters.llm.llm_interface import LLMProvider
 

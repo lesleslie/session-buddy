@@ -86,7 +86,7 @@ def test_manager_uses_router(
     ``minimax`` provider's ``base_url`` matches the router's
     resolved URL.
     """
-    from mcp_common.llm import LLMSettings
+    from oneiric.adapters.llm import LLMSettings
 
     from session_buddy.llm_providers import LLMManager
 
@@ -130,7 +130,7 @@ def test_manager_falls_back_to_direct_cloud_when_router_disabled(
     LLM call surface (the FallbackChain posts to
     ``https://api.minimax.io/v1`` directly).
     """
-    from mcp_common.llm import LLMSettings
+    from oneiric.adapters.llm import LLMSettings
 
     from session_buddy.llm_providers import LLMManager
 
@@ -165,7 +165,7 @@ def test_manager_minimax_base_url_override_takes_precedence_over_router(
     enabled, the operator is explicitly opting into the gateway
     and the legacy env-var is ignored (REQ-BIFROST-009).
     """
-    from mcp_common.llm import LLMSettings
+    from oneiric.adapters.llm import LLMSettings
 
     from session_buddy.llm_providers import LLMManager
 
@@ -205,7 +205,7 @@ def test_manager_routes_only_openai_through_router(
     routing ``llama_server`` through the router (which would
     ``KeyError`` at runtime per the oneiric router contract).
     """
-    from mcp_common.llm import LLMSettings
+    from oneiric.adapters.llm import LLMSettings
 
     from session_buddy.llm_providers import LLMManager
 

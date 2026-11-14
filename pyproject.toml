@@ -76,7 +76,14 @@ dependencies = [
     # ``worker.LLMBackend`` and ``memory.entity_extractor.LLMEntityExtractor``
     # call ``get_router().resolve(LLMProvider.OPENAI)`` to source the
     # gateway URL; both call sites land in Phase 4.
-    "oneiric>=0.33",
+    #
+    # 0.36.0 is the floor that carries the LLM subsystem: the provider
+    # transport, the fallback chain, and their settings moved from
+    # ``mcp_common.llm`` to ``oneiric.adapters.llm`` in 0.36.0.
+    # ``session_buddy.llm_providers`` imports ``FallbackChain`` and
+    # ``LLMSettings`` from that package, so a lower floor fails at
+    # import time.
+    "oneiric>=0.36.0",
     # Producer telemetry. mcp-common 0.33.0 moved the OpenTelemetry SDK and
     # the OTLP exporters into its own runtime dependencies, so they now
     # arrive transitively and this project does not repeat them: this one

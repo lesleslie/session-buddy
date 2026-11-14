@@ -22,6 +22,8 @@ DEPRECATION NOTICE (Phase 2 - February 2025):
     This wrapper will be removed in a future release.
 """
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
