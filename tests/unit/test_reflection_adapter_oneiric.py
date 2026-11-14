@@ -539,7 +539,7 @@ class TestReflectionStorage:
     async def test_store_reflection_none_content_raises_error(self, adapter):
         """Test storing None content raises TypeError."""
         with pytest.raises(TypeError, match="content cannot be None"):
-            await adapter.store_reflection(None)  # type: ignore
+            await adapter.store_reflection(None)
 
     async def test_store_reflection_with_multiple_tags(self, adapter):
         """Test storing reflection with multiple tags."""

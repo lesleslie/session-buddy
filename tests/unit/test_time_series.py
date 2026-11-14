@@ -257,7 +257,7 @@ class TestTrendAnalysis:
     ) -> None:
         """Test TrendAnalysis accepts all valid trend values."""
         trend = TrendAnalysis(
-            trend=trend_value,  # type: ignore
+            trend=trend_value,  # ty: ignore[invalid-argument-type]
             slope=0.0,
             start_value=0.0,
             end_value=0.0,

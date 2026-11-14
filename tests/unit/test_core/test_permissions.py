@@ -110,7 +110,7 @@ class TestPermissionOperations:
         manager = SessionPermissionsManager(claude_dir)
 
         with pytest.raises(TypeError, match="Operation cannot be None"):
-            manager.trust_operation(None)  # type: ignore
+            manager.trust_operation(None)  # ty: ignore[invalid-argument-type]
 
     def test_is_operation_trusted(self, tmp_path):
         """Test checking if operation is trusted."""
