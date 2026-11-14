@@ -22,8 +22,15 @@ DEPRECATION NOTICE (Phase 2 - February 2025):
     This wrapper will be removed in a future release.
 """
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from session_buddy.adapters.reflection_adapter_oneiric import (
+        ReflectionDatabaseAdapterOneiric,
+    )
+
 # Module-level singleton cache for the reflection database
-_reflection_db: ReflectionDatabaseAdapter | None = None
+_reflection_db: ReflectionDatabaseAdapterOneiric | None = None
 
 # Import the adapter class so tests and callers can patch it at the module level.
 # Use conditional import to handle the case where the adapter might not be available
@@ -49,7 +56,7 @@ ReflectionDatabase = _ReflectionDatabase
 
 async def get_reflection_database(
     db_path: str | Path | None = None,
-) -> ReflectionDatabaseAdapter:
+) -> ReflectionDatabaseAdapterOneiric:
     """Get or create the reflection database singleton.
 
     This async wrapper uses the ReflectionDatabaseAdapter so that callers

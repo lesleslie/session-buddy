@@ -125,7 +125,7 @@ class RealTimeMetricsServer:
         """
         self.clients.add(websocket)
         # Initialize subscription to all skills
-        websocket.subscription_skill = None  # ty: ignore[unresolved-attribute]
+        websocket.subscription_skill = None  # ty: ignore[missing-attribute]
         logger.info(
             f"Client registered: {websocket.remote_address}, "  # type: ignore[attr-defined]
             f"total clients: {len(self.clients)}"
@@ -391,7 +391,7 @@ class RealTimeMetricsServer:
                 await self.handle_subscription(websocket, skill_name)
 
             elif msg_type == "unsubscribe":
-                websocket.subscription_skill = None  # ty: ignore[unresolved-attribute]
+                websocket.subscription_skill = None  # ty: ignore[missing-attribute]
                 logger.info(
                     f"Client {websocket.remote_address} unsubscribed from all skills"  # type: ignore[attr-defined]
                 )
@@ -419,7 +419,7 @@ class RealTimeMetricsServer:
         Example:
             >>> await server.handle_subscription(websocket, "pytest-run")
         """
-        websocket.subscription_skill = skill_name  # ty: ignore[unresolved-attribute]
+        websocket.subscription_skill = skill_name  # ty: ignore[missing-attribute]
         if skill_name:
             logger.info(
                 f"Client {websocket.remote_address} subscribed to skill: {skill_name}"  # type: ignore[attr-defined]
@@ -463,7 +463,7 @@ class RealTimeMetricsServer:
                 return
 
             # Attach user to websocket for later reference
-            websocket.user = user  # ty: ignore[unresolved-attribute]
+            websocket.user = user  # ty: ignore[missing-attribute]
 
         self.register_client(websocket)
 

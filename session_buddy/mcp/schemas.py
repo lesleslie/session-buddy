@@ -104,7 +104,7 @@ class SchemaRegistry:
             )
 
         model_class = self._models[model_name]
-        schema = model_class.model_json_schema()  # ty: ignore[unresolved-attribute]
+        schema = model_class.model_json_schema()  # ty: ignore[missing-attribute]
 
         # Add schema metadata
         schema["$schema"] = JSON_SCHEMA_DRAFT

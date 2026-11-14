@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 # restore it as a pointer to ``collections.abc.Coroutine`` so legacy isinstance
 # checks succeed without modifying the test suite.
 if not hasattr(asyncio.coroutines, "Coroutine"):
-    asyncio.coroutines.Coroutine = _CoroutineABC  # ty: ignore[unresolved-attribute]
+    asyncio.coroutines.Coroutine = _CoroutineABC  # ty: ignore[missing-attribute]
 
 from session_buddy.di import get_sync_typed
 from session_buddy.di.container import depends
@@ -640,7 +640,7 @@ async def _handle_auto_store_reflection(
 
         try:
             db = await get_reflection_database()
-            await db.initialize()  # ty: ignore[unresolved-attribute]  # Must initialize before use
+            await db.initialize()  # Must initialize before use
 
             # Create meaningful checkpoint summary
             checkpoint_content = f"Quality score: {result['quality_score']}/100. "
@@ -666,7 +666,7 @@ async def _handle_auto_store_reflection(
             )
 
             # Store the reflection
-            await db.store_reflection(checkpoint_content, tags)  # ty: ignore[unresolved-attribute]
+            await db.store_reflection(checkpoint_content, tags)
             output.append(f"\n{result['auto_store_summary']}")
         except Exception as e:  # noqa: BLE001 - best-effort auto-store reflection: a failure must be logged and surfaced, not abort the checkpoint
             _get_logger().exception("Failed to store checkpoint reflection")
@@ -1103,7 +1103,7 @@ async def _pre_compact_sync_impl() -> dict[str, Any]:
         # Store the reflection with pre-compact tags
         try:
             db = await get_reflection_database()
-            await db.initialize()  # ty: ignore[unresolved-attribute]
+            await db.initialize()
 
             tags = generate_auto_store_tags(
                 reason=CheckpointReason.PRE_COMPACT,
@@ -1111,7 +1111,7 @@ async def _pre_compact_sync_impl() -> dict[str, Any]:
                 quality_score=quality_score,
             )
 
-            reflection_id = await db.store_reflection(context_content, tags)  # ty: ignore[unresolved-attribute]
+            reflection_id = await db.store_reflection(context_content, tags)
             result["reflection_stored"] = True
             result["reflection_id"] = reflection_id
             result["tags"] = tags

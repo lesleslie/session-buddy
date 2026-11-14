@@ -34,7 +34,7 @@ def _ensure_anthropic_module() -> ModuleType:
         import anthropic as _real_anthropic  # noqa: F401 - side-effect: cache in sys.modules  # ty: ignore[import-not-found]
     except ImportError:
         stub = ModuleType("anthropic")
-        stub.AsyncAnthropic = None  # ty: ignore[unresolved-attribute]
+        stub.AsyncAnthropic = None  # ty: ignore[missing-attribute]
         sys.modules["anthropic"] = stub
         return stub
     return sys.modules["anthropic"]  # type: ignore[return-value]

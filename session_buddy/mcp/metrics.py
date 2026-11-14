@@ -508,9 +508,9 @@ def track_operation_duration(
         # Check if function is async or sync
         if hasattr(func, "__annotations__") and "return" in func.__annotations__:
             # Async function
-            return async_wrapper  # ty: ignore[invalid-return-type]
+            return async_wrapper  # ty: ignore[invalid-explicit-return]
         # Sync function
-        return sync_wrapper  # ty: ignore[invalid-return-type]
+        return sync_wrapper  # ty: ignore[invalid-explicit-return]
 
     return decorator
 

@@ -132,7 +132,7 @@ class GeminiProvider(LLMProvider):
             self.logger.exception("Gemini generation failed")
             raise
 
-    async def stream_generate(  # ty: ignore[invalid-method-override]
+    async def stream_generate(  # ty: ignore[incompatible-method-override]
         self,
         messages: list[LLMMessage],
         model: str | None = None,

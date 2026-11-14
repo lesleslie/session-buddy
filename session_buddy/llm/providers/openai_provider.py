@@ -34,7 +34,7 @@ def _ensure_openai_module() -> ModuleType:
         import openai as _real_openai  # ty: ignore[import-not-found]  # noqa: F401 - side-effect: cache in sys.modules
     except ImportError:
         stub = ModuleType("openai")
-        stub.AsyncOpenAI = None  # ty: ignore[unresolved-attribute]
+        stub.AsyncOpenAI = None  # ty: ignore[missing-attribute]
         sys.modules["openai"] = stub
         return stub
     return sys.modules["openai"]  # type: ignore[return-value]
@@ -125,7 +125,7 @@ class OpenAIProvider(LLMProvider):
             self.logger.exception("OpenAI generation failed")
             raise
 
-    async def stream_generate(  # ty: ignore[invalid-method-override]
+    async def stream_generate(  # ty: ignore[incompatible-method-override]
         self,
         messages: list[LLMMessage],
         model: str | None = None,
