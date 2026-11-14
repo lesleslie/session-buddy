@@ -908,7 +908,7 @@ class TestSessionLifecycleContextManager:
             fake.last_updated_timestamp = None
             fake.enabled = True
             fake._init_ok = True
-            fake.init = AsyncMock(return_value=None)  # type: ignore[method-assign]
+            fake.init = AsyncMock(return_value=None)
             return fake
 
         monkeypatch.setattr(
@@ -980,7 +980,7 @@ class TestSessionLifecycleContextManager:
             fake.last_updated_timestamp = None
             fake.enabled = True
             fake._init_ok = True
-            fake.init = AsyncMock(return_value=None)  # type: ignore[method-assign]
+            fake.init = AsyncMock(return_value=None)
             return fake
 
         monkeypatch.setattr(

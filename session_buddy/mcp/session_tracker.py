@@ -120,7 +120,7 @@ class SessionTracker:
         # Initialize metrics if available and enabled
         if self.enable_metrics:
             try:
-                self.metrics = get_metrics()  # type: ignore[assignment]
+                self.metrics = get_metrics()
                 self.logger.debug("SessionMetrics initialized for SessionTracker")
             except Exception:
                 self.logger.exception(

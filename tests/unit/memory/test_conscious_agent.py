@@ -755,7 +755,7 @@ class TestAnalyzeAndOptimize:
         async def boom_promote(candidates):
             raise RuntimeError("simulated promote failure")
 
-        agent._promote_memories = boom_promote  # type: ignore[method-assign]
+        agent._promote_memories = boom_promote
 
         # Mock metrics to avoid failures.
         from session_buddy import metrics
@@ -800,7 +800,7 @@ class TestRunPeriodicJobs:
         async def boom(*args, **kwargs):
             raise RuntimeError("simulated prune failure")
 
-        agent._periodic_prune_provenance = boom  # type: ignore[method-assign]
+        agent._periodic_prune_provenance = boom
         result = await agent._run_periodic_jobs()
         assert any("provenance_prune" in e for e in result["errors"])
         # Other jobs still ran.
@@ -985,7 +985,7 @@ class TestRunLoop:
             call_count["n"] += 1
             raise RuntimeError("simulated loop failure")
 
-        agent._analyze_and_optimize = boom_analyze  # type: ignore[method-assign]
+        agent._analyze_and_optimize = boom_analyze
 
         # Replace asyncio.sleep in the loop body with a no-op.
         import asyncio as _asyncio
@@ -1000,7 +1000,7 @@ class TestRunLoop:
         # Patch conscious_agent's asyncio.sleep reference.
         import session_buddy.memory.conscious_agent as ca
 
-        ca.asyncio.sleep = fast_sleep  # type: ignore[attr-defined]
+        ca.asyncio.sleep = fast_sleep
 
         try:
             await agent.start()
@@ -1013,4 +1013,4 @@ class TestRunLoop:
             assert call_count["n"] >= 1
         finally:
             await agent.stop()
-            ca.asyncio.sleep = original_sleep  # type: ignore[attr-defined]
+            ca.asyncio.sleep = original_sleep

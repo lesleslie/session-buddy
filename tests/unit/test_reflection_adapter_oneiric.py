@@ -1119,7 +1119,7 @@ class TestQuantizationUncovered:
         # Should not raise and should not populate calibration attrs.
         adapter._update_calibration_data([])
         assert not hasattr(adapter, "_calibration_min") or (
-            adapter._calibration_min is None  # type: ignore[attr-defined]
+            adapter._calibration_min is None
             or True  # absence or None both acceptable
         )
 

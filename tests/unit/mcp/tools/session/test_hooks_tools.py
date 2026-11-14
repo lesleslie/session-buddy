@@ -105,7 +105,7 @@ class _FakeHooksManager(HooksManager):
         self.calls: list[tuple[str | None, Any]] = []
         self._hooks_by_type: dict[Any, list[dict[str, Any]]] = {}
 
-    def list_hooks(self, hook_type=None):  # type: ignore[no-untyped-def, override]
+    def list_hooks(self, hook_type=None):
         self.calls.append(("list_hooks", hook_type))
         return dict(self._hooks_by_type)
 
@@ -115,7 +115,7 @@ def _make_server_and_tools() -> tuple[_FakeMCP, dict[str, Any]]:
     from session_buddy.mcp.tools.session import hooks_tools as mod
 
     server = _FakeMCP()
-    mod.register_hooks_tools(server)  # type: ignore[arg-type]
+    mod.register_hooks_tools(server)
     return server, server.tools
 
 
@@ -135,7 +135,7 @@ def fresh_hooks_manager(monkeypatch: pytest.MonkeyPatch):
 
     from session_buddy.di.container import depends
 
-    depends.set(type(fake), fake)  # type: ignore[arg-defined]
+    depends.set(type(fake), fake)
 
     # Patch the get_sync_typed so DI lookup returns our fake. We patch the
     # symbol on the module-level binding that ``_get_hooks_manager`` imports.
@@ -181,7 +181,7 @@ def test_register_attaches_help_prompt() -> None:
     from session_buddy.mcp.tools.session import hooks_tools as mod
 
     server = _FakeMCP()
-    mod.register_hooks_tools(server)  # type: ignore[arg-type]
+    mod.register_hooks_tools(server)
     assert "hooks_help" in server.prompts
     help_text = server.prompts["hooks_help"]()
     assert isinstance(help_text, str)

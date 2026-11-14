@@ -187,4 +187,4 @@ def test_trust_operation_rejects_none_value(tmp_path: Path) -> None:
     manager = SessionPermissionsManager(tmp_path / ".claude")
 
     with pytest.raises(TypeError, match="cannot be None"):
-        manager.trust_operation(None)  # type: ignore[arg-type]
+        manager.trust_operation(None)

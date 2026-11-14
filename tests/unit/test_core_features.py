@@ -70,9 +70,9 @@ def loaded_features():
         / "__init__.py"
     )
     core_stub = types.ModuleType("session_buddy.core")
-    core_stub.__file__ = str(real_core_init)  # type: ignore[attr-defined]
-    core_stub.__path__ = [str(real_core_init.parent)]  # type: ignore[attr-defined]
-    core_stub.session_manager = _StubSessionManager  # type: ignore[attr-defined]
+    core_stub.__file__ = str(real_core_init)
+    core_stub.__path__ = [str(real_core_init.parent)]
+    core_stub.session_manager = _StubSessionManager
 
     rt_stub = types.ModuleType("session_buddy.reflection_tools")
     real_rt_init = (
@@ -81,9 +81,9 @@ def loaded_features():
         / "reflection_tools"
         / "__init__.py"
     )
-    rt_stub.__file__ = str(real_rt_init)  # type: ignore[attr-defined]
-    rt_stub.__path__ = [str(real_rt_init.parent)]  # type: ignore[attr-defined]
-    rt_stub.ReflectionDatabase = _StubReflectionDatabase  # type: ignore[attr-defined]
+    rt_stub.__file__ = str(real_rt_init)
+    rt_stub.__path__ = [str(real_rt_init.parent)]
+    rt_stub.ReflectionDatabase = _StubReflectionDatabase
 
     sys.modules["session_buddy.core"] = core_stub
     sys.modules["session_buddy.reflection_tools"] = rt_stub
@@ -133,7 +133,7 @@ def _make_fake_find_spec(present: set[str] | None = None) -> types.SimpleNamespa
             return types.SimpleNamespace(name=name)
         return None
 
-    return fake  # type: ignore[return-value]
+    return fake
 
 
 # ---------------------------------------------------------------------------

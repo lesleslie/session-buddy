@@ -40,11 +40,11 @@ def _isolated_lazy_imports():
     """
 
     utils_package = types.ModuleType("session_buddy.utils")
-    utils_package.__path__ = []  # type: ignore[attr-defined]
+    utils_package.__path__ = []
     sys.modules["session_buddy.utils"] = utils_package
 
     logging_stub = types.ModuleType("session_buddy.utils.logging")
-    logging_stub.get_session_logger = lambda: _DummyLogger()  # type: ignore[attr-defined]
+    logging_stub.get_session_logger = lambda: _DummyLogger()
     sys.modules["session_buddy.utils.logging"] = logging_stub
 
     module_path = (

@@ -188,7 +188,7 @@ class TestPermissionGranting:
     ) -> None:
         """Should reject None as an operation name."""
         with pytest.raises(TypeError, match="cannot be None"):
-            permissions_manager.trust_operation(None)  # type: ignore[arg-type]
+            permissions_manager.trust_operation(None)
 
 
 class TestPermissionRevocation:

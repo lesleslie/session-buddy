@@ -34,7 +34,7 @@ from session_buddy.core.lifecycle.service_registry import (
 def _make_stub_module(name: str) -> types.ModuleType:
     """Create and register an empty stub module under ``name``."""
     mod = types.ModuleType(name)
-    mod.__file__ = f"<test-stub-{name}>"  # type: ignore[attr-defined]
+    mod.__file__ = f"<test-stub-{name}>"
     sys.modules[name] = mod
     return mod
 
@@ -52,25 +52,25 @@ def _stub_adapter_lifecycle(
     if they need more specific behavior.
     """
     stub = _make_stub_module("session_buddy.adapters.lifecycle")
-    stub.init_reflection_adapter = AsyncMock(return_value=None)  # type: ignore[attr-defined]
-    stub.health_reflection_adapter = MagicMock(return_value=True)  # type: ignore[attr-defined]
-    stub.cleanup_reflection_adapter = AsyncMock(return_value=None)  # type: ignore[attr-defined]
-    stub.init_knowledge_graph_adapter = AsyncMock(return_value=None)  # type: ignore[attr-defined]
-    stub.health_knowledge_graph_adapter = MagicMock(return_value=True)  # type: ignore[attr-defined]
-    stub.cleanup_knowledge_graph_adapter = MagicMock(return_value=None)  # type: ignore[attr-defined]
-    stub.init_storage_adapters = MagicMock(return_value=None)  # type: ignore[attr-defined]
-    stub.health_storage_adapters = MagicMock(return_value=True)  # type: ignore[attr-defined]
-    stub.cleanup_storage_adapters = AsyncMock(return_value=None)  # type: ignore[attr-defined]
-    stub.init_cache_adapters = MagicMock(return_value=None)  # type: ignore[attr-defined]
-    stub.health_cache_adapters = MagicMock(return_value=True)  # type: ignore[attr-defined]
-    stub.cleanup_cache_adapters = AsyncMock(return_value=None)  # type: ignore[attr-defined]
+    stub.init_reflection_adapter = AsyncMock(return_value=None)
+    stub.health_reflection_adapter = MagicMock(return_value=True)
+    stub.cleanup_reflection_adapter = AsyncMock(return_value=None)
+    stub.init_knowledge_graph_adapter = AsyncMock(return_value=None)
+    stub.health_knowledge_graph_adapter = MagicMock(return_value=True)
+    stub.cleanup_knowledge_graph_adapter = MagicMock(return_value=None)
+    stub.init_storage_adapters = MagicMock(return_value=None)
+    stub.health_storage_adapters = MagicMock(return_value=True)
+    stub.cleanup_storage_adapters = AsyncMock(return_value=None)
+    stub.init_cache_adapters = MagicMock(return_value=None)
+    stub.health_cache_adapters = MagicMock(return_value=True)
+    stub.cleanup_cache_adapters = AsyncMock(return_value=None)
 
     if init is not None:
-        stub.init_reflection_adapter = init  # type: ignore[attr-defined]
+        stub.init_reflection_adapter = init
     if health is not None:
-        stub.health_reflection_adapter = health  # type: ignore[attr-defined]
+        stub.health_reflection_adapter = health
     if cleanup is not None:
-        stub.cleanup_reflection_adapter = cleanup  # type: ignore[attr-defined]
+        stub.cleanup_reflection_adapter = cleanup
 
     return stub
 
@@ -111,7 +111,7 @@ class TestServiceSpec:
     def test_frozen_rejects_mutation(self) -> None:
         spec = ServiceSpec(name="svc", category="core")
         with pytest.raises((AttributeError, Exception)):
-            spec.name = "other"  # type: ignore[misc]
+            spec.name = "other"
 
     def test_slots_reject_new_attributes(self) -> None:
         spec = ServiceSpec(name="svc", category="core")
@@ -120,7 +120,7 @@ class TestServiceSpec:
         # shared base class is what enforces rejection; we just verify that
         # a write attempt fails.
         with pytest.raises((AttributeError, Exception)):
-            spec.unknown = "x"  # type: ignore[attr-defined]
+            spec.unknown = "x"
 
     def test_equality(self) -> None:
         a = ServiceSpec(name="svc", category="core")

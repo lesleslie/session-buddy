@@ -90,28 +90,28 @@ class TestSessionPathsImmutability:
         paths = SessionPaths.from_home()
 
         with pytest.raises(FrozenInstanceError):
-            paths.claude_dir = Path("/tmp/hacked")  # type: ignore[misc]
+            paths.claude_dir = Path("/tmp/hacked")
 
     def test_immutability_logs_dir(self) -> None:
         """Should raise FrozenInstanceError when attempting to modify logs_dir."""
         paths = SessionPaths.from_home()
 
         with pytest.raises(FrozenInstanceError):
-            paths.logs_dir = Path("/tmp/hacked")  # type: ignore[misc]
+            paths.logs_dir = Path("/tmp/hacked")
 
     def test_immutability_commands_dir(self) -> None:
         """Should raise FrozenInstanceError when attempting to modify commands_dir."""
         paths = SessionPaths.from_home()
 
         with pytest.raises(FrozenInstanceError):
-            paths.commands_dir = Path("/tmp/hacked")  # type: ignore[misc]
+            paths.commands_dir = Path("/tmp/hacked")
 
     def test_immutability_prevents_new_attributes(self) -> None:
         """Should prevent adding new attributes (frozen dataclass behavior)."""
         paths = SessionPaths.from_home()
 
         with pytest.raises(FrozenInstanceError):
-            paths.new_attribute = "should fail"  # type: ignore[attr-defined]
+            paths.new_attribute = "should fail"
 
 
 class TestSessionPathsDirectoryCreation:

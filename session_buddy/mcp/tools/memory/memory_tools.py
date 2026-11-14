@@ -1112,7 +1112,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
 
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_store_reflection(
         content: str,
         tags: list[str] | None = None,
@@ -1140,7 +1140,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
             source_artifact_uri=source_artifact_uri,
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_quick_search(
         query: str,
         min_score: float = 0.7,
@@ -1149,7 +1149,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """Quick search that returns only the count and top result for fast overview."""
         return await _quick_search_impl(query, min_score, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_summary(
         query: str,
         limit: int = 10,
@@ -1159,7 +1159,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """Get aggregated insights from search results without individual result details."""
         return await _search_summary_impl(query, min_score, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_file(
         file_path: str,
         limit: int = 10,
@@ -1169,7 +1169,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """Search for conversations that analyzed a specific file."""
         return await _search_by_file_impl(file_path, limit, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_concept(
         concept: str,
         include_files: bool = True,
@@ -1188,12 +1188,12 @@ def _register_core_memory_tools(mcp: Any) -> None:
             concept, include_files, limit, project, min_score
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_reflection_stats(project: str | None = None) -> str:
         """Get statistics about the reflection database."""
         return await _reflection_stats_impl()
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_source_session(
         session_id: str,
         limit: int = 20,
@@ -1211,7 +1211,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """
         return await _search_by_source_session_impl(session_id, limit)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_delete_reflection(reflection_id: str) -> str:
         """Delete a reflection by its ID.
 
@@ -1225,7 +1225,7 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """
         return await _delete_reflection_impl(reflection_id)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_reset_reflection_database() -> str:
         """Reset the reflection database connection to fix lock issues."""
         return await _reset_reflection_database_impl()

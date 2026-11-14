@@ -81,7 +81,7 @@ def _get_session_manager() -> SessionLifecycleManager:
         True
     """
     with suppress(Exception):
-        manager = get_sync_typed(SessionLifecycleManager)  # type: ignore[no-any-return,assignment]
+        manager = get_sync_typed(SessionLifecycleManager)
         if isinstance(manager, SessionLifecycleManager):
             return manager
 

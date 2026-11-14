@@ -341,7 +341,7 @@ def _re_attach_runtime_snapshots_submodule() -> None:
 
     rt_snapshots = sys.modules.get("session_buddy.utils.runtime_snapshots")
     if rt_snapshots is not None:
-        utils_pkg.runtime_snapshots = rt_snapshots  # type: ignore[attr-defined]
+        utils_pkg.runtime_snapshots = rt_snapshots
 
 
 def _re_attach_git_worktrees_submodule() -> None:
@@ -379,7 +379,7 @@ def _re_attach_git_worktrees_submodule() -> None:
 
     git_worktrees = sys.modules.get("session_buddy.utils.git_worktrees")
     if git_worktrees is not None:
-        utils_pkg.git_worktrees = git_worktrees  # type: ignore[attr-defined]
+        utils_pkg.git_worktrees = git_worktrees
 
 
 def pytest_runtest_setup(item):

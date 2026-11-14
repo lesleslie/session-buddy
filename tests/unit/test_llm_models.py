@@ -15,7 +15,7 @@ def test_stream_generation_options_are_immutable() -> None:
     assert options.temperature == 0.7
 
     with pytest.raises(FrozenInstanceError):
-        options.provider = "anthropic"  # type: ignore[misc]
+        options.provider = "anthropic"
 
 
 def test_stream_chunk_and_message_and_response_defaults() -> None:

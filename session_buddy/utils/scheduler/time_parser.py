@@ -127,7 +127,7 @@ class NaturalLanguageParser:
         if isinstance(result, datetime):
             return result
         if hasattr(result, "days") or hasattr(result, "months"):
-            return base_time + result  # type: ignore[no-any-return]
+            return base_time + result
         return None
 
     def _try_parse_absolute_date(

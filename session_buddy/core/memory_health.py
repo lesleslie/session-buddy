@@ -541,4 +541,4 @@ def get_memory_health_analyzer() -> MemoryHealthAnalyzer:
     analyzer = depends.get_sync(MemoryHealthAnalyzer)
     if analyzer is None:
         analyzer = MemoryHealthAnalyzer()
-    return analyzer  # type: ignore[no-any-return]
+    return analyzer

@@ -108,7 +108,7 @@ class TestMermaidBlock:
     def test_is_frozen(self) -> None:
         block = MermaidBlock(file=Path("/tmp/x.md"), line=1, code="graph TD;")
         with pytest.raises((AttributeError, Exception)):
-            block.line = 99  # type: ignore[misc]
+            block.line = 99
 
     def test_equality_via_frozen_dataclass(self) -> None:
         a = MermaidBlock(file=Path("/tmp/x.md"), line=1, code="graph TD;")
@@ -358,9 +358,9 @@ class TestValidateMermaidBlocks:
 
         # Replace the module so that ``Path(__file__).parent`` resolves to
         # a temp dir without the runner.
-        class FakePath(type(Path())):  # type: ignore[misc]
+        class FakePath(type(Path())):
             @property
-            def parent(self) -> Path:  # type: ignore[override]
+            def parent(self) -> Path:
                 return tmp_path
 
         blocks = [MermaidBlock(file=tmp_path / "a.md", line=1, code="graph TD;")]

@@ -535,7 +535,7 @@ def test_create_exporter_uses_default_port() -> None:
 @pytest.mark.unit
 def test_module_metrics_are_registered_in_global_registry() -> None:
     """The module-level metrics must appear in the default REGISTRY."""
-    collector_names = set(REGISTRY._collector_to_names.keys())  # type: ignore[attr-defined]
+    collector_names = set(REGISTRY._collector_to_names.keys())
     expected_collectors = {
         exporter_mod.skill_invocations_total,
         exporter_mod.skill_duration_seconds,

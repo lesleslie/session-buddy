@@ -65,7 +65,7 @@ def _isolated_database_tools_module() -> types.ModuleType:
     }
 
     utils_pkg = types.ModuleType("session_buddy.utils")
-    utils_pkg.__path__ = []  # type: ignore[attr-defined]
+    utils_pkg.__path__ = []
     sys.modules["session_buddy.utils"] = utils_pkg
 
     error_mgmt = types.ModuleType("session_buddy.utils.error_management")

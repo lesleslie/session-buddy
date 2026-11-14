@@ -23,7 +23,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
         server: SessionBuddyServer instance to register tools on
     """
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_session_length_distribution(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -55,7 +55,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve session length distribution",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_temporal_patterns(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -85,7 +85,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve temporal patterns",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_activity_correlations(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -115,7 +115,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve activity correlations",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_session_streaks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -145,7 +145,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve session streaks",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_productivity_insights(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -175,7 +175,7 @@ def register_session_analytics_tools(server: t.Any) -> None:
                 "message": "Failed to generate productivity insights",
             }
 
-    @server.prompt()  # type: ignore[untyped-decorator]
+    @server.prompt()
     def session_analytics_help() -> str:
         """Get help for session analytics and pattern detection."""
         return """# Session Analytics - Comprehensive Guide

@@ -284,7 +284,7 @@ class TimeSeriesAnalyzer:
             trend = "stable"
 
         return TrendAnalysis(
-            trend=trend,  # type: ignore[arg-type]
+            trend=trend,
             slope=float(slope),
             start_value=start_value,
             end_value=end_value,

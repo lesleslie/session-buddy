@@ -423,9 +423,9 @@ class TestIsEncrypted:
         assert is_encrypted(b"") is False
 
     def test_returns_false_for_non_bytes(self) -> None:
-        assert is_encrypted("not bytes") is False  # type: ignore[arg-type]
-        assert is_encrypted(None) is False  # type: ignore[arg-type]
-        assert is_encrypted(123) is False  # type: ignore[arg-type]
+        assert is_encrypted("not bytes") is False
+        assert is_encrypted(None) is False
+        assert is_encrypted(123) is False
 
     def test_returns_false_for_random_long_bytes(self) -> None:
         # Long enough to pass the length filter, but not valid base64.

@@ -113,7 +113,7 @@ def _make_server_and_tools():
             return decorator
 
     server = MockServer()
-    register_channel_tracking_tools(server)  # type: ignore[arg-type]
+    register_channel_tracking_tools(server)
     return server, tools
 
 

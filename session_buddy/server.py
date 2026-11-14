@@ -33,7 +33,7 @@ session_logger = logger
 permissions_manager = None
 
 
-@mcp.tool()  # type: ignore[untyped-decorator]
+@mcp.tool()
 async def search_code_graph(query: str, project: str) -> list[dict[str, object]]:
     """Search the canonical code graph for symbols matching query in project.
 

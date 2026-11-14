@@ -286,7 +286,7 @@ class SufficiencyEvaluator:
             + quantity_score * self.config.quantity_weight
         )
 
-        return min(sufficiency_score, 1.0)  # type: ignore[no-any-return]
+        return min(sufficiency_score, 1.0)
 
 
 class ProgressiveSearchEngine:
@@ -435,7 +435,7 @@ class ProgressiveSearchEngine:
             is_sufficient, reason = self.evaluator.is_sufficient(
                 all_results, tiers_searched[-1]
             )
-            metadata["early_stop_reason"] = reason  # type: ignore[assignment]
+            metadata["early_stop_reason"] = reason
 
         # Build final result
         result = ProgressiveSearchResult(

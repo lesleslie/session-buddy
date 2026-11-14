@@ -284,7 +284,7 @@ class TestGetReflectionHealthPopulated:
             last_reflection_timestamp=datetime(2026, 1, 1, tzinfo=UTC),
             first_reflection_timestamp=datetime(2025, 12, 1, tzinfo=UTC),
         )
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(fixed)
         )
         result = await analyzer.get_reflection_health()
@@ -344,7 +344,7 @@ class TestGetReflectionHealthPopulated:
             last_reflection_timestamp=None,
             first_reflection_timestamp=None,
         )
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(fixed)
         )
         result = await analyzer.get_reflection_health()
@@ -452,7 +452,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=10,
@@ -466,7 +466,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=0,
@@ -493,7 +493,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=100,
@@ -507,7 +507,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=0,
@@ -531,7 +531,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -545,7 +545,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=0,
@@ -569,7 +569,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -583,7 +583,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=0,
@@ -605,7 +605,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -619,7 +619,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=100,
@@ -644,7 +644,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -658,7 +658,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=7,
@@ -679,7 +679,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -693,7 +693,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=4,
@@ -720,7 +720,7 @@ class TestGetCleanupRecommendations:
         self, duckdb_connection
     ) -> None:
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=0,
@@ -734,7 +734,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=6,
@@ -758,7 +758,7 @@ class TestGetCleanupRecommendations:
     ) -> None:
         """When every trigger fires, all five recommendations are present."""
         analyzer = _make_analyzer_with_conn(duckdb_connection)
-        analyzer.get_reflection_health = (  # type: ignore[method-assign]
+        analyzer.get_reflection_health = (
             lambda *a, **kw: _await(
                 ReflectionHealthMetrics(
                     total_reflections=10,
@@ -772,7 +772,7 @@ class TestGetCleanupRecommendations:
                 )
             )
         )
-        analyzer.get_error_hotspots = (  # type: ignore[method-assign]
+        analyzer.get_error_hotspots = (
             lambda *a, **kw: _await(
                 ErrorHotSpotMetrics(
                     total_errors=100,

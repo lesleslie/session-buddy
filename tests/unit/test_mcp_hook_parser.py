@@ -812,7 +812,7 @@ class TestModuleSurface:
         # frozensets raise on mutation
         for marker_set in (_PASS_MARKERS, _FAIL_MARKERS, _ALL_MARKERS):
             with pytest.raises(AttributeError):
-                marker_set.add("new_marker")  # type: ignore[attr-defined]
+                marker_set.add("new_marker")
 
 
 if __name__ == "__main__":

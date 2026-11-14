@@ -186,7 +186,7 @@ class TestStoreReflectionProvenanceExtraction:
             rid = await db.store_reflection(
                 content="non-string-tag reflection",
                 # Mypy/type-checkers would reject this; we bypass via cast.
-                tags=["normal", 123, None],  # type: ignore[list-item]
+                tags=["normal", 123, None],
                 project="non-string",
             )
             row = db.conn.execute(
@@ -432,7 +432,7 @@ class TestSearchBySourceSession:
                 return db
 
             original_get = memory_tools._get_reflection_database
-            memory_tools._get_reflection_database = _fake_get  # type: ignore[assignment]
+            memory_tools._get_reflection_database = _fake_get
             try:
                 # Direct call to the impl helper bypasses the tool-registration
                 # closure (which lives inside _register_core_memory_tools and
@@ -441,6 +441,6 @@ class TestSearchBySourceSession:
                     session_id="sess-mcp", limit=10
                 )
             finally:
-                memory_tools._get_reflection_database = original_get  # type: ignore[assignment]
+                memory_tools._get_reflection_database = original_get
         assert "mcp-tool target" in output
         assert "sess-mcp" in output

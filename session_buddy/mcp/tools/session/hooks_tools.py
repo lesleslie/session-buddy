@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from mcp_common.fastmcp import FastMCP
 
 
-def _get_hooks_manager():  # type: ignore[no-untyped-def]
+def _get_hooks_manager():
     """Get or create HooksManager instance.
 
     Note:
@@ -28,14 +28,14 @@ def _get_hooks_manager():  # type: ignore[no-untyped-def]
     from session_buddy.core.hooks import CodeFormatter, HooksManager
 
     with suppress(Exception):
-        manager = get_sync_typed(HooksManager)  # type: ignore[no-any-return]
+        manager = get_sync_typed(HooksManager)
         if isinstance(manager, HooksManager):
             return manager
 
     # Create and register if not found
     # Try to get CodeFormatter from DI, but don't fail if not available
     try:
-        code_formatter = get_sync_typed(CodeFormatter)  # type: ignore[no-any-return]
+        code_formatter = get_sync_typed(CodeFormatter)
         if not isinstance(code_formatter, CodeFormatter):
             code_formatter = None
     except ImportError, AttributeError, RuntimeError, KeyError:
@@ -55,7 +55,7 @@ def register_hooks_tools(server: FastMCP) -> None:
     from session_buddy.core.causal_chains import CausalChainTracker
     from session_buddy.core.hooks import HookType
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_list_hooks(
         hook_type: str | None = None,
     ) -> dict[str, Any]:
@@ -89,7 +89,7 @@ def register_hooks_tools(server: FastMCP) -> None:
             "message": f"Found {total_hooks} registered hooks",
         }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_query_similar_errors(
         error_message: str, limit: int = 5
     ) -> dict[str, Any]:
@@ -137,7 +137,7 @@ def register_hooks_tools(server: FastMCP) -> None:
             ),
         }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_record_fix_success(
         error_message: str,
         action_taken: str,
@@ -182,7 +182,7 @@ def register_hooks_tools(server: FastMCP) -> None:
             ),
         }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_causal_chain(
         chain_id: str,
     ) -> dict[str, Any]:
@@ -234,7 +234,7 @@ def register_hooks_tools(server: FastMCP) -> None:
             },
         }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_enable_hook(
         hook_name: str, hook_type: str
     ) -> dict[str, Any]:
@@ -247,7 +247,7 @@ def register_hooks_tools(server: FastMCP) -> None:
             "message": "This feature will be added in a future update",
         }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_disable_hook(
         hook_name: str, hook_type: str
     ) -> dict[str, Any]:
@@ -261,7 +261,7 @@ def register_hooks_tools(server: FastMCP) -> None:
         }
 
     # Register prompts
-    @server.prompt()  # type: ignore[misc]
+    @server.prompt()
     def hooks_help() -> str:
         """Get help for using hooks and causal chains."""
         return """# Hooks and Causal Chains - Usage Guide

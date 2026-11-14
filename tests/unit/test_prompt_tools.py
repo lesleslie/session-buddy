@@ -97,7 +97,7 @@ def test_prompt_definition_is_frozen() -> None:
     definition = PromptDefinition(name="x", description="y")
 
     with pytest.raises((AttributeError, Exception)):  # FrozenInstanceError subclass
-        definition.name = "mutated"  # type: ignore[misc]
+        definition.name = "mutated"
 
 
 def test_prompt_definition_repr_contains_name_and_description() -> None:

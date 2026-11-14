@@ -642,7 +642,7 @@ class TestProgressiveSearchEdgeCases:
         result = await engine._search_tier(
             query="q",
             project=None,
-            tier=_FakeTier.BOGUS,  # type: ignore[arg-type]
+            tier=_FakeTier.BOGUS,
             min_score=0.6,
             max_results=10,
         )

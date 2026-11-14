@@ -263,34 +263,34 @@ def test_update_request_accepts_subset_of_fields() -> None:
 def test_update_request_cannot_set_workflow_id() -> None:
     """``workflow_id`` is server-set on handoff only; not user-updatable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
-        UpdateTaskRequest(workflow_id="wf-1")  # type: ignore[call-arg]
+        UpdateTaskRequest(workflow_id="wf-1")
 
 
 def test_update_request_cannot_set_id() -> None:
     """``id`` is immutable; the model rejects attempts to set it."""
     with pytest.raises(ValidationError, match="Extra inputs"):
-        UpdateTaskRequest(id="t-1234")  # type: ignore[call-arg]
+        UpdateTaskRequest(id="t-1234")
 
 
 def test_update_request_cannot_set_created_at() -> None:
     """``created_at`` is immutable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
         UpdateTaskRequest(
-            created_at=datetime(2026, 1, 1, tzinfo=UTC)  # type: ignore[call-arg]
+            created_at=datetime(2026, 1, 1, tzinfo=UTC)
         )
 
 
 def test_update_request_cannot_set_created_by() -> None:
     """``created_by`` is server-set at create time and not user-mutable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
-        UpdateTaskRequest(created_by="user:impostor")  # type: ignore[call-arg]
+        UpdateTaskRequest(created_by="user:impostor")
 
 
 def test_update_request_cannot_set_completed_at() -> None:
     """``completed_at`` is server-set by ``tasks_complete``; not user-mutable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
         UpdateTaskRequest(
-            completed_at=datetime(2026, 1, 1, tzinfo=UTC)  # type: ignore[call-arg]
+            completed_at=datetime(2026, 1, 1, tzinfo=UTC)
         )
 
 
@@ -337,7 +337,7 @@ def test_task_event_enum_rejects_unknown_type() -> None:
     with pytest.raises(ValidationError):
         TaskEvent(
             task_id=new_task_id(),
-            event_type="deleted",  # type: ignore[arg-type]
+            event_type="deleted",
             timestamp=datetime.now(UTC),
         )
 
@@ -356,7 +356,7 @@ def test_task_event_all_event_types_accepted() -> None:
     ):
         ev = TaskEvent(
             task_id=task_id,
-            event_type=event_type,  # type: ignore[arg-type]
+            event_type=event_type,
             timestamp=datetime.now(UTC),
         )
         assert ev.event_type == event_type
@@ -384,7 +384,7 @@ def test_handoff_params_defaults() -> None:
 def test_handoff_params_rejects_pool_selector() -> None:
     """``pool_selector`` is gone from the envelope, not merely unused."""
     with pytest.raises(ValidationError):
-        HandoffParams(pool_selector="random")  # type: ignore[call-arg]
+        HandoffParams(pool_selector="random")
 
 
 def test_handoff_result_round_trips() -> None:
@@ -416,7 +416,7 @@ def test_handoff_result_rejects_pool_name() -> None:
             workflow_id="wf-x",
             adapter="prefect",
             started_at=datetime.now(UTC),
-            pool_name="local",  # type: ignore[call-arg]
+            pool_name="local",
         )
 
 
@@ -426,7 +426,7 @@ def test_handoff_result_rejects_unknown_adapter() -> None:
         HandoffResult(
             task_id=new_task_id(),
             workflow_id="wf-x",
-            adapter="kafka",  # type: ignore[arg-type]
+            adapter="kafka",
             started_at=datetime.now(UTC),
         )
 
@@ -473,5 +473,5 @@ def test_legacy_row_rejects_unknown_field() -> None:
             id="abc",
             content="x",
             tags=["todo"],
-            unknown="value",  # type: ignore[call-arg]
+            unknown="value",
         )

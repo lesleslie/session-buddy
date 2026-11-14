@@ -34,8 +34,8 @@ def _module_stubs():
         / "core"
         / "__init__.py"
     )
-    core_stub.__file__ = str(_real_core_init)  # type: ignore[attr-defined]
-    core_stub.__path__ = [str(_real_core_init.parent)]  # type: ignore[attr-defined]
+    core_stub.__file__ = str(_real_core_init)
+    core_stub.__path__ = [str(_real_core_init.parent)]
     # Use a real class so that the production check in
     # ``_check_session_management`` (which does ``import session_buddy.core``
     # then accesses ``session_buddy.core.session_manager``) succeeds
@@ -47,7 +47,7 @@ def _module_stubs():
     class _StubSessionManager:
         """Stub class replacing session_buddy.core.session_manager."""
 
-    core_stub.session_manager = _StubSessionManager  # type: ignore[attr-defined]
+    core_stub.session_manager = _StubSessionManager
     reflection_tools_stub = types.ModuleType("session_buddy.reflection_tools")
     _real_rt_init = (
         Path(__file__).resolve().parents[2]
@@ -55,8 +55,8 @@ def _module_stubs():
         / "reflection_tools"
         / "__init__.py"
     )
-    reflection_tools_stub.__file__ = str(_real_rt_init)  # type: ignore[attr-defined]
-    reflection_tools_stub.__path__ = [str(_real_rt_init.parent)]  # type: ignore[attr-defined]
+    reflection_tools_stub.__file__ = str(_real_rt_init)
+    reflection_tools_stub.__path__ = [str(_real_rt_init.parent)]
     # Use a real class (not a SimpleNamespace instance) so that downstream
     # modules that import `ReflectionDatabase` for type annotations (e.g.
     # `validated_memory_tools.py`'s `ReflectionDatabaseAdapter | ReflectionDatabase`)
@@ -64,7 +64,7 @@ def _module_stubs():
     class _StubReflectionDatabase:
         """Stub class replacing ReflectionDatabase during feature-detector tests."""
 
-    reflection_tools_stub.ReflectionDatabase = _StubReflectionDatabase  # type: ignore[attr-defined]
+    reflection_tools_stub.ReflectionDatabase = _StubReflectionDatabase
 
     saved_core = sys.modules.get("session_buddy.core")
     saved_rt = sys.modules.get("session_buddy.reflection_tools")

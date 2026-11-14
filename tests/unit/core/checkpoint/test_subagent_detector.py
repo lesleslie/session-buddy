@@ -101,8 +101,8 @@ def test_lockfile_signal_source_read_oserror_returns_true(tmp_path: Path) -> Non
         def exists(self) -> bool:
             raise OSError("simulated stat failure")
 
-    src = LockfileSignalSource(tmp_path / "x.lock")  # type: ignore[arg-type]
-    src._path = _BoomPath()  # type: ignore[assignment]
+    src = LockfileSignalSource(tmp_path / "x.lock")
+    src._path = _BoomPath()
     assert src.read() is True  # fail open
 
 
@@ -121,8 +121,8 @@ def test_lockfile_signal_source_write_oserror_swallowed(tmp_path: Path) -> None:
         def mkdir(self, parents: bool = False, exist_ok: bool = False) -> None:
             raise OSError("simulated mkdir failure")
 
-    src = LockfileSignalSource(tmp_path / "x.lock")  # type: ignore[arg-type]
-    src._path = _BoomPath()  # type: ignore[assignment]
+    src = LockfileSignalSource(tmp_path / "x.lock")
+    src._path = _BoomPath()
     # Both branches must swallow the error (no raise).
     src.write(active=True)
     src.write(active=False)
@@ -139,7 +139,7 @@ def test_subagent_detector_is_active_signal_raises_fails_open(tmp_path: Path) ->
         def write(self, active: bool) -> None:
             pass
 
-    detector = SubagentDetector(tmp_path, _ExplodingSignal())  # type: ignore[arg-type]
+    detector = SubagentDetector(tmp_path, _ExplodingSignal())
     assert detector.is_active() is True  # fail open
 
 
@@ -274,7 +274,7 @@ def test_default_subagent_lifecycle_hook_uses_injected_factory(tmp_path: Path) -
                 self.ended = True
 
     rec = _RecordingDetector()
-    hook = DefaultSubagentLifecycleHook(detector_factory=lambda _wd: rec)  # type: ignore[arg-type]
+    hook = DefaultSubagentLifecycleHook(detector_factory=lambda _wd: rec)
     meta = SubagentMetadata(
         pid=1234,
         started_at_ms=1_700_000_003_000,

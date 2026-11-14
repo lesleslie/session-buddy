@@ -42,13 +42,13 @@ def _reset_settings_and_substrate_cache(monkeypatch: pytest.MonkeyPatch) -> Iter
     import session_buddy.settings as sb_settings
 
     sb_settings._settings = None
-    sb_settings._substrate_cache = None  # type: ignore[attr-defined]
+    sb_settings._substrate_cache = None
     # Reload so any test-time monkeypatching of session_buddy.settings
     # members resolves consistently across runs.
     importlib.reload(sb_settings)
     yield
     sb_settings._settings = None
-    sb_settings._substrate_cache = None  # type: ignore[attr-defined]
+    sb_settings._substrate_cache = None
 
 
 def test_embedding_model_via_substrate(monkeypatch: pytest.MonkeyPatch) -> None:

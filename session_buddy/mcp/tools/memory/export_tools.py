@@ -439,7 +439,7 @@ async def lint_memory(
 def register_export_tools(mcp: Any) -> None:
     """Register ``session_buddy_export_markdown`` and ``session_buddy_lint_memory`` on the MCP server."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_export_markdown(
         reflection_id: str,
         format: str = "md",
@@ -460,7 +460,7 @@ def register_export_tools(mcp: Any) -> None:
             return ToolMessages.validation_error("format", "'md' or 'html'")
         return await _export_markdown_async_wrapper(reflection_id, format)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_lint_memory(reflection_id: str) -> list[dict[str, Any]]:
         """Lint a reflection for OWASP memory-guard false-negatives.
 

@@ -563,7 +563,7 @@ class SessionAnalytics:
         if denominator == 0:
             return 0.0
 
-        return numerator / denominator  # type: ignore[no-any-return]
+        return numerator / denominator
 
     async def get_session_streaks(
         self, project_path: str | None = None, days_back: int = 30
@@ -795,4 +795,4 @@ def get_session_analytics() -> SessionAnalytics:
     analytics = depends.get_sync(SessionAnalytics)
     if analytics is None:
         analytics = SessionAnalytics()
-    return analytics  # type: ignore[no-any-return]
+    return analytics

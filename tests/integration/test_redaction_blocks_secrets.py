@@ -172,7 +172,7 @@ def test_redact_metadata_keeps_allowlisted_and_buckets_unknown(
     assert "_redacted" in cleaned, "Unknown keys were not bucketed under _redacted"
     redacted_bucket: object = cleaned["_redacted"]
     assert isinstance(redacted_bucket, dict)
-    redacted_keys: set[str] = set(redacted_bucket.keys())  # type: ignore[attr-defined]
+    redacted_keys: set[str] = set(redacted_bucket.keys())
     assert redacted_keys == {
         "user_secret",
         "raw_authorization",

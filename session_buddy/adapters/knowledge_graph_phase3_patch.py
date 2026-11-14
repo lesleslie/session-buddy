@@ -324,7 +324,7 @@ async def create_entity_with_patterns(
                         },
                     )
 
-    return entity  # type: ignore[no-any-return]
+    return entity
 
 
 # Export all functions

@@ -111,7 +111,7 @@ class SchemaRegistry:
         schema["event_version"] = self.version
         schema["title"] = model_name
 
-        return schema  # type: ignore[no-any-return]
+        return schema
 
     def export_all(self) -> dict[str, dict[str, Any]]:
         """Export all registered model schemas.

@@ -684,4 +684,4 @@ def get_workflow_metrics_engine() -> WorkflowMetricsEngine:
     engine = depends.get_sync(WorkflowMetricsEngine)
     if engine is None:
         engine = WorkflowMetricsEngine()
-    return engine  # type: ignore[no-any-return]
+    return engine

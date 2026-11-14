@@ -33,7 +33,7 @@ if "session_buddy.mcp.tools.infrastructure.pools" not in sys.modules:
     def _noop_register_pool_tools(_mcp: object) -> None:
         return None
 
-    _pools_stub.register_pool_tools = _noop_register_pool_tools  # type: ignore[attr-defined]
+    _pools_stub.register_pool_tools = _noop_register_pool_tools
     sys.modules["session_buddy.mcp.tools.infrastructure.pools"] = _pools_stub
 
 import uuid

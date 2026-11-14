@@ -99,7 +99,7 @@ class TestPromptDefinition:
     def test_is_frozen(self) -> None:
         definition = PromptDefinition(name="x", description="d")
         with pytest.raises((AttributeError, Exception)):  # FrozenInstanceError subclass
-            definition.name = "changed"  # type: ignore[misc]
+            definition.name = "changed"
 
     def test_get_content_returns_content_key_lookup(self, monkeypatch: pytest.MonkeyPatch) -> None:
         sentinel = "from-session-commands"

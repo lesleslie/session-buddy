@@ -44,7 +44,7 @@ def _load_json_safely_impl(path: Path, *, self: Any = None) -> dict[str, Any]:
     """Load JSON file safely, returning empty dict if not exists."""
     try:
         if path.exists():
-            return json.loads(path.read_text())  # type: ignore[no-any-return]
+            return json.loads(path.read_text())
     except (json.JSONDecodeError, OSError) as e:
         if self:
             self.logger.error(f"Failed to load {path}: {e}")
@@ -587,7 +587,7 @@ class LLMManager:
             return FallbackChain([])
 
     @property
-    def _provider_list(self):  # type: ignore[no-untyped-def]
+    def _provider_list(self):
         return self._chain._providers
 
     def list_providers(self) -> list[str]:

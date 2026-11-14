@@ -43,7 +43,7 @@ def _registered_app() -> _DummyFastMCP:
     )
 
     app = _DummyFastMCP()
-    register_ecosystem_run_history_tools(app)  # type: ignore[arg-type]
+    register_ecosystem_run_history_tools(app)
     return app
 
 
@@ -82,7 +82,7 @@ class TestRequestValidation:
 
     def test_workflow_id_required(self) -> None:
         with pytest.raises(Exception):
-            EcosystemRunHistoryRequest()  # type: ignore[call-arg]
+            EcosystemRunHistoryRequest()
 
     def test_empty_workflow_id_rejected(self) -> None:
         with pytest.raises(Exception):

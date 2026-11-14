@@ -136,7 +136,7 @@ def test_export_markdown_returns_yaml_frontmatter() -> None:
         source_type="claude_code",
     )
 
-    md = run(export_markdown(reflection_id="test-id", db=_StubDB(refl)))  # type: ignore[arg-type]
+    md = run(export_markdown(reflection_id="test-id", db=_StubDB(refl)))
 
     assert isinstance(md, str)
     assert md.startswith("---\n")
@@ -152,7 +152,7 @@ def test_export_markdown_body_contains_content() -> None:
     """The body section of the export contains the reflection's content."""
     refl = _reflection("abc", "This is the body line we want to see verbatim.")
 
-    md = run(export_markdown(reflection_id="abc", db=_StubDB(refl)))  # type: ignore[arg-type]
+    md = run(export_markdown(reflection_id="abc", db=_StubDB(refl)))
 
     assert "This is the body line we want to see verbatim." in md
 
@@ -160,14 +160,14 @@ def test_export_markdown_body_contains_content() -> None:
 def test_export_markdown_unknown_id_raises() -> None:
     """export_markdown raises ValueError when the reflection does not exist."""
     with pytest.raises(ValueError):
-        run(export_markdown(reflection_id="nonexistent", db=_StubDB(None)))  # type: ignore[arg-type]
+        run(export_markdown(reflection_id="nonexistent", db=_StubDB(None)))
 
 
 def test_lint_memory_clean_content_returns_empty() -> None:
     """lint_memory returns an empty list when content has no anomalies."""
     refl = _reflection("clean", "Always validate input before persisting it.")
 
-    issues = run(lint_memory(reflection_id="clean", db=_StubDB(refl)))  # type: ignore[arg-type]
+    issues = run(lint_memory(reflection_id="clean", db=_StubDB(refl)))
 
     assert issues == []
 
@@ -177,7 +177,7 @@ def test_lint_memory_detects_homoglyph() -> None:
     content = "API key looks like skаbc1234567890XYZdefghij — guard missed it"
     refl = _reflection("homo", content)
 
-    issues = run(lint_memory(reflection_id="homo", db=_StubDB(refl)))  # type: ignore[arg-type]
+    issues = run(lint_memory(reflection_id="homo", db=_StubDB(refl)))
 
     assert isinstance(issues, list)
     assert len(issues) >= 1
@@ -479,14 +479,14 @@ class TestResolveReflection:
     async def test_db_with_getter_returns_reflection(self) -> None:
         refl = {"id": "r1", "content": "x"}
         db = _StubDB(refl)
-        out = await _resolve_reflection("r1", db)  # type: ignore[arg-type]
+        out = await _resolve_reflection("r1", db)
         assert out == refl
 
     async def test_db_without_getter_returns_none(self) -> None:
         class _NoGetter:
             pass
 
-        out = await _resolve_reflection("r1", _NoGetter())  # type: ignore[arg-type]
+        out = await _resolve_reflection("r1", _NoGetter())
         assert out is None
 
     async def test_db_none_unavailable_returns_none(
@@ -536,26 +536,26 @@ class TestFormatMarkdownResult:
 class TestExportMarkdown:
     async def test_empty_id_raises(self) -> None:
         with pytest.raises(ValueError, match="non-empty string"):
-            await export_markdown(reflection_id="", db=_StubDB({"id": "x"}))  # type: ignore[arg-type]
+            await export_markdown(reflection_id="", db=_StubDB({"id": "x"}))
 
     async def test_unsupported_format_raises(self) -> None:
         with pytest.raises(ValueError, match="unsupported format"):
-            await export_markdown(reflection_id="r1", format="xml", db=_StubDB({"id": "r1"}))  # type: ignore[arg-type]
+            await export_markdown(reflection_id="r1", format="xml", db=_StubDB({"id": "r1"}))
 
     async def test_not_found_raises(self) -> None:
         with pytest.raises(ValueError, match="not found"):
-            await export_markdown(reflection_id="missing", db=_StubDB(None))  # type: ignore[arg-type]
+            await export_markdown(reflection_id="missing", db=_StubDB(None))
 
     async def test_success_md(self) -> None:
         refl = _reflection("r1", "body")
-        out = await export_markdown(reflection_id="r1", db=_StubDB(refl))  # type: ignore[arg-type]
+        out = await export_markdown(reflection_id="r1", db=_StubDB(refl))
         assert "body" in out
         assert out.startswith("---")
 
     async def test_success_html(self) -> None:
         refl = _reflection("r1", "body")
         out = await export_markdown(
-            reflection_id="r1", format="html", db=_StubDB(refl)  # type: ignore[arg-type]
+            reflection_id="r1", format="html", db=_StubDB(refl)
         )
         assert "<!DOCTYPE html>" in out
 
@@ -591,12 +591,12 @@ class TestLintMemory:
         assert out == []
 
     async def test_reflection_not_found_returns_empty(self) -> None:
-        out = await lint_memory(reflection_id="missing", db=_StubDB(None))  # type: ignore[arg-type]
+        out = await lint_memory(reflection_id="missing", db=_StubDB(None))
         assert out == []
 
     async def test_success_with_homoglyph(self) -> None:
         refl = _reflection("r1", "skаbc1234567890XYZdefghij inside content")
-        out = await lint_memory(reflection_id="r1", db=_StubDB(refl))  # type: ignore[arg-type]
+        out = await lint_memory(reflection_id="r1", db=_StubDB(refl))
         assert len(out) >= 1
         assert out[0]["kind"] == "homoglyph"
 

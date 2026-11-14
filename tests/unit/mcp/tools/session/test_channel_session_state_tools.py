@@ -58,7 +58,7 @@ def _make_server_and_tools() -> tuple[Any, dict[str, Any]]:
     )
 
     server = MockServer()
-    register_channel_session_state_tools(server)  # type: ignore[arg-type]
+    register_channel_session_state_tools(server)
     return server, tools
 
 

@@ -98,7 +98,7 @@ def test_payload_models_validate_task_id_pattern(cls: type) -> None:
     malformed ``task_id`` would — the parametrized broad assertion covers
     both signal sources (T1 already pins the pattern in isolation)."""
     with pytest.raises(ValidationError):
-        cls(task_id="not-valid", timestamp=datetime.now(UTC), actor="user:test")  # type: ignore[call-arg]
+        cls(task_id="not-valid", timestamp=datetime.now(UTC), actor="user:test")
 
 
 @pytest.mark.parametrize("cls", _PAYLOAD_CLASSES)

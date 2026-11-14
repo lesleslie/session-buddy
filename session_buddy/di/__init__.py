@@ -192,7 +192,7 @@ def _register_quality_scorer(force: bool) -> None:
         # Fallback to default implementation if MCP layer not available
         from session_buddy.core.quality_scoring import DefaultQualityScorer
 
-        quality_scorer = DefaultQualityScorer()  # type: ignore[assignment]
+        quality_scorer = DefaultQualityScorer()
 
     depends.set(QualityScorer, quality_scorer)
 
@@ -227,7 +227,7 @@ def _register_code_formatter(force: bool) -> None:
     except ImportError:
         from session_buddy.core.hooks import DefaultCodeFormatter
 
-        code_formatter = DefaultCodeFormatter()  # type: ignore[assignment]
+        code_formatter = DefaultCodeFormatter()
 
     depends.set(CodeFormatter, code_formatter)
 

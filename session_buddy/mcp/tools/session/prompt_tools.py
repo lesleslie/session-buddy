@@ -411,7 +411,7 @@ Use this to manage conversation memory efficiently.""",
 )
 
 # All prompts grouped for efficient processing
-ALL_PROMPT_GROUPS: tuple[Any, ...] = (  # type: ignore[assignment]
+ALL_PROMPT_GROUPS: tuple[Any, ...] = (
     CORE_PROMPTS,
     REFLECTION_PROMPTS,
     CRACKERJACK_PROMPTS,

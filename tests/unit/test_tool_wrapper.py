@@ -14,13 +14,13 @@ def _load_tool_wrapper_module():
 
     if "session_buddy" not in sys.modules:
         package = types.ModuleType("session_buddy")
-        package.__path__ = [str(repo_root / "session_buddy")]  # type: ignore[attr-defined]
+        package.__path__ = [str(repo_root / "session_buddy")]
         sys.modules["session_buddy"] = package
 
     utils_package_name = "session_buddy.utils"
     if utils_package_name not in sys.modules:
         utils_package = types.ModuleType(utils_package_name)
-        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]  # type: ignore[attr-defined]
+        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]
         sys.modules[utils_package_name] = utils_package
 
     error_management = types.ModuleType("session_buddy.utils.error_management")
@@ -57,13 +57,13 @@ def _load_tool_wrapper_module():
                 f"{field_name} must be between {min_val} and {max_val}, got {value}"
             )
 
-    error_management.ToolError = ToolError  # type: ignore[attr-defined]
-    error_management.DatabaseUnavailableError = DatabaseUnavailableError  # type: ignore[attr-defined]
-    error_management.ValidationError = ValidationError  # type: ignore[attr-defined]
-    error_management._get_logger = _get_logger  # type: ignore[attr-defined]
-    error_management.validate_required = validate_required  # type: ignore[attr-defined]
-    error_management.validate_type = validate_type  # type: ignore[attr-defined]
-    error_management.validate_range = validate_range  # type: ignore[attr-defined]
+    error_management.ToolError = ToolError
+    error_management.DatabaseUnavailableError = DatabaseUnavailableError
+    error_management.ValidationError = ValidationError
+    error_management._get_logger = _get_logger
+    error_management.validate_required = validate_required
+    error_management.validate_type = validate_type
+    error_management.validate_range = validate_range
     sys.modules["session_buddy.utils.error_management"] = error_management
 
     database_tools = types.ModuleType("session_buddy.utils.database_tools")
@@ -71,7 +71,7 @@ def _load_tool_wrapper_module():
     async def require_reflection_database() -> object:
         raise DatabaseUnavailableError("unconfigured")
 
-    database_tools.require_reflection_database = require_reflection_database  # type: ignore[attr-defined]
+    database_tools.require_reflection_database = require_reflection_database
     sys.modules["session_buddy.utils.database_tools"] = database_tools
 
     messages = types.ModuleType("session_buddy.utils.messages")
@@ -110,7 +110,7 @@ def _load_tool_wrapper_module():
                 return text
             return text[: max_length - 3] + "..."
 
-    messages.ToolMessages = ToolMessages  # type: ignore[attr-defined]
+    messages.ToolMessages = ToolMessages
     sys.modules["session_buddy.utils.messages"] = messages
 
     module_path = repo_root / "session_buddy" / "utils" / "tool_wrapper.py"

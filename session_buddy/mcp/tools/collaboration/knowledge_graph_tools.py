@@ -846,7 +846,7 @@ async def _analyze_graph_connectivity_impl() -> str:
 def register_knowledge_graph_tools(mcp_server: Any) -> None:
     """Register all knowledge graph MCP tools with the server."""
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_create_entity(
         name: str,
         entity_type: str,
@@ -856,12 +856,12 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         """Create an entity (node) in the knowledge graph."""
         return await _create_entity_impl(name, entity_type, observations, properties)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_add_observation(entity_name: str, observation: str) -> str:
         """Add an observation (fact) to an existing entity."""
         return await _add_observation_impl(entity_name, observation)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_create_relation(
         from_entity: str,
         to_entity: str,
@@ -873,7 +873,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
             from_entity, to_entity, relation_type, properties
         )
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_search_entities(
         query: str,
         entity_type: str | None = None,
@@ -882,7 +882,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         """Search for entities by name or observations."""
         return await _search_entities_impl(query, entity_type, limit)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_get_entity_relationships(
         entity_name: str,
         relation_type: str | None = None,
@@ -893,7 +893,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
             entity_name, relation_type, direction
         )
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_find_path(
         from_entity: str,
         to_entity: str,
@@ -902,12 +902,12 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         """Find paths between two entities using DuckPGQ's SQL/PGQ graph queries."""
         return await _find_path_impl(from_entity, to_entity, max_depth)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_get_knowledge_graph_stats() -> str:
         """Get statistics about the knowledge graph."""
         return await _get_knowledge_graph_stats_impl()
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_extract_entities_from_context(
         context: str,
         auto_create: bool = False,
@@ -915,7 +915,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         """Extract entities from conversation context using pattern matching."""
         return await _extract_entities_from_context_impl(context, auto_create)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_batch_create_entities(
         entities: list[dict[str, Any]],
     ) -> str:
@@ -923,7 +923,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         return await _batch_create_entities_impl(entities)
 
     # Phase 2: Auto-discovery tools
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_generate_embeddings(
         entity_type: str | None = None,
         batch_size: int = 50,
@@ -932,7 +932,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
         """Generate embeddings for entities missing them."""
         return await _generate_embeddings_impl(entity_type, batch_size, overwrite)
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_discover_relationships(
         entity_type: str | None = None,
         threshold: float = 0.75,
@@ -944,7 +944,7 @@ def register_knowledge_graph_tools(mcp_server: Any) -> None:
             entity_type, threshold, limit, batch_size
         )
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_analyze_graph_connectivity() -> str:
         """Analyze graph connectivity and health metrics."""
         return await _analyze_graph_connectivity_impl()

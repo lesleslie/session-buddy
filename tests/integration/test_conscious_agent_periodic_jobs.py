@@ -246,7 +246,7 @@ async def test_periodic_job_failure_does_not_stop_loop(
     async def failing_prune(*args: object, **kwargs: object) -> int:
         raise RuntimeError("simulated provenance prune failure")
 
-    db.prune_provenance_older_than = failing_prune  # type: ignore[method-assign]
+    db.prune_provenance_older_than = failing_prune
     try:
         agent = ConsciousAgent(reflection_db=db, analysis_interval_hours=1)
         results = await agent._analyze_and_optimize()
@@ -262,7 +262,7 @@ async def test_periodic_job_failure_does_not_stop_loop(
         assert isinstance(results["causal_links_pruned"], int)
         assert isinstance(results["skills_distilled"], int)
     finally:
-        db.prune_provenance_older_than = original_prune  # type: ignore[method-assign]
+        db.prune_provenance_older_than = original_prune
 
 
 # ---------------------------------------------------------------------------
@@ -308,7 +308,7 @@ async def test_no_reflection_db_skips_periodic_jobs(
     # Make a fresh agent with reflection_db=None (deliberately
     # override the fixture's adapter).
     agent, _db = agent_with_patched_path
-    agent.reflection_db = None  # type: ignore[assignment]
+    agent.reflection_db = None
 
     results = await agent._analyze_and_optimize()
 

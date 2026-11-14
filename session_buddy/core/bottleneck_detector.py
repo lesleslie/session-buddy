@@ -705,4 +705,4 @@ def get_bottleneck_detector() -> BottleneckDetector:
     detector = depends.get_sync(BottleneckDetector)
     if detector is None:
         detector = BottleneckDetector()
-    return detector  # type: ignore[no-any-return]
+    return detector

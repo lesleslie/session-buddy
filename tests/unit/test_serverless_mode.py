@@ -1325,7 +1325,7 @@ class TestTestStorageBackendsExceptionPaths:
 
         original_is_available = ServerlessStorageAdapter.is_available
 
-        async def _selective(self):  # type: ignore[no-untyped-def]
+        async def _selective(self):
             if getattr(self, "backend", None) == "file":
                 raise RuntimeError("file backend unavailable")
             return True
@@ -1350,7 +1350,7 @@ class TestTestStorageBackendsExceptionPaths:
 
         config = {"backends": {"memory": {}, "file": {}}}
 
-        async def _always_raise(self):  # type: ignore[no-untyped-def]
+        async def _always_raise(self):
             raise RuntimeError("nope")
 
         with patch.object(

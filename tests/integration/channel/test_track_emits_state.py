@@ -36,7 +36,7 @@ def _make_server_and_tools() -> tuple[object, dict[str, object]]:
             return decorator
 
     server = MockServer()
-    ctt.register_channel_tracking_tools(server)  # type: ignore[arg-type]
+    ctt.register_channel_tracking_tools(server)
     return server, tools
 
 
@@ -62,10 +62,10 @@ def _start_kwargs(**overrides: object) -> dict[str, object]:
 async def test_track_channel_session_emits_state_on_start() -> None:
     """A start event triggers exactly one record_channel_session_state call."""
     _, tools = _make_server_and_tools()
-    track = tools["track_channel_session"]  # type: ignore[index]
+    track = tools["track_channel_session"]
 
     with patch.object(ctt, "record_channel_session_state", MagicMock()) as mock_writer:
-        result = await track(**_start_kwargs())  # type: ignore[func-returns-value]
+        result = await track(**_start_kwargs())
 
     assert result["status"] == "tracked"
     mock_writer.assert_called_once()
@@ -80,14 +80,14 @@ async def test_track_channel_session_emits_state_on_start() -> None:
 async def test_track_channel_session_emits_state_on_heartbeat() -> None:
     """A heartbeat event (after a start) triggers a state write."""
     _, tools = _make_server_and_tools()
-    track = tools["track_channel_session"]  # type: ignore[index]
+    track = tools["track_channel_session"]
 
     with patch.object(ctt, "record_channel_session_state", MagicMock()) as mock_writer:
         # Prime the store with a start
-        await track(**_start_kwargs())  # type: ignore[func-returns-value]
+        await track(**_start_kwargs())
         mock_writer.reset_mock()
 
-        result = await track(  # type: ignore[func-returns-value]
+        result = await track(
             **_start_kwargs(
                 event_id="evt-002",
                 event_type="channel_heartbeat",
@@ -102,13 +102,13 @@ async def test_track_channel_session_emits_state_on_heartbeat() -> None:
 async def test_track_channel_session_emits_state_on_end() -> None:
     """An end event (after a start) triggers a state write."""
     _, tools = _make_server_and_tools()
-    track = tools["track_channel_session"]  # type: ignore[index]
+    track = tools["track_channel_session"]
 
     with patch.object(ctt, "record_channel_session_state", MagicMock()) as mock_writer:
-        await track(**_start_kwargs())  # type: ignore[func-returns-value]
+        await track(**_start_kwargs())
         mock_writer.reset_mock()
 
-        result = await track(  # type: ignore[func-returns-value]
+        result = await track(
             **_start_kwargs(
                 event_id="evt-003",
                 event_type="channel_session_end",

@@ -396,7 +396,7 @@ if not hasattr(mcp, "get_tools"):
             return list(result.values())
         return list(result) if result is not None else []
 
-    mcp.get_tools = _get_tools  # type: ignore[attr-defined]
+    mcp.get_tools = _get_tools
 
 
 attach_otel_middleware(

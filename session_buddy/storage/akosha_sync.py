@@ -1079,7 +1079,7 @@ class HttpSyncMethod(SyncMethod):
                 result_data: dict[str, Any] = result if isinstance(result, dict) else {}
                 if "result" in result_data:
                     result_val: Any = result_data["result"]
-                    return result_val  # type: ignore[no-any-return]
+                    return result_val
                 if "error" in result_data:
                     return {"status": "failed", "error": result_data["error"]}
 

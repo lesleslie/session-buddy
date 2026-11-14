@@ -238,7 +238,7 @@ async def test_execute_passes_context_to_backend():
             async def patched(task, _orig=original):
                 return await worker.backend.execute(worker.worker_id, worker.pool_id, task)
 
-            worker._execute_task_logic = patched  # type: ignore[method-assign]
+            worker._execute_task_logic = patched
 
         await pool.execute(
             "with context", context={"model": "llama_server/qwen3.5", "system": "be terse"}

@@ -8,7 +8,7 @@ from pathlib import Path
 
 def test_quality_utils_v2_is_alias_for_quality_scoring() -> None:
     utils_package = types.ModuleType("session_buddy.utils")
-    utils_package.__path__ = []  # type: ignore[attr-defined]
+    utils_package.__path__ = []
     sys.modules["session_buddy.utils"] = utils_package
 
     quality_score_parser_path = (

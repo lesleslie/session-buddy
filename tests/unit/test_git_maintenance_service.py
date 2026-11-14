@@ -221,7 +221,7 @@ class TestGitMaintenanceService:
             context = HookContext(
                 hook_type=HookType.POST_CHECKPOINT,
                 session_id="test-session",
-                timestamp=None,  # type: ignore[arg-type]
+                timestamp=None,
                 checkpoint_data={"repository": str(tmp_git_repo)},
             )
 
@@ -423,7 +423,7 @@ class TestErrorHandling:
         context = HookContext(
             hook_type=HookType.POST_CHECKPOINT,
             session_id="test-session",
-            timestamp=None,  # type: ignore[arg-type]
+            timestamp=None,
             checkpoint_data={"repository": str(tmp_git_repo)},
         )
 

@@ -83,7 +83,7 @@ class _FakeS3Client:
 
     def put_object(self, **kwargs: object) -> None:
         self.put_calls.append(kwargs)
-        self.body_by_key[str(kwargs["Key"])] = kwargs["Body"]  # type: ignore[assignment]
+        self.body_by_key[str(kwargs["Key"])] = kwargs["Body"]
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, object]:
         self.get_calls.append((Bucket, Key))
@@ -109,8 +109,8 @@ async def test_redis_storage_happy_paths(monkeypatch: pytest.MonkeyPatch) -> Non
     fake_redis_client = _FakeAsyncRedis()
     fake_redis_package = types.ModuleType("redis")
     fake_asyncio_module = types.ModuleType("redis.asyncio")
-    fake_asyncio_module.Redis = lambda **kwargs: fake_redis_client  # type: ignore[attr-defined]
-    fake_redis_package.asyncio = fake_asyncio_module  # type: ignore[attr-defined]
+    fake_asyncio_module.Redis = lambda **kwargs: fake_redis_client
+    fake_redis_package.asyncio = fake_asyncio_module
     monkeypatch.setitem(sys.modules, "redis", fake_redis_package)
     monkeypatch.setitem(sys.modules, "redis.asyncio", fake_asyncio_module)
 
@@ -199,11 +199,11 @@ async def test_s3_storage_happy_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_boto3 = types.ModuleType("boto3")
     fake_botocore = types.ModuleType("botocore")
     fake_botocore_client = types.ModuleType("botocore.client")
-    fake_boto3.Session = lambda **kwargs: types.SimpleNamespace(  # type: ignore[attr-defined]
+    fake_boto3.Session = lambda **kwargs: types.SimpleNamespace(
         client=lambda *a, **k: fake_s3_client,
     )
-    fake_botocore_client.Config = lambda **kwargs: kwargs  # type: ignore[attr-defined]
-    fake_botocore.client = fake_botocore_client  # type: ignore[attr-defined]
+    fake_botocore_client.Config = lambda **kwargs: kwargs
+    fake_botocore.client = fake_botocore_client
     monkeypatch.setitem(sys.modules, "boto3", fake_boto3)
     monkeypatch.setitem(sys.modules, "botocore", fake_botocore)
     monkeypatch.setitem(sys.modules, "botocore.client", fake_botocore_client)
@@ -212,7 +212,7 @@ async def test_s3_storage_happy_paths(monkeypatch: pytest.MonkeyPatch) -> None:
 
     class _NaiveDateTime(datetime):
         @classmethod
-        def now(cls, tz: object = None) -> datetime:  # type: ignore[override]
+        def now(cls, tz: object = None) -> datetime:
             return datetime.now()
 
     monkeypatch.setattr("session_buddy.backends.s3_backend.datetime", _NaiveDateTime)

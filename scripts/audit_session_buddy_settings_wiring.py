@@ -117,7 +117,7 @@ def extract_schema() -> list[Field]:
     from pydantic import BaseModel
 
     from session_buddy.settings import (
-        SessionBuddySettings,  # type: ignore[import-not-found]
+        SessionBuddySettings,
     )
 
     fields: list[Field] = []

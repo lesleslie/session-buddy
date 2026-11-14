@@ -1000,7 +1000,7 @@ class TestCommandRegistration:
         """All required commands are registered with the Typer app."""
         registered = set()
         # Typer's app.registered_commands holds Callback objects
-        for callback in app.registered_commands:  # type: ignore[attr-defined]
+        for callback in app.registered_commands:
             if hasattr(callback, "name"):
                 registered.add(callback.name)
             elif hasattr(callback, "callback") and hasattr(callback.callback, "__name__"):

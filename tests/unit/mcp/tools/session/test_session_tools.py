@@ -522,7 +522,7 @@ class TestAddQualitySectionToOutput:
         # Should NOT raise; should render an error section instead.
         _add_quality_section_to_output(
             builder,
-            {"code_quality": 10.0},  # type: ignore[typeddict-item]
+            {"code_quality": 10.0},
         )
         rendered = builder.build()
         assert "Error formatting quality metrics" in rendered
@@ -1386,7 +1386,7 @@ class TestRegisterSessionTools:
 
                 return decorator
 
-        register_session_tools(_CapturingMCP())  # type: ignore[arg-type]
+        register_session_tools(_CapturingMCP())
         expected = {
             "session_buddy_start",
             "session_buddy_checkpoint",
@@ -1421,7 +1421,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Capturing())  # type: ignore[arg-type]
+        register_session_tools(_Capturing())
 
         ping_fn = captured["session_buddy_ping"]
         result = await ping_fn()
@@ -1443,7 +1443,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Fake())  # type: ignore[arg-type]
+        register_session_tools(_Fake())
         result = await captured["session_buddy_health_check"]()
         assert "MCP Server Health Check" in result
         assert "operational" in result.lower()
@@ -1460,7 +1460,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Fake())  # type: ignore[arg-type]
+        register_session_tools(_Fake())
         result = await captured["session_buddy_server_info"]()
         assert "Session-mgmt MCP Server Information" in result
         assert "running and accessible" in result
@@ -1477,7 +1477,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Fake())  # type: ignore[arg-type]
+        register_session_tools(_Fake())
 
         # Stub the impl to return a success envelope.
         async def fake_impl() -> dict[str, Any]:
@@ -1514,7 +1514,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Fake())  # type: ignore[arg-type]
+        register_session_tools(_Fake())
 
         async def fake_impl() -> dict[str, Any]:
             return {"success": False, "error": "synced-fail"}
@@ -1540,7 +1540,7 @@ class TestPingHealthServerInfo:
 
                 return decorator
 
-        register_session_tools(_Fake())  # type: ignore[arg-type]
+        register_session_tools(_Fake())
 
         async def fake_impl() -> dict[str, Any]:
             return {

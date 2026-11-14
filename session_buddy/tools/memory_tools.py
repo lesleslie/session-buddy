@@ -90,7 +90,7 @@ async def search_reflections(
     )
 
     db = await get_reflection_database()
-    return await _search_reflections(  # type: ignore[no-any-return]
+    return await _search_reflections(
         db=db,
         query=query,
         query_embedding=None,

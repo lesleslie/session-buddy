@@ -1475,7 +1475,7 @@ async def _get_failure_pattern_results(
         return []
 
     async with db:
-        return await db.search_conversations(  # type: ignore[no-any-return]
+        return await db.search_conversations(
             query="test failure error pattern",
             project=Path(working_directory).name,
             limit=limit,

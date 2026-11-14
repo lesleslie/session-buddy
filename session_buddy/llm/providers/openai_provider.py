@@ -29,7 +29,7 @@ def _ensure_openai_module() -> ModuleType:
     ``ImportError`` instead of attempting to call ``None(...)``.
     """
     if "openai" in sys.modules:
-        return sys.modules["openai"]  # type: ignore[return-value]
+        return sys.modules["openai"]
     try:
         import openai as _real_openai  # ty: ignore[import-not-found]  # noqa: F401 - side-effect: cache in sys.modules
     except ImportError:
@@ -37,7 +37,7 @@ def _ensure_openai_module() -> ModuleType:
         stub.AsyncOpenAI = None  # ty: ignore[missing-attribute]
         sys.modules["openai"] = stub
         return stub
-    return sys.modules["openai"]  # type: ignore[return-value]
+    return sys.modules["openai"]
 
 
 # Install the stub at import time so test patches can resolve the name.

@@ -282,7 +282,7 @@ async def _execute_kg_operation(
 def register_phase3_knowledge_graph_tools(mcp_server: Any) -> None:
     """Register Phase 3 knowledge graph MCP tools with the server."""
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_discover_transitive_relationships(
         max_depth: int = 3,
         min_confidence: str = "medium",
@@ -293,7 +293,7 @@ def register_phase3_knowledge_graph_tools(mcp_server: Any) -> None:
             max_depth, min_confidence, limit
         )
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_extract_pattern_relationships(
         entity_name: str,
         pattern_types: list[str] | None = None,
@@ -304,7 +304,7 @@ def register_phase3_knowledge_graph_tools(mcp_server: Any) -> None:
             entity_name, pattern_types, auto_create
         )
 
-    @mcp_server.tool()  # type: ignore[untyped-decorator]
+    @mcp_server.tool()
     async def session_buddy_get_relationship_confidence_stats() -> str:
         """Get statistics about relationship confidence distribution."""
         return await _get_relationship_confidence_stats_impl()

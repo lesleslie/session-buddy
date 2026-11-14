@@ -23,7 +23,7 @@ def register_memory_health_tools(server: t.Any) -> None:
     """
     logger = get_session_logger()
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_reflection_health(
         stale_threshold_days: int = 90,
     ) -> dict[str, t.Any]:
@@ -52,7 +52,7 @@ def register_memory_health_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve reflection health metrics",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_error_hotspots() -> dict[str, t.Any]:
         """Get error pattern and hot-spot metrics."""
         try:
@@ -77,7 +77,7 @@ def register_memory_health_tools(server: t.Any) -> None:
                 "message": "Failed to retrieve error hot-spot metrics",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_cleanup_recommendations() -> dict[str, t.Any]:
         """Get cleanup and optimization recommendations."""
         try:
@@ -117,7 +117,7 @@ def register_memory_health_tools(server: t.Any) -> None:
                 "message": "Failed to generate cleanup recommendations",
             }
 
-    @server.prompt()  # type: ignore[untyped-decorator]
+    @server.prompt()
     def memory_health_help() -> str:
         """Get help for memory health monitoring and maintenance."""
         return """# Memory Health Monitoring - Maintenance Guide

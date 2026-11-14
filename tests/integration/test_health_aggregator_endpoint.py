@@ -48,7 +48,7 @@ from session_buddy.skills_signer import (
 
 def _json_body(response: object) -> dict[str, object]:
     """Decode a Starlette ``JSONResponse.body`` into a dict."""
-    return json.loads(response.body)  # type: ignore[attr-defined]
+    return json.loads(response.body)
 
 
 def _install_signer(manifest: PubkeyManifest) -> SignerFeedState:
@@ -112,7 +112,7 @@ class TestHealthAggregatorHealthy:
     async def test_health_returns_200_when_signer_loaded(self) -> None:
         response = await so.health_check(None)
         body = _json_body(response)
-        assert response.status_code == 200  # type: ignore[attr-defined]
+        assert response.status_code == 200
         # Body status mirrors the aggregator's verdict enum.
         assert body["status"] == "healthy"
         feed = body["checks"]["skills_signer"]
@@ -164,7 +164,7 @@ class TestHealthAggregatorFailed:
     async def test_health_returns_503_when_signer_not_initialized(self) -> None:
         response = await so.health_check(None)
         body = _json_body(response)
-        assert response.status_code == 503  # type: ignore[attr-defined]
+        assert response.status_code == 503
         # Body status reflects the aggregator's failed verdict.
         assert body["status"] == "failed"
         feed = body["checks"]["skills_signer"]
@@ -219,7 +219,7 @@ class TestHealthAggregatorWarmingUp:
     async def test_health_returns_200_when_signer_alive_but_empty(self) -> None:
         response = await so.health_check(None)
         body = _json_body(response)
-        assert response.status_code == 200  # type: ignore[attr-defined]
+        assert response.status_code == 200
         # Body status mirrors the aggregator's warming_up verdict.
         assert body["status"] == "warming_up"
         feed = body["checks"]["skills_signer"]
@@ -280,7 +280,7 @@ class TestHealthAggregatorBodaiEventsDegraded:
         body = _json_body(response)
 
         # HTTP 503 — the aggregator's worst status is failed.
-        assert response.status_code == 503  # type: ignore[attr-defined]
+        assert response.status_code == 503
         assert body["status"] == "failed"
 
         # Localize the failure: signer feed is healthy, bodai_events is not.
@@ -340,7 +340,7 @@ class TestHealthAggregatorBodaiEventsHealthy:
         body = _json_body(response)
 
         # Healthy publisher + healthy signer → 200 OK.
-        assert response.status_code == 200  # type: ignore[attr-defined]
+        assert response.status_code == 200
         assert body["status"] == "healthy"
 
         bodai_feed = body["checks"]["bodai_events"]
@@ -374,7 +374,7 @@ class TestHealthAggregatorBodaiEventsAbsent:
         body = _json_body(response)
 
         # No publisher → failed feed → 503.
-        assert response.status_code == 503  # type: ignore[attr-defined]
+        assert response.status_code == 503
         bodai_feed = body["checks"]["bodai_events"]
         assert bodai_feed["ok"] is False
         assert bodai_feed["status"] == "failed"

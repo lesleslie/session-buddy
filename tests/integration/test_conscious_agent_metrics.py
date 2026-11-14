@@ -282,7 +282,7 @@ async def test_periodic_jobs_error_counter_labels_failed_job(
     async def failing_prune(*args: object, **kwargs: object) -> int:
         raise RuntimeError("simulated provenance prune failure")
 
-    db.prune_provenance_older_than = failing_prune  # type: ignore[method-assign]
+    db.prune_provenance_older_than = failing_prune
     try:
         agent = ConsciousAgent(reflection_db=db, analysis_interval_hours=1)
         results = await agent._analyze_and_optimize()
@@ -305,7 +305,7 @@ async def test_periodic_jobs_error_counter_labels_failed_job(
             f"expected at least 1 periodic_jobs_error, got {total}"
         )
     finally:
-        db.prune_provenance_older_than = original_prune  # type: ignore[method-assign]
+        db.prune_provenance_older_than = original_prune
 
 
 # ---------------------------------------------------------------------------

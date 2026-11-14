@@ -346,7 +346,7 @@ class CrackerjackOutputParser:
 
     def _get_task_from_match(self, match: Any) -> str | None:
         """Extract task name from pattern match groups."""
-        return match.group(1) or match.group(2) or match.group(3)  # type: ignore[no-any-return]
+        return match.group(1) or match.group(2) or match.group(3)
 
     def _finalize_progress_data(
         self,

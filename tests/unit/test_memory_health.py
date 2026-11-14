@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 _DUCKDB_STUB = types.ModuleType("duckdb")
-_DUCKDB_STUB.connect = lambda *_args, **_kwargs: None  # type: ignore[attr-defined]
+_DUCKDB_STUB.connect = lambda *_args, **_kwargs: None
 sys.modules.setdefault("duckdb", _DUCKDB_STUB)
 
 _MEMORY_HEALTH_PATH = (
@@ -260,8 +260,8 @@ async def test_get_cleanup_recommendations_and_close() -> None:
         unresolved_errors=7,
         recent_error_rate=3.2,
     )
-    analyzer.get_reflection_health = AsyncMock(return_value=reflection)  # type: ignore[method-assign]
-    analyzer.get_error_hotspots = AsyncMock(return_value=hotspots)  # type: ignore[method-assign]
+    analyzer.get_reflection_health = AsyncMock(return_value=reflection)
+    analyzer.get_error_hotspots = AsyncMock(return_value=hotspots)
 
     recommendations = await analyzer.get_cleanup_recommendations()
 
@@ -336,7 +336,7 @@ async def test_get_cleanup_recommendations_with_no_actions() -> None:
             last_reflection_timestamp=None,
             first_reflection_timestamp=None,
         )
-    )  # type: ignore[method-assign]
+    )
     analyzer.get_error_hotspots = AsyncMock(
         return_value=ErrorHotSpotMetrics(
             total_errors=0,
@@ -347,7 +347,7 @@ async def test_get_cleanup_recommendations_with_no_actions() -> None:
             unresolved_errors=0,
             recent_error_rate=0.0,
         )
-    )  # type: ignore[method-assign]
+    )
 
     assert await analyzer.get_cleanup_recommendations() == []
 
@@ -366,7 +366,7 @@ async def test_get_cleanup_recommendations_skips_non_recurring_error_type() -> N
             last_reflection_timestamp=None,
             first_reflection_timestamp=None,
         )
-    )  # type: ignore[method-assign]
+    )
     analyzer.get_error_hotspots = AsyncMock(
         return_value=ErrorHotSpotMetrics(
             total_errors=2,
@@ -377,6 +377,6 @@ async def test_get_cleanup_recommendations_skips_non_recurring_error_type() -> N
             unresolved_errors=0,
             recent_error_rate=0.0,
         )
-    )  # type: ignore[method-assign]
+    )
 
     assert await analyzer.get_cleanup_recommendations() == []

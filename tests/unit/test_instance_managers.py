@@ -18,19 +18,19 @@ def _load_instance_managers_module():
 
     if "session_buddy" not in sys.modules:
         package = types.ModuleType("session_buddy")
-        package.__path__ = [str(repo_root / "session_buddy")]  # type: ignore[attr-defined]
+        package.__path__ = [str(repo_root / "session_buddy")]
         sys.modules["session_buddy"] = package
 
     utils_package_name = "session_buddy.utils"
     if utils_package_name not in sys.modules:
         utils_package = types.ModuleType(utils_package_name)
-        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]  # type: ignore[attr-defined]
+        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]
         sys.modules[utils_package_name] = utils_package
 
     adapters_package_name = "session_buddy.adapters"
     if adapters_package_name not in sys.modules:
         adapters_package = types.ModuleType(adapters_package_name)
-        adapters_package.__path__ = [str(repo_root / "session_buddy" / "adapters")]  # type: ignore[attr-defined]
+        adapters_package.__path__ = [str(repo_root / "session_buddy" / "adapters")]
         sys.modules[adapters_package_name] = adapters_package
 
     module_path = repo_root / "session_buddy" / "utils" / "instance_managers.py"
@@ -68,7 +68,7 @@ async def test_get_app_monitor_registers_singleton(
 ) -> None:
     """App monitor is created once and cached through the DI container."""
     module = types.ModuleType("session_buddy.app_monitor")
-    module.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")  # type: ignore[attr-defined]
+    module.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")
 
     class DummyMonitor:
         def __init__(self, data_dir: str, project_paths: list[str]) -> None:
@@ -81,7 +81,7 @@ async def test_get_app_monitor_registers_singleton(
         ) -> None:
             self.started = True
 
-    module.ApplicationMonitor = DummyMonitor  # type: ignore[attr-defined]
+    module.ApplicationMonitor = DummyMonitor
     monkeypatch.setitem(sys.modules, "session_buddy.app_monitor", module)
     cache: dict[object, object] = {}
     monkeypatch.setattr(
@@ -111,13 +111,13 @@ async def test_get_llm_manager_uses_di_cache(
 ) -> None:
     """LLM manager is provided from DI and preserved between calls."""
     module = types.ModuleType("session_buddy.llm_providers")
-    module.__spec__ = types.SimpleNamespace(name="session_buddy.llm_providers")  # type: ignore[attr-defined]
+    module.__spec__ = types.SimpleNamespace(name="session_buddy.llm_providers")
 
     class DummyLLMManager:
         def __init__(self, config: str | None = None) -> None:
             self.config = config
 
-    module.LLMManager = DummyLLMManager  # type: ignore[attr-defined]
+    module.LLMManager = DummyLLMManager
     monkeypatch.setitem(sys.modules, "session_buddy.llm_providers", module)
     cache: dict[object, object] = {}
     monkeypatch.setattr(
@@ -207,14 +207,14 @@ async def test_get_app_monitor_creates_and_registers(
     tmp_path: Path,
 ) -> None:
     module = types.ModuleType("session_buddy.app_monitor")
-    module.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")  # type: ignore[attr-defined]
+    module.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")
 
     class DummyMonitor:
         def __init__(self, data_dir: str, project_paths: list[str]) -> None:
             self.data_dir = data_dir
             self.project_paths = project_paths
 
-    module.ApplicationMonitor = DummyMonitor  # type: ignore[attr-defined]
+    module.ApplicationMonitor = DummyMonitor
     monkeypatch.setitem(sys.modules, "session_buddy.app_monitor", module)
     monkeypatch.setattr(
         instance_managers,
@@ -245,13 +245,13 @@ async def test_get_interruption_manager_creates_singleton(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = types.ModuleType("session_buddy.interruption_manager")
-    module.__spec__ = types.SimpleNamespace(name="session_buddy.interruption_manager")  # type: ignore[attr-defined]
+    module.__spec__ = types.SimpleNamespace(name="session_buddy.interruption_manager")
 
     class DummyInterruptionManager:
         def __init__(self) -> None:
             self.started = True
 
-    module.InterruptionManager = DummyInterruptionManager  # type: ignore[attr-defined]
+    module.InterruptionManager = DummyInterruptionManager
     monkeypatch.setitem(sys.modules, "session_buddy.interruption_manager", module)
     cache: dict[object, object] = {}
     monkeypatch.setattr(
@@ -290,38 +290,38 @@ async def test_singleton_fallbacks_when_di_returns_wrong_type(
     tmp_path: Path,
 ) -> None:
     app_monitor = types.ModuleType("session_buddy.app_monitor")
-    app_monitor.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")  # type: ignore[attr-defined]
+    app_monitor.__spec__ = types.SimpleNamespace(name="session_buddy.app_monitor")
 
     class DummyMonitor:
         def __init__(self, data_dir: str, project_paths: list[str]) -> None:
             self.data_dir = data_dir
             self.project_paths = project_paths
 
-    app_monitor.ApplicationMonitor = DummyMonitor  # type: ignore[attr-defined]
+    app_monitor.ApplicationMonitor = DummyMonitor
     monkeypatch.setitem(sys.modules, "session_buddy.app_monitor", app_monitor)
 
     llm = types.ModuleType("session_buddy.llm_providers")
-    llm.__spec__ = types.SimpleNamespace(name="session_buddy.llm_providers")  # type: ignore[attr-defined]
+    llm.__spec__ = types.SimpleNamespace(name="session_buddy.llm_providers")
 
     class DummyLLMManager:
         def __init__(self, config: str | None = None) -> None:
             self.config = config
 
-    llm.LLMManager = DummyLLMManager  # type: ignore[attr-defined]
+    llm.LLMManager = DummyLLMManager
     monkeypatch.setitem(sys.modules, "session_buddy.llm_providers", llm)
 
     interruption = types.ModuleType("session_buddy.interruption_manager")
-    interruption.__spec__ = types.SimpleNamespace(name="session_buddy.interruption_manager")  # type: ignore[attr-defined]
+    interruption.__spec__ = types.SimpleNamespace(name="session_buddy.interruption_manager")
 
     class DummyInterruptionManager:
         def __init__(self) -> None:
             self.started = True
 
-    interruption.InterruptionManager = DummyInterruptionManager  # type: ignore[attr-defined]
+    interruption.InterruptionManager = DummyInterruptionManager
     monkeypatch.setitem(sys.modules, "session_buddy.interruption_manager", interruption)
 
     serverless = types.ModuleType("session_buddy.serverless_mode")
-    serverless.__spec__ = types.SimpleNamespace(name="session_buddy.serverless_mode")  # type: ignore[attr-defined]
+    serverless.__spec__ = types.SimpleNamespace(name="session_buddy.serverless_mode")
 
     class DummyStorage:
         def __init__(self, config: dict[str, Any]) -> None:
@@ -340,8 +340,8 @@ async def test_singleton_fallbacks_when_di_returns_wrong_type(
         def __init__(self, backend: DummyStorage) -> None:
             self.backend = backend
 
-    serverless.ServerlessConfigManager = DummyConfigManager  # type: ignore[attr-defined]
-    serverless.ServerlessSessionManager = DummyServerlessManager  # type: ignore[attr-defined]
+    serverless.ServerlessConfigManager = DummyConfigManager
+    serverless.ServerlessSessionManager = DummyServerlessManager
     monkeypatch.setitem(sys.modules, "session_buddy.serverless_mode", serverless)
 
     cache: dict[object, object] = {
@@ -391,12 +391,12 @@ async def test_get_reflection_database_uses_cached_adapter(
     module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
     module.__spec__ = types.SimpleNamespace(
         name="session_buddy.adapters.reflection_adapter_oneiric",
-    )  # type: ignore[attr-defined]
+    )
 
     class DummyAdapter:
         pass
 
-    module.ReflectionDatabaseAdapterOneiric = DummyAdapter  # type: ignore[attr-defined]
+    module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
         "session_buddy.adapters.reflection_adapter_oneiric",
@@ -474,12 +474,12 @@ async def test_get_reflection_database_falls_back_to_legacy_adapter(
     legacy = types.ModuleType("session_buddy.adapters.reflection_adapter")
     legacy.__spec__ = types.SimpleNamespace(
         name="session_buddy.adapters.reflection_adapter",
-    )  # type: ignore[attr-defined]
+    )
 
     class DummyLegacyAdapter:
         pass
 
-    legacy.ReflectionDatabaseAdapter = DummyLegacyAdapter  # type: ignore[attr-defined]
+    legacy.ReflectionDatabaseAdapter = DummyLegacyAdapter
     monkeypatch.setitem(sys.modules, "session_buddy.adapters.reflection_adapter", legacy)
     monkeypatch.setitem(
         sys.modules,
@@ -502,12 +502,12 @@ async def test_get_reflection_database_falls_back_after_init(
     module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
     module.__spec__ = types.SimpleNamespace(
         name="session_buddy.adapters.reflection_adapter_oneiric",
-    )  # type: ignore[attr-defined]
+    )
 
     class DummyAdapter:
         pass
 
-    module.ReflectionDatabaseAdapterOneiric = DummyAdapter  # type: ignore[attr-defined]
+    module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
         "session_buddy.adapters.reflection_adapter_oneiric",
@@ -519,7 +519,7 @@ async def test_get_reflection_database_falls_back_after_init(
     async def init_reflection_adapter() -> None:
         return None
 
-    lifecycle.init_reflection_adapter = init_reflection_adapter  # type: ignore[attr-defined]
+    lifecycle.init_reflection_adapter = init_reflection_adapter
     monkeypatch.setitem(sys.modules, "session_buddy.adapters.lifecycle", lifecycle)
     cached = DummyAdapter()
     calls = {"count": 0}
@@ -540,12 +540,12 @@ async def test_get_reflection_database_returns_none_after_init(
     module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
     module.__spec__ = types.SimpleNamespace(
         name="session_buddy.adapters.reflection_adapter_oneiric",
-    )  # type: ignore[attr-defined]
+    )
 
     class DummyAdapter:
         pass
 
-    module.ReflectionDatabaseAdapterOneiric = DummyAdapter  # type: ignore[attr-defined]
+    module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
         "session_buddy.adapters.reflection_adapter_oneiric",
@@ -557,7 +557,7 @@ async def test_get_reflection_database_returns_none_after_init(
     async def init_reflection_adapter() -> None:
         return None
 
-    lifecycle.init_reflection_adapter = init_reflection_adapter  # type: ignore[attr-defined]
+    lifecycle.init_reflection_adapter = init_reflection_adapter
     monkeypatch.setitem(sys.modules, "session_buddy.adapters.lifecycle", lifecycle)
     monkeypatch.setattr(instance_managers.depends, "get_sync", lambda _typ: object())
 
@@ -586,11 +586,11 @@ def test_iter_dependencies_collects_available_types(monkeypatch: pytest.MonkeyPa
     class DummyReflectionDatabaseAdapter:
         pass
 
-    app_monitor.ApplicationMonitor = DummyAppMonitor  # type: ignore[attr-defined]
-    llm.LLMManager = DummyLLMManager  # type: ignore[attr-defined]
-    interruption.InterruptionManager = DummyInterruptionManager  # type: ignore[attr-defined]
-    serverless.ServerlessSessionManager = DummyServerlessSessionManager  # type: ignore[attr-defined]
-    reflection.ReflectionDatabaseAdapter = DummyReflectionDatabaseAdapter  # type: ignore[attr-defined]
+    app_monitor.ApplicationMonitor = DummyAppMonitor
+    llm.LLMManager = DummyLLMManager
+    interruption.InterruptionManager = DummyInterruptionManager
+    serverless.ServerlessSessionManager = DummyServerlessSessionManager
+    reflection.ReflectionDatabaseAdapter = DummyReflectionDatabaseAdapter
 
     monkeypatch.setitem(sys.modules, "session_buddy.app_monitor", app_monitor)
     monkeypatch.setitem(sys.modules, "session_buddy.llm_providers", llm)
@@ -634,7 +634,7 @@ async def test_serverless_manager_uses_config(
 ) -> None:
     """Serverless manager resolves through DI and respects config loading."""
     module = types.ModuleType("session_buddy.serverless_mode")
-    module.__spec__ = types.SimpleNamespace(name="session_buddy.serverless_mode")  # type: ignore[attr-defined]
+    module.__spec__ = types.SimpleNamespace(name="session_buddy.serverless_mode")
 
     class DummyStorage:
         def __init__(self, config: dict[str, Any]) -> None:
@@ -665,8 +665,8 @@ async def test_serverless_manager_uses_config(
         ) -> str:
             return "session-id"
 
-    module.ServerlessConfigManager = DummyConfigManager  # type: ignore[attr-defined]
-    module.ServerlessSessionManager = DummyServerlessManager  # type: ignore[attr-defined]
+    module.ServerlessConfigManager = DummyConfigManager
+    module.ServerlessSessionManager = DummyServerlessManager
     monkeypatch.setitem(sys.modules, "session_buddy.serverless_mode", module)
     cache: dict[object, object] = {}
     monkeypatch.setattr(

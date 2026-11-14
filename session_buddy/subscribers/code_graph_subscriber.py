@@ -137,9 +137,9 @@ def _normalize_call_edges(edges: list[Any]) -> list[tuple[str, str, str]]:
     call_edges: list[tuple[str, str, str]] = []
     for edge in edges:
         if isinstance(edge, dict):
-            source: str = edge.get("source", edge.get("from", ""))  # type: ignore[assignment]
-            target: str = edge.get("target", edge.get("to", ""))  # type: ignore[assignment]
-            edge_type: str = edge.get("type", edge.get("relation", "calls"))  # type: ignore[assignment]
+            source: str = edge.get("source", edge.get("from", ""))
+            target: str = edge.get("target", edge.get("to", ""))
+            edge_type: str = edge.get("type", edge.get("relation", "calls"))
             call_edges.append((source, target, edge_type))
         elif isinstance(edge, (list, tuple)) and len(edge) >= 2:
             edge_type = edge[2] if len(edge) > 2 else "calls"
@@ -227,8 +227,8 @@ def _collect_dependents(
     callers_of: dict[str, list[str]] = {}
     for edge in edges:
         if isinstance(edge, dict):
-            source: str = edge.get("source", edge.get("from", ""))  # type: ignore[assignment]
-            target: str = edge.get("target", edge.get("to", ""))  # type: ignore[assignment]
+            source: str = edge.get("source", edge.get("from", ""))
+            target: str = edge.get("target", edge.get("to", ""))
         elif isinstance(edge, (list, tuple)) and len(edge) >= 2:
             source, target = str(edge[0]), str(edge[1])
         else:
@@ -292,7 +292,7 @@ def _collect_dependents(
 def _register_code_graph_storage_tool(mcp: Any) -> None:
     """Register code graph storage tool."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_store_code_graph_from_mahavishnu(
         repo_path: str,
         commit_hash: str,
@@ -452,7 +452,7 @@ def _query_code_graphs_list(
 def _register_code_graph_retrieval_tool(mcp: Any) -> None:
     """Register code graph retrieval tool."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_get_code_graph(
         repo_path: str,
         commit_hash: str,
@@ -515,7 +515,7 @@ def _register_code_graph_retrieval_tool(mcp: Any) -> None:
 def _register_code_graph_list_tool(mcp: Any) -> None:
     """Register code graph listing tool."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_list_code_graphs(
         repo_path: str | None = None,
         limit: int = 100,
@@ -571,7 +571,7 @@ def _register_code_graph_list_tool(mcp: Any) -> None:
 def _register_code_call_chain_tool(mcp: Any) -> None:
     """Register the code_call_chain query tool."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_code_call_chain(
         symbol_name: str,
         direction: str = "both",
@@ -674,7 +674,7 @@ def _register_code_call_chain_tool(mcp: Any) -> None:
 def _register_code_impact_analysis_tool(mcp: Any) -> None:
     """Register the code_impact_analysis query tool."""
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_code_impact_analysis(
         symbol_name: str,
         repo_path: str | None = None,

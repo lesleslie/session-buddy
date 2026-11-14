@@ -324,7 +324,7 @@ class MemoryGuardAdapter:
 
     def _load_policy(self, path: Path) -> None:
         try:
-            import yaml  # type: ignore[import-untyped]
+            import yaml
 
             with path.open() as f:
                 policy = yaml.safe_load(f)

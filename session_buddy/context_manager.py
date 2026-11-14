@@ -508,7 +508,7 @@ class AutoContextLoader:
                     tz=UTC,
                 )
             if utc_now() - cached_time < timedelta(seconds=self.cache_timeout):
-                return cached_result  # type: ignore[no-any-return]
+                return cached_result
 
         # Get all conversations from database
         relevant_conversations = []

@@ -560,7 +560,7 @@ class TestRegisterServerlessTools:
 
     def test_registers_all_tools(self) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
         expected = [
             "session_buddy_create_serverless_session",
             "session_buddy_get_serverless_session",
@@ -577,7 +577,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_create_serverless_session_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -596,7 +596,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_delete_serverless_session_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -611,7 +611,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_get_serverless_session_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -626,7 +626,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_list_serverless_sessions_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -641,7 +641,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_cleanup_serverless_sessions_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -654,7 +654,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_tool_returns_error_when_manager_unavailable(self) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -670,7 +670,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_update_serverless_session_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -688,7 +688,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_test_serverless_storage_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",
@@ -702,7 +702,7 @@ class TestRegisterServerlessTools:
     @pytest.mark.asyncio
     async def test_configure_serverless_storage_tool(self, mock_manager) -> None:
         server, tools = self._make_mock_server()
-        register_serverless_tools(server)  # type: ignore[arg-type]
+        register_serverless_tools(server)
 
         with patch(
             "session_buddy.mcp.tools.infrastructure.serverless_tools._require_serverless_manager",

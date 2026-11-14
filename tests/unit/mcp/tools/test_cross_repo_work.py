@@ -144,7 +144,7 @@ async def test_multi_repo_atomic_rollback(tmp_path: Path) -> None:
             raise RuntimeError("simulated storage failure")
         return original_read_dedup_write(c, incoming)
 
-    mp._read_dedup_write = _failing_read_dedup_write  # type: ignore[method-assign]
+    mp._read_dedup_write = _failing_read_dedup_write
 
     result = await store_cross_repo_work(
         request=request, merge_primitive=mp,

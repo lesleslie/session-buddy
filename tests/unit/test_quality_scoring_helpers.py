@@ -17,12 +17,12 @@ def _load_quality_scoring_module():
         package = types.ModuleType(package_name)
         package.__path__ = [
             str(Path(__file__).resolve().parents[2] / "session_buddy" / "utils"),
-        ]  # type: ignore[attr-defined]
+        ]
         sys.modules[package_name] = package
 
     parser_module = types.ModuleType("session_buddy.utils.quality_score_parser")
-    parser_module._extract_quality_scores = lambda *args, **kwargs: []  # type: ignore[attr-defined]
-    parser_module._generate_quality_trend_recommendations = (  # type: ignore[attr-defined]
+    parser_module._extract_quality_scores = lambda *args, **kwargs: []
+    parser_module._generate_quality_trend_recommendations = (
         lambda *args, **kwargs: []
     )
     sys.modules["session_buddy.utils.quality_score_parser"] = parser_module
@@ -32,7 +32,7 @@ def _load_quality_scoring_module():
     async def get_quality_metrics_history(*args, **kwargs):
         return []
 
-    crackerjack_module.get_quality_metrics_history = get_quality_metrics_history  # type: ignore[attr-defined]
+    crackerjack_module.get_quality_metrics_history = get_quality_metrics_history
     sys.modules["session_buddy.crackerjack_integration"] = crackerjack_module
 
     module_path = (
@@ -92,11 +92,11 @@ def test_coverage_readers_and_fallback_metrics(tmp_path: Path) -> None:
     import coverage as coverage_module
 
     original_coverage = coverage_module.Coverage
-    coverage_module.Coverage = FakeCoverage  # type: ignore[assignment]
+    coverage_module.Coverage = FakeCoverage
     try:
         assert qs._read_coverage_dotfile(tmp_path) == 73.25
     finally:
-        coverage_module.Coverage = original_coverage  # type: ignore[assignment]
+        coverage_module.Coverage = original_coverage
 
     assert qs._create_fallback_metrics() == {
         "code_coverage": None,
@@ -535,11 +535,11 @@ async def test_coverage_readers_and_metric_fallback_edges(
     import coverage as coverage_module
 
     original_coverage = coverage_module.Coverage
-    coverage_module.Coverage = BrokenCoverage  # type: ignore[assignment]
+    coverage_module.Coverage = BrokenCoverage
     try:
         assert qs._read_coverage_dotfile(tmp_path) == 0
     finally:
-        coverage_module.Coverage = original_coverage  # type: ignore[assignment]
+        coverage_module.Coverage = original_coverage
 
     qs._metrics_cache.clear()
     monkeypatch.setattr(qs, "CRACKERJACK_AVAILABLE", True)

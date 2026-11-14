@@ -549,7 +549,7 @@ def test_safe_error_message_falls_back_to_http_unknown() -> None:
         def status_code(self) -> int:
             raise RuntimeError("simulated property failure")
 
-    exc.response = _BoomResponse()  # type: ignore[assignment]
+    exc.response = _BoomResponse()
     msg = safe_error_message("forward failed:", exc)
     assert msg.startswith("forward failed:")
     assert "(HTTP ?)" in msg

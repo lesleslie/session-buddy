@@ -72,7 +72,7 @@ class TestInitializeFallsBack:
         # Patch Path so its .exists() returns False for the patterns file
         original_exists = Path.exists
 
-        def fake_exists(self: Path) -> bool:  # type: ignore[override]
+        def fake_exists(self: Path) -> bool:
             if self == fake_path or self.name == "intent_patterns.yaml":
                 return False
             return original_exists(self)
@@ -95,7 +95,7 @@ class TestInitializeFallsBack:
         detector = IntentDetector()
         original_exists = Path.exists
 
-        def fake_exists(self: Path) -> bool:  # type: ignore[override]
+        def fake_exists(self: Path) -> bool:
             if self.name == "intent_patterns.yaml":
                 return False
             return original_exists(self)

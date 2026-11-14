@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 _UTILS_PACKAGE = types.ModuleType("session_buddy.utils")
-_UTILS_PACKAGE.__path__ = []  # type: ignore[attr-defined]
+_UTILS_PACKAGE.__path__ = []
 sys.modules.setdefault("session_buddy.utils", _UTILS_PACKAGE)
 
 _LOGGING_STUB = types.ModuleType("session_buddy.utils.logging")
@@ -220,7 +220,7 @@ def test_return_connection_logs_excess_close_error(
     def boom_close() -> None:
         raise RuntimeError("close boom")
 
-    conn.close = boom_close  # type: ignore[method-assign]
+    conn.close = boom_close
 
     pool.return_connection(conn)
 
@@ -234,7 +234,7 @@ async def test_get_async_connection_returns_and_recycles(
 ) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection()
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
 
     async with pool.get_async_connection() as acquired:
         assert acquired is conn
@@ -267,7 +267,7 @@ async def test_get_async_connection_logs_and_reraises(
 async def test_execute_query_uses_parameters(fake_duckdb: None, tmp_path: Path) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection(results=[(1,), (2,)])
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
 
     result = await pool.execute_query("SELECT * FROM t WHERE id = ?", (5,))
 
@@ -281,7 +281,7 @@ async def test_execute_query_logs_errors(
 ) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection()
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
     logger = MagicMock()
     logger.exception = MagicMock()
     monkeypatch.setattr(database_pool, "_get_logger", lambda: logger)
@@ -289,7 +289,7 @@ async def test_execute_query_logs_errors(
     def boom_execute(query: str, parameters: object | None = None) -> FakeCursor:
         raise RuntimeError("query boom")
 
-    conn.execute = boom_execute  # type: ignore[method-assign]
+    conn.execute = boom_execute
 
     with pytest.raises(RuntimeError, match="query boom"):
         await pool.execute_query("SELECT 1")
@@ -303,7 +303,7 @@ async def test_execute_query_logs_errors(
 async def test_execute_query_without_parameters(fake_duckdb: None, tmp_path: Path) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection(results=[("row",)])
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
 
     result = await pool.execute_query("SELECT 1")
 
@@ -315,7 +315,7 @@ async def test_execute_query_without_parameters(fake_duckdb: None, tmp_path: Pat
 async def test_execute_many(fake_duckdb: None, tmp_path: Path) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection(results=[("ok",)])
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
 
     result = await pool.execute_many("INSERT INTO t VALUES (?)", [(1,), (2,)])
 
@@ -332,7 +332,7 @@ async def test_execute_many_logs_errors(
 ) -> None:
     pool = database_pool.DatabaseConnectionPool(str(tmp_path / "db.duckdb"))
     conn = FakeConnection()
-    pool._create_connection = lambda: conn  # type: ignore[method-assign]
+    pool._create_connection = lambda: conn
     logger = MagicMock()
     logger.exception = MagicMock()
     monkeypatch.setattr(database_pool, "_get_logger", lambda: logger)
@@ -342,7 +342,7 @@ async def test_execute_many_logs_errors(
             raise RuntimeError("batch boom")
         return FakeCursor([("ok",)])
 
-    conn.execute = boom_execute  # type: ignore[method-assign]
+    conn.execute = boom_execute
 
     with pytest.raises(RuntimeError, match="batch boom"):
         await pool.execute_many("INSERT INTO t VALUES (?)", [(1,), (2,)])
@@ -398,8 +398,8 @@ def test_close_all_logs_errors_and_shuts_down_executor(
     def boom_close() -> None:
         raise RuntimeError("close boom")
 
-    pooled.close = boom_close  # type: ignore[method-assign]
-    active.close = boom_close  # type: ignore[method-assign]
+    pooled.close = boom_close
+    active.close = boom_close
 
     pool.close_all()
 

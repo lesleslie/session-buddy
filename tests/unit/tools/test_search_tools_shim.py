@@ -126,7 +126,7 @@ async def test_quick_search_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     stub = AsyncMock(return_value="<quick>")
     monkeypatch.setattr(search_tools, "_quick_search_impl", stub)
 
-    await search_tools.quick_search("Q")  # type: ignore[call-arg]
+    await search_tools.quick_search("Q")
 
     stub.assert_awaited_once_with("Q", None, 0.7, 5)
 
@@ -178,7 +178,7 @@ async def test_search_by_concept_defaults(monkeypatch: pytest.MonkeyPatch) -> No
     stub = AsyncMock(return_value="<concept>")
     monkeypatch.setattr(search_tools, "_search_by_concept_impl", stub)
 
-    await search_tools.search_by_concept("refactor")  # type: ignore[call-arg]
+    await search_tools.search_by_concept("refactor")
 
     stub.assert_awaited_once_with("refactor", True, 10, None)
 
@@ -225,7 +225,7 @@ async def test_search_code_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     stub = AsyncMock(return_value="<code>")
     monkeypatch.setattr(search_tools, "_search_code_impl", stub)
 
-    await search_tools.search_code("async def")  # type: ignore[call-arg]
+    await search_tools.search_code("async def")
 
     stub.assert_awaited_once_with("async def", None, 10, None)
 

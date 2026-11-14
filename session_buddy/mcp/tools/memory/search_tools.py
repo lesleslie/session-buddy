@@ -1374,7 +1374,7 @@ def _register_core_search_tools(mcp: Any) -> None:
 
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy__optimize_search_results(
         results: list[dict[str, Any]],
         optimize_tokens: bool,
@@ -1402,7 +1402,7 @@ def _register_core_search_tools(mcp: Any) -> None:
             results, optimize_tokens, max_tokens, query
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_store_reflection(
         content: str, tags: list[str] | str | None = None
     ) -> str:
@@ -1410,7 +1410,7 @@ def _register_core_search_tools(mcp: Any) -> None:
         parsed_tags = _parse_tags_parameter(tags)
         return await _store_reflection_impl(content, parsed_tags)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_quick_search(
         query: str, project: str | None = None, min_score: float = 0.7, limit: int = 5
     ) -> str:
@@ -1435,7 +1435,7 @@ def _register_core_search_tools(mcp: Any) -> None:
         # but the underlying implementation may not use this parameter directly
         return await _quick_search_impl(query, project, min_score)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_summary(
         query: str, project: str | None = None, min_score: float = 0.7
     ) -> str:
@@ -1455,7 +1455,7 @@ def _register_core_search_tools(mcp: Any) -> None:
         """
         return await _search_summary_impl(query, project, min_score)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_get_more_results(
         query: str, offset: int = 3, limit: int = 3, project: str | None = None
     ) -> str:
@@ -1514,7 +1514,7 @@ def _register_indexed_search_tools(mcp: Any) -> None:
     the parent's branch count under the 15-branch pylint ceiling (C901).
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_file(
         file_path: str, limit: int = 10, project: str | None = None
     ) -> str:
@@ -1533,7 +1533,7 @@ def _register_indexed_search_tools(mcp: Any) -> None:
         """
         return await _search_by_file_impl(file_path, limit, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_concept(
         concept: str,
         include_files: bool = True,
@@ -1558,7 +1558,7 @@ def _register_indexed_search_tools(mcp: Any) -> None:
         """
         return await _search_by_concept_impl(concept, include_files, limit, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_by_source(
         query: str,
         source_type: str | None = None,
@@ -1573,7 +1573,7 @@ def _register_indexed_search_tools(mcp: Any) -> None:
         """
         return await _search_by_source_impl(query, source_type, project, limit)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_memory_lineage(memory_id: str) -> str:
         """Return the provenance chain for a memory, oldest-first.
 
@@ -1593,7 +1593,7 @@ def _register_peer_and_temporal_tools(mcp: Any) -> None:
     the parent's branch count under the 15-branch pylint ceiling (C901).
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_peer_context(
         peer_id: str,
         project_id: str,
@@ -1615,7 +1615,7 @@ def _register_peer_and_temporal_tools(mcp: Any) -> None:
             peer_id, project_id, target_peer_id, recent_limit
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_update_peer_model(
         peer_id: str,
         project_id: str,
@@ -1635,7 +1635,7 @@ def _register_peer_and_temporal_tools(mcp: Any) -> None:
         """
         return await _update_peer_model_impl(peer_id, project_id, model)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_causal_chain(start_id: str, max_depth: int = 3) -> str:
         """BFS-walk the causal graph from ``start_id``.
 
@@ -1649,7 +1649,7 @@ def _register_peer_and_temporal_tools(mcp: Any) -> None:
         """
         return await _causal_chain_impl(start_id, max_depth)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_session_learning_report(
         session_id: str, window_hours: int = 24
     ) -> dict[str, Any]:
@@ -1675,7 +1675,7 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
     the parent's branch count under the 15-branch pylint ceiling (C901).
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_distill_skills_now(
         evidence_threshold: int = 3, model: str = "heuristic"
     ) -> str:
@@ -1691,7 +1691,7 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
         """
         return await _distill_skills_now_impl(evidence_threshold, model)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_distilled_skills(
         query: str = "", limit: int = 5
     ) -> str:
@@ -1704,7 +1704,7 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
         """
         return await _search_distilled_skills_impl(query, limit)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_reset_reflection_database() -> str:
         """Verify that the reflection database connection is usable.
 
@@ -1715,7 +1715,7 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
         """
         return await _reset_reflection_database_impl()
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_reflection_stats() -> str:
         """Report counts and metadata about the reflection database.
 
@@ -1736,7 +1736,7 @@ def _register_code_and_error_search_tools(mcp: Any) -> None:
     the parent's branch count under the 15-branch pylint ceiling (C901).
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_code(
         query: str,
         pattern_type: str | None = None,
@@ -1757,7 +1757,7 @@ def _register_code_and_error_search_tools(mcp: Any) -> None:
         # Implements: REQ-MCPTD-001
         return await _search_code_impl(query, pattern_type, limit, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_errors(
         query: str,
         error_type: str | None = None,
@@ -1782,7 +1782,7 @@ def _register_code_and_error_search_tools(mcp: Any) -> None:
         """
         return await _search_errors_impl(query, error_type, limit, project)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_search_temporal(
         time_expression: str,
         query: str | None = None,
@@ -1818,7 +1818,7 @@ def _register_distilled_skill_health_tool(mcp: Any) -> None:
     ``skill_coverage_report`` is its only known consumer.
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_distilled_skill_health(
         threshold_days: int = 90,
         crackerjack_skill_names: list[str] | str | None = None,
@@ -1862,7 +1862,7 @@ def _register_progressive_search_tools(mcp: Any) -> None:
 
     """
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_progressive_search(
         query: str,
         project: str | None = None,
@@ -1876,7 +1876,7 @@ def _register_progressive_search_tools(mcp: Any) -> None:
             query, project, min_score, max_results, max_tiers, enable_early_stop
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_configure_tiers(
         categories_min_score: float | None = None,
         categories_max_results: int | None = None,
@@ -1903,7 +1903,7 @@ def _register_progressive_search_tools(mcp: Any) -> None:
             sufficiency_high_quality_threshold,
         )
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def session_buddy_tier_stats() -> dict[str, Any]:
         """Get progressive search tier statistics and current configuration.
 

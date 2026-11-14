@@ -425,7 +425,7 @@ class TestFormatAutoStoreSummary:
 
         decision = AutoStoreDecision(
             should_store=True,
-            reason=WeirdReason(),  # type: ignore[arg-type]
+            reason=WeirdReason(),
             metadata={},
         )
         msg = format_auto_store_summary(decision)

@@ -21,10 +21,10 @@ def _load_module(name: str, path: Path) -> types.ModuleType:
 repo_root = Path(__file__).resolve().parents[2]
 
 session_buddy_pkg = sys.modules.setdefault("session_buddy", types.ModuleType("session_buddy"))
-session_buddy_pkg.__path__ = [str(repo_root / "session_buddy")]  # type: ignore[attr-defined]
+session_buddy_pkg.__path__ = [str(repo_root / "session_buddy")]
 
 utils_pkg = sys.modules.setdefault("session_buddy.utils", types.ModuleType("session_buddy.utils"))
-utils_pkg.__path__ = [str(repo_root / "session_buddy" / "utils")]  # type: ignore[attr-defined]
+utils_pkg.__path__ = [str(repo_root / "session_buddy" / "utils")]
 
 git_worktrees = _load_module(
     "session_buddy.utils.git_worktrees",

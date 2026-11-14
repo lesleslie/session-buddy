@@ -139,7 +139,7 @@ def _stub_wait_until_idle(detector: SubagentDetector, *, returns: bool) -> None:
     ) -> bool:
         return returns
 
-    detector.wait_until_idle = _fake_wait_until_idle  # type: ignore[method-assign]
+    detector.wait_until_idle = _fake_wait_until_idle
 
 
 ForwardRecorder = Callable[[CheckpointResult], Awaitable[None]]
@@ -280,7 +280,7 @@ async def test_drain_with_no_markers_is_noop(workspace_with_repo: Path) -> None:
 
     # Drain iterates over an empty list — there is nothing to consume.
     async def _build(_marker_working_dir: Path) -> CheckpointOrchestrator:
-        return None  # type: ignore[return-value]
+        return None
 
     for marker in pending_mod.PENDING_DIR.glob("*.json"):
         await consume_pending_marker(marker, build_orchestrator=_build)

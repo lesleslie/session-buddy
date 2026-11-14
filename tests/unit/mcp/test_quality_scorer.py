@@ -227,7 +227,7 @@ class TestResolveTrustedOperations:
     ) -> None:
         # Module has ``permissions_manager`` but it has no ``trusted_operations``.
         mod = ModuleType("session_buddy.mcp.server")
-        mod.permissions_manager = object()  # type: ignore[attr-defined]
+        mod.permissions_manager = object()
         monkeypatch.setitem(sys.modules, "session_buddy.mcp.server", mod)
         assert MCPQualityScorer._resolve_trusted_operations() is None
 

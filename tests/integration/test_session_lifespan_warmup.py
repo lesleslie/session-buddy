@@ -133,7 +133,7 @@ async def test_session_lifespan_installs_bodai_events_publisher() -> None:
         publisher.last_updated_timestamp = None
         publisher.enabled = True
         publisher._init_ok = True
-        publisher.init = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        publisher.init = AsyncMock(return_value=None)
         return publisher
 
     publisher_factory_patch = MagicMock(

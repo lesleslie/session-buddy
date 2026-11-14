@@ -384,7 +384,7 @@ class TestUploadDatabase:
         async def always_exists(*args, **kwargs):
             return True
 
-        cloud_sync_instance._file_exists_with_checksum = always_exists  # type: ignore[method-assign]
+        cloud_sync_instance._file_exists_with_checksum = always_exists
 
         result = await cloud_sync_instance._upload_database(
             db_path=cloud_sync_instance.reflection_db_path,

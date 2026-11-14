@@ -143,7 +143,7 @@ def _check_list_len(
 def _dump_json(value: Any) -> str:
     """Serialize ``value`` to JSON, falling back to ``str`` for unsupported types."""
     if hasattr(value, "model_dump"):
-        return value.model_dump_json()  # type: ignore[attr-defined]
+        return value.model_dump_json()
     return json.dumps(value, default=str)
 
 

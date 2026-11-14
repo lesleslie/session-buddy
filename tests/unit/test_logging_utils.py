@@ -39,8 +39,8 @@ _LOGGING_MODULE_SPEC.loader.exec_module(_LOGGING_MODULE)
 
 if "session_buddy.utils" not in sys.modules:
     _utils_package = types.ModuleType("session_buddy.utils")
-    _utils_package.__path__ = []  # type: ignore[attr-defined]
-    _utils_package.logging = _LOGGING_MODULE  # type: ignore[attr-defined]
+    _utils_package.__path__ = []
+    _utils_package.logging = _LOGGING_MODULE
     sys.modules["session_buddy.utils"] = _utils_package
 else:
     setattr(sys.modules["session_buddy.utils"], "logging", _LOGGING_MODULE)

@@ -1609,7 +1609,7 @@ async def test_tasks_update_content_round_trips_through_reflection_db(
         captured["tags"] = tags
         captured["metadata"] = metadata
 
-    tasks_tools._update_reflection = spy  # type: ignore[assignment]
+    tasks_tools._update_reflection = spy
     try:
         with (
             patch.object(tasks_tools, "store_reflection", new=_t5_store_reflection_mock()),
@@ -1661,7 +1661,7 @@ async def test_tasks_update_content_round_trips_through_reflection_db(
             f"captured.tags={captured.get('tags')!r}"
         )
     finally:
-        tasks_tools._update_reflection = original_update_reflection  # type: ignore[assignment]
+        tasks_tools._update_reflection = original_update_reflection
 
 
 # ===========================================================================

@@ -134,7 +134,7 @@ def test_hook_elapsed_uses_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> N
         )
 
     # Wire the hook in directly into the private registry.
-    manager._hooks[HookType.POST_CHECKPOINT] = [hook]  # type: ignore[attr-defined]
+    manager._hooks[HookType.POST_CHECKPOINT] = [hook]
 
     import asyncio
 

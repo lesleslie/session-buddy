@@ -30,7 +30,7 @@ def _load_git_worktrees_module() -> types.ModuleType:
     package_name = "session_buddy"
     if package_name not in sys.modules:
         package = types.ModuleType(package_name)
-        package.__path__ = [str(repo_root / "session_buddy")]  # type: ignore[attr-defined]
+        package.__path__ = [str(repo_root / "session_buddy")]
         sys.modules[package_name] = package
     else:
         package = sys.modules[package_name]
@@ -38,7 +38,7 @@ def _load_git_worktrees_module() -> types.ModuleType:
     utils_package_name = "session_buddy.utils"
     if utils_package_name not in sys.modules:
         utils_package = types.ModuleType(utils_package_name)
-        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]  # type: ignore[attr-defined]
+        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]
         sys.modules[utils_package_name] = utils_package
     else:
         utils_package = sys.modules[utils_package_name]
@@ -281,7 +281,7 @@ class FakeFastMCP:
                 return False
 
             def __call__(self, func: object) -> object:
-                outer_self.tools[func.__name__] = func  # type: ignore[attr-defined]
+                outer_self.tools[func.__name__] = func
                 return func
 
         return _Decor()
@@ -307,7 +307,7 @@ def _import_register_worktree_tools() -> object:
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return module.register_worktree_tools  # type: ignore[no-any-return]
+    return module.register_worktree_tools
 
 
 class TestRegisterWorktreeTools:
@@ -364,7 +364,7 @@ class TestRegisterWorktreeTools:
         mcp = FakeFastMCP()
         register_fn(mcp)
 
-        list_fn = mcp.tools["session_buddy_list_worktrees"]  # type: ignore[attr-defined]
+        list_fn = mcp.tools["session_buddy_list_worktrees"]
         result = await list_fn(repository_path=str(tmp_path))
         payload = json.loads(result)
         assert payload["success"] is True
@@ -383,7 +383,7 @@ class TestRegisterWorktreeTools:
         register_fn = _import_register_worktree_tools()
         mcp = FakeFastMCP()
         register_fn(mcp)
-        list_fn = mcp.tools["session_buddy_list_worktrees"]  # type: ignore[attr-defined]
+        list_fn = mcp.tools["session_buddy_list_worktrees"]
         result = await list_fn(repository_path="/nonexistent/path/that/does/not/exist")
         payload = json.loads(result)
         # Should return success=False with a clear error rather than raising
@@ -472,11 +472,11 @@ class TestTimeoutConstants:
 
         # Patch via the module's imported subprocess reference
         original = git_worktrees.subprocess.run
-        git_worktrees.subprocess.run = spy_run  # type: ignore[assignment]
+        git_worktrees.subprocess.run = spy_run
         try:
             ok, info = remove_worktree(tmp_repo, str(wt_path), force=False)
         finally:
-            git_worktrees.subprocess.run = original  # type: ignore[assignment]
+            git_worktrees.subprocess.run = original
 
         assert ok is True, info
         assert observed.get("timeout") == git_worktrees.TIMEOUT_WORKTREE_OPS, (

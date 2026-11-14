@@ -378,7 +378,7 @@ class SessionMetrics:
             self.registry.unregister(collector)
 
         # Reinitialize all metrics
-        self.__init__(registry=self.registry)  # type: ignore[misc]
+        self.__init__(registry=self.registry)
 
         self.logger.debug("All metrics cleared")
 

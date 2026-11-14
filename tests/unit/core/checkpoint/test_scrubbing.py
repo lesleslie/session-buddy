@@ -109,7 +109,7 @@ def test_safe_transient_info_with_malformed_httpx_error_does_not_crash() -> None
     fall through to the bare {"type": "..."} shape.
     """
     exc = _make_leaky_httpx_error()
-    exc.request = None  # type: ignore[assignment]
+    exc.request = None
 
     info = safe_transient_info(exc)
     assert "type" in info
@@ -180,7 +180,7 @@ def test_safe_error_message_handles_broken_response_attribute() -> None:
         def status_code(self) -> int:
             raise RuntimeError("simulated property failure")
 
-    exc.response = _BoomResponse()  # type: ignore[assignment]
+    exc.response = _BoomResponse()
     msg = safe_error_message("forward failed:", exc)
     assert msg.startswith("forward failed:")
     assert "HTTPStatusError" in msg
@@ -255,7 +255,7 @@ async def test_auto_checkpoint_loop_tick_error_does_not_leak_str_exc(
     monkeypatch.setattr(loop_mod, "_log", cap)
 
     orch = MagicMock(spec=CheckpointOrchestrator)
-    orch.run_checkpoint = AsyncMock(  # type: ignore[method-assign]
+    orch.run_checkpoint = AsyncMock(
         side_effect=RuntimeError(SENTINEL_EXC_MSG),
     )
     loop = loop_mod.AutoCheckpointLoop(
@@ -293,11 +293,11 @@ async def test_pending_consume_failed_does_not_leak_str_exc(
 
     save_pending(PendingCheckpoint(working_dir=tmp_path, reason="subagent_idle_timeout"))
 
-    async def failing_consume(_marker):  # type: ignore[no-untyped-def]
+    async def failing_consume(_marker):
         raise RuntimeError(SENTINEL_EXC_MSG)
 
     orch = MagicMock(spec=CheckpointOrchestrator)
-    orch.run_checkpoint = AsyncMock()  # type: ignore[method-assign]
+    orch.run_checkpoint = AsyncMock()
     loop = loop_mod.AutoCheckpointLoop(
         interval_s=0.05, working_dir_resolver=lambda: tmp_path,
         orch_factory=lambda _d: orch, pending_consume_fn=failing_consume,
@@ -330,13 +330,13 @@ def test_subagent_signal_read_failed_does_not_leak_str_exc(
     cap = _CaptureLogger()
     monkeypatch.setattr(det_mod, "_log", cap)
 
-    src = LockfileSignalSource(tmp_path / "x.lock")  # type: ignore[arg-type]
+    src = LockfileSignalSource(tmp_path / "x.lock")
 
     class _BoomPath:
         def exists(self) -> bool:
             raise OSError(SENTINEL_EXC_MSG)
 
-    src._path = _BoomPath()  # type: ignore[assignment]
+    src._path = _BoomPath()
     assert src.read() is True  # fail open
 
     read_calls = [c for c in cap.calls if c[0] == "subagent_signal_read_failed"]
@@ -356,7 +356,7 @@ def test_subagent_signal_write_failed_does_not_leak_str_exc(
     cap = _CaptureLogger()
     monkeypatch.setattr(det_mod, "_log", cap)
 
-    src = LockfileSignalSource(tmp_path / "x.lock")  # type: ignore[arg-type]
+    src = LockfileSignalSource(tmp_path / "x.lock")
 
     class _BoomParent:
         def mkdir(self, parents: bool = False, exist_ok: bool = False) -> None:
@@ -370,7 +370,7 @@ def test_subagent_signal_write_failed_does_not_leak_str_exc(
 
     boom = _BoomPath()
     boom.parent = _BoomParent()
-    src._path = boom  # type: ignore[assignment]
+    src._path = boom
     src.write(active=True)
     src.write(active=False)
 
@@ -398,7 +398,7 @@ def test_subagent_detector_is_active_failed_does_not_leak_str_exc(
         def write(self, active: bool) -> None:
             pass
 
-    detector = SubagentDetector(tmp_path, _ExplodingSignal())  # type: ignore[arg-type]
+    detector = SubagentDetector(tmp_path, _ExplodingSignal())
     assert detector.is_active() is True
 
     is_active = [

@@ -415,7 +415,7 @@ class GCSStorageOneiric:
             if callable(cleanup):
                 result = cleanup()
                 if asyncio.iscoroutine(result):
-                    await result  # type: ignore[arg-type]
+                    await result
         self._initialized = False
 
     async def upload(self, bucket: str, path: str, data: bytes) -> None:

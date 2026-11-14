@@ -172,13 +172,13 @@ def test_capture_skips_untracked_path_that_does_not_exist(tmp_path: Path) -> Non
             return False
         return real_is_file(self)
 
-    snap_mod.Path.is_file = racing_is_file  # type: ignore[assignment]
+    snap_mod.Path.is_file = racing_is_file
     try:
         snap = SnapshotMechanism(repo, tmp_path / "snaps").capture(label="race")
         # Capture still completes; raced.py is not in the patch.
         assert snap.path.exists()
     finally:
-        snap_mod.Path.is_file = real_is_file  # type: ignore[assignment]
+        snap_mod.Path.is_file = real_is_file
 
 
 @pytest.mark.unit

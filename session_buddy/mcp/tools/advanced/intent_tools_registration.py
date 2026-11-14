@@ -244,7 +244,7 @@ def register_intent_detection_tools(server: Any) -> None:
         server: MCP server instance (duck-typed: must expose ``tool()``).
     """
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_detect_intent(
         user_message: str, confidence_threshold: float = 0.7
     ) -> dict[str, Any]:
@@ -255,7 +255,7 @@ def register_intent_detection_tools(server: Any) -> None:
             logger.exception("Intent detection failed")
             return _format_intent_error(str(e))
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_intent_suggestions(
         user_message: str, limit: int = 5
     ) -> dict[str, Any]:
@@ -266,7 +266,7 @@ def register_intent_detection_tools(server: Any) -> None:
             logger.exception("Intent suggestions failed")
             return _format_suggestions_error(str(e))
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_list_supported_intents() -> dict[str, Any]:
         """List all supported intent patterns and their tools."""
         try:

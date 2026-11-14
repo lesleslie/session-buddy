@@ -188,8 +188,8 @@ class AkoshaSyncConfig:
                 raw.pop("enable_compression", None)
             if raw.get("enable_deduplication") is True:
                 raw.pop("enable_deduplication", None)
-            return raw  # type: ignore[no-any-return]
-        return super().__getattribute__(name)  # type: ignore[no-any-return]
+            return raw
+        return super().__getattribute__(name)
 
     # ==========================================================================
     # Computed Properties

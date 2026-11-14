@@ -40,7 +40,7 @@ except ImportError:
             super().__init__()
 
     # Create stub for Observer when watchdog is not available
-    class Observer:  # type: ignore[no-redef]
+    class Observer:
         def __init__(self) -> None:
             pass
 

@@ -48,13 +48,13 @@ def _count_access_rows(db: object) -> int:
     table directly so the assertion does not depend on the adapter
     growing a public accessor.
     """
-    row = db.conn.execute("SELECT COUNT(*) FROM memory_access_log").fetchone()  # type: ignore[attr-defined]
+    row = db.conn.execute("SELECT COUNT(*) FROM memory_access_log").fetchone()
     return int(row[0])
 
 
 def _column_exists(db: object, table: str, column: str) -> bool:
     """Return True if ``table`` has a column named ``column``."""
-    rows = db.conn.execute(  # type: ignore[attr-defined]
+    rows = db.conn.execute(
         "SELECT 1 FROM duckdb_columns() WHERE table_name = ? AND column_name = ?",
         [table, column],
     ).fetchall()
@@ -91,7 +91,7 @@ async def test_search_writes_to_memory_access_log(
     # that hits nothing has no memory to point at), but we do require
     # access_type = 'search' and a query_text equal to the input.
     if _column_exists(db, "memory_access_log", "query_text"):
-        row = db.conn.execute(  # type: ignore[attr-defined]
+        row = db.conn.execute(
             "SELECT access_type, query_text FROM memory_access_log"
         ).fetchone()
         assert row is not None

@@ -29,7 +29,7 @@ def _ensure_anthropic_module() -> ModuleType:
     to raise ``ImportError`` instead of attempting to call ``None(...)``.
     """
     if "anthropic" in sys.modules:
-        return sys.modules["anthropic"]  # type: ignore[return-value]
+        return sys.modules["anthropic"]
     try:
         import anthropic as _real_anthropic  # noqa: F401 - side-effect: cache in sys.modules  # ty: ignore[import-not-found]
     except ImportError:
@@ -37,7 +37,7 @@ def _ensure_anthropic_module() -> ModuleType:
         stub.AsyncAnthropic = None  # ty: ignore[missing-attribute]
         sys.modules["anthropic"] = stub
         return stub
-    return sys.modules["anthropic"]  # type: ignore[return-value]
+    return sys.modules["anthropic"]
 
 
 # Install the stub at import time so test patches can resolve the name.

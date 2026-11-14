@@ -106,7 +106,7 @@ def reset_di() -> None:
         "session_buddy.core.session_manager.SessionLifecycleManager",
         "session_buddy.mcp.session_tracker.SessionTracker",
     ):
-        depends._instances.pop(key, None)  # type: ignore[attr-defined]
+        depends._instances.pop(key, None)
 
 
 @pytest.fixture
@@ -399,7 +399,7 @@ def test_get_session_manager_returns_existing_when_registered(
         assert manager is sentinel
     finally:
         # Clean up so we don't leak the sentinel into other tests
-        depends._instances.pop(  # type: ignore[attr-defined]
+        depends._instances.pop(
             "session_buddy.core.session_manager.SessionLifecycleManager",
             None,
         )
@@ -465,11 +465,11 @@ def test_get_session_tracker_returns_existing_when_registered(
 
     sentinel = SimpleNamespace(name="sentinel-tracker")
     try:
-        depends.set(mod.SessionTracker, sentinel)  # type: ignore[arg-type]
+        depends.set(mod.SessionTracker, sentinel)
         tracker = mod._get_session_tracker()  # noqa: SLF001
         assert tracker is sentinel
     finally:
-        depends._instances.pop(  # type: ignore[attr-defined]
+        depends._instances.pop(
             "session_buddy.mcp.session_tracker.SessionTracker",
             None,
         )

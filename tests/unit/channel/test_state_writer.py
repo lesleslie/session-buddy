@@ -88,7 +88,7 @@ def test_record_validates_payload_post_phase5() -> None:
             channel_id="C-INVALID",
             sender_id="U-INVALID",
             last_event_at=datetime(2026, 8, 10, 12, 5, 0, tzinfo=UTC),
-            metadata="this should be a dict not a str",  # type: ignore[arg-type]
+            metadata="this should be a dict not a str",
         )
 
 

@@ -283,4 +283,4 @@ class TestFrozenDataclass:
     def test_cannot_set_cloud_bucket(self) -> None:
         cfg = AkoshaSyncConfig()
         with pytest.raises(Exception):  # FrozenInstanceError
-            cfg.cloud_bucket = "new"  # type: ignore[misc]
+            cfg.cloud_bucket = "new"

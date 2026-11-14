@@ -42,7 +42,7 @@ try:
     WATCHDOG_AVAILABLE = True
 except ImportError:
     WATCHDOG_AVAILABLE = False
-    Observer: Any = object  # type: ignore[assignment,misc]
+    Observer: Any = object
 
 from session_buddy.paths import state_dir
 from session_buddy.utils.time import utc_now

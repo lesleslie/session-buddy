@@ -16,7 +16,7 @@ def _ensure_package(name: str, path: Path) -> types.ModuleType:
     module = sys.modules.get(name)
     if module is None:
         module = types.ModuleType(name)
-        module.__path__ = [str(path)]  # type: ignore[attr-defined]
+        module.__path__ = [str(path)]
         sys.modules[name] = module
     return module
 

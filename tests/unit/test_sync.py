@@ -1144,11 +1144,11 @@ class TestSyncAllInstancesFunction:
         # akosha is an optional dependency; create a stub module so the
         # lazy import inside sync_all_instances() succeeds.
         akosha_pkg = types.ModuleType("akosha")
-        akosha_pkg.__path__ = []  # type: ignore[attr-defined]
+        akosha_pkg.__path__ = []
         akosha_processing = types.ModuleType("akosha.processing")
-        akosha_processing.__path__ = []  # type: ignore[attr-defined]
+        akosha_processing.__path__ = []
         akosha_embeddings = types.ModuleType("akosha.processing.embeddings")
-        akosha_embeddings.EmbeddingService = MagicMock()  # type: ignore[attr-defined]
+        akosha_embeddings.EmbeddingService = MagicMock()
 
         with patch.dict(
             sys.modules,

@@ -26,7 +26,7 @@ try:
     import duckdb
 except Exception:  # pragma: no cover - import fallback for broken wheels
     class _DuckDBUnavailable:
-        class DuckDBPyConnection:  # type: ignore[empty-body]
+        class DuckDBPyConnection:
             pass
 
         def connect(self, *args: Any, **kwargs: Any) -> Any:

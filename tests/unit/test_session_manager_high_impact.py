@@ -38,11 +38,11 @@ def _install_reflection_utils(
     reason: str = "recommended",
 ) -> None:
     fake_reflection_utils = types.ModuleType("session_buddy.utils.reflection_utils")
-    fake_reflection_utils.should_auto_store_checkpoint = lambda **kwargs: SimpleNamespace(  # type: ignore[attr-defined]
+    fake_reflection_utils.should_auto_store_checkpoint = lambda **kwargs: SimpleNamespace(
         should_store=should_store,
         reason=SimpleNamespace(value=reason),
     )
-    fake_reflection_utils.format_auto_store_summary = lambda decision: "auto-store summary"  # type: ignore[attr-defined]
+    fake_reflection_utils.format_auto_store_summary = lambda decision: "auto-store summary"
     monkeypatch.setitem(sys.modules, "session_buddy.utils.reflection_utils", fake_reflection_utils)
 
 
@@ -70,9 +70,9 @@ def test_initialize_templates_handles_jinja_import_failure(
     def raising_environment(*args, **kwargs):
         raise RuntimeError("jinja unavailable")
 
-    fake_jinja2.Environment = raising_environment  # type: ignore[attr-defined]
-    fake_jinja2.FileSystemLoader = lambda *args, **kwargs: object()  # type: ignore[attr-defined]
-    fake_jinja2.select_autoescape = lambda *args, **kwargs: object()  # type: ignore[attr-defined]
+    fake_jinja2.Environment = raising_environment
+    fake_jinja2.FileSystemLoader = lambda *args, **kwargs: object()
+    fake_jinja2.select_autoescape = lambda *args, **kwargs: object()
     monkeypatch.setitem(sys.modules, "jinja2", fake_jinja2)
 
     manager = SessionLifecycleManager(
@@ -92,13 +92,13 @@ async def test_calculate_quality_score_delegates_project_dir_as_string(
 ) -> None:
     expected = {"total_score": 91, "breakdown": {}, "recommendations": []}
     fake_server = types.ModuleType("session_buddy.server")
-    fake_server.calculate_quality_score = AsyncMock(return_value=expected)  # type: ignore[attr-defined]
+    fake_server.calculate_quality_score = AsyncMock(return_value=expected)
     monkeypatch.setitem(sys.modules, "session_buddy.server", fake_server)
 
     result = await manager.calculate_quality_score(project_dir=tmp_path)
 
     assert result == expected
-    fake_server.calculate_quality_score.assert_awaited_once_with(project_dir=str(tmp_path))  # type: ignore[attr-defined]
+    fake_server.calculate_quality_score.assert_awaited_once_with(project_dir=str(tmp_path))
 
 
 @pytest.mark.asyncio
@@ -108,13 +108,13 @@ async def test_calculate_quality_score_uses_none_when_project_dir_missing(
 ) -> None:
     expected = {"total_score": 77, "breakdown": {}, "recommendations": []}
     fake_server = types.ModuleType("session_buddy.server")
-    fake_server.calculate_quality_score = AsyncMock(return_value=expected)  # type: ignore[attr-defined]
+    fake_server.calculate_quality_score = AsyncMock(return_value=expected)
     monkeypatch.setitem(sys.modules, "session_buddy.server", fake_server)
 
     result = await manager.calculate_quality_score()
 
     assert result == expected
-    fake_server.calculate_quality_score.assert_awaited_once_with(project_dir=None)  # type: ignore[attr-defined]
+    fake_server.calculate_quality_score.assert_awaited_once_with(project_dir=None)
 
 
 @pytest.mark.asyncio
@@ -432,11 +432,11 @@ async def test_checkpoint_session_success(
     monkeypatch.setattr("session_buddy.di.get_sync_typed", Mock(return_value=fake_hooks_manager))
 
     fake_reflection_utils = types.ModuleType("session_buddy.utils.reflection_utils")
-    fake_reflection_utils.should_auto_store_checkpoint = lambda **kwargs: SimpleNamespace(  # type: ignore[attr-defined]
+    fake_reflection_utils.should_auto_store_checkpoint = lambda **kwargs: SimpleNamespace(
         should_store=True,
         reason=SimpleNamespace(value="recommended"),
     )
-    fake_reflection_utils.format_auto_store_summary = lambda decision: "auto-store summary"  # type: ignore[attr-defined]
+    fake_reflection_utils.format_auto_store_summary = lambda decision: "auto-store summary"
     monkeypatch.setitem(sys.modules, "session_buddy.utils.reflection_utils", fake_reflection_utils)
 
     manager.perform_quality_assessment = AsyncMock(
@@ -910,7 +910,7 @@ async def test_analyze_project_context_handles_read_and_glob_failures(
     tmp_path: Path,
 ) -> None:
     fake_settings_module = types.ModuleType("session_buddy.settings")
-    fake_settings_module.SessionMgmtSettings = lambda: disabled_settings  # type: ignore[attr-defined]
+    fake_settings_module.SessionMgmtSettings = lambda: disabled_settings
     monkeypatch.setitem(sys.modules, "session_buddy.settings", fake_settings_module)
 
     manager.current_project = "demo"
@@ -1155,7 +1155,7 @@ async def test_schedule_git_maintenance_covers_settings_and_gc_paths(
         ),
     )
     fake_settings_module = types.ModuleType("session_buddy.settings")
-    fake_settings_module.get_settings = lambda: settings  # type: ignore[attr-defined]
+    fake_settings_module.get_settings = lambda: settings
     monkeypatch.setitem(sys.modules, "session_buddy.settings", fake_settings_module)
 
     git_gc = Mock(return_value=(True, "scheduled"))
@@ -1222,12 +1222,12 @@ async def test_store_conversation_checkpoint_if_enabled_covers_modes(
         auto_store_conversations_on_session_end=True,
     )
     fake_settings_module = types.ModuleType("session_buddy.settings")
-    fake_settings_module.get_settings = lambda: settings  # type: ignore[attr-defined]
+    fake_settings_module.get_settings = lambda: settings
     monkeypatch.setitem(sys.modules, "session_buddy.settings", fake_settings_module)
 
     store = AsyncMock(return_value={"success": True, "conversation_id": "conv-9"})
     fake_storage_module = types.ModuleType("session_buddy.core.conversation_storage")
-    fake_storage_module.store_conversation_checkpoint = store  # type: ignore[attr-defined]
+    fake_storage_module.store_conversation_checkpoint = store
     monkeypatch.setitem(
         sys.modules, "session_buddy.core.conversation_storage", fake_storage_module
     )

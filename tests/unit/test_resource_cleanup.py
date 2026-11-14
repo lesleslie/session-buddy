@@ -1546,7 +1546,7 @@ class TestCleanupHttpClientsCoverageGap:
         # Use plain object so we can attach .client dynamically without
         # running into Python class-scope NameError issues.
         adapter = type("FakeAdapter", (), {})()
-        adapter.client = client  # type: ignore[attr-defined] dynamically attached
+        adapter.client = client  # dynamically attached
 
         with (
             patch(

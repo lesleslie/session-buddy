@@ -54,10 +54,10 @@ def _load_hooks_module():
         async def record_error_event(self, **kwargs):
             return "chain-1"
 
-    causal_module.ErrorEvent = ErrorEvent  # type: ignore[attr-defined]
-    causal_module.FixAttempt = FixAttempt  # type: ignore[attr-defined]
-    causal_module.CausalChain = CausalChain  # type: ignore[attr-defined]
-    causal_module.CausalChainTracker = CausalChainTracker  # type: ignore[attr-defined]
+    causal_module.ErrorEvent = ErrorEvent
+    causal_module.FixAttempt = FixAttempt
+    causal_module.CausalChain = CausalChain
+    causal_module.CausalChainTracker = CausalChainTracker
     sys.modules["session_buddy.core.causal_chains"] = causal_module
 
     intelligence_module = types.ModuleType("session_buddy.core.intelligence")
@@ -92,13 +92,13 @@ def _load_hooks_module():
             self.pattern_type = pattern_type
             self.success_rate = success_rate
 
-    intelligence_module.IntelligenceEngine = IntelligenceEngine  # type: ignore[attr-defined]
-    intelligence_module.LearnedSkill = LearnedSkill  # type: ignore[attr-defined]
-    intelligence_module.PatternInstance = PatternInstance  # type: ignore[attr-defined]
-    intelligence_module.WorkflowSuggestion = WorkflowSuggestion  # type: ignore[attr-defined]
-    intelligence_module.safe_json_parse = lambda x: (True, None)  # type: ignore[attr-defined]
-    intelligence_module._get_default_value = lambda *args, **kwargs: None  # type: ignore[attr-defined]
-    intelligence_module._validate_json_result = lambda *args, **kwargs: None  # type: ignore[attr-defined]
+    intelligence_module.IntelligenceEngine = IntelligenceEngine
+    intelligence_module.LearnedSkill = LearnedSkill
+    intelligence_module.PatternInstance = PatternInstance
+    intelligence_module.WorkflowSuggestion = WorkflowSuggestion
+    intelligence_module.safe_json_parse = lambda x: (True, None)
+    intelligence_module._get_default_value = lambda *args, **kwargs: None
+    intelligence_module._validate_json_result = lambda *args, **kwargs: None
     sys.modules["session_buddy.core.intelligence"] = intelligence_module
 
     workflow_metrics_module = types.ModuleType("session_buddy.core.workflow_metrics")
@@ -120,9 +120,9 @@ def _load_hooks_module():
             self.session_id = session_id
             self.quality_score = quality_score
 
-    workflow_metrics_module.Engine = Engine  # type: ignore[attr-defined]
-    workflow_metrics_module.WorkflowMetrics = WorkflowMetrics  # type: ignore[attr-defined]
-    workflow_metrics_module.get_workflow_metrics_engine = lambda: Engine()  # type: ignore[attr-defined]
+    workflow_metrics_module.Engine = Engine
+    workflow_metrics_module.WorkflowMetrics = WorkflowMetrics
+    workflow_metrics_module.get_workflow_metrics_engine = lambda: Engine()
     sys.modules["session_buddy.core.workflow_metrics"] = workflow_metrics_module
 
     module_path = (

@@ -183,7 +183,7 @@ class TestParseEventTimestamp:
     def test_non_string_returns_now(self) -> None:
         """Non-string input (None / int) returns ``datetime.now(UTC)``."""
         before = datetime.now(UTC)
-        result = _parse_event_timestamp(None)  # type: ignore[arg-type]
+        result = _parse_event_timestamp(None)
         after = datetime.now(UTC)
         assert before <= result <= after
 

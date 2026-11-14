@@ -254,7 +254,7 @@ class TestGetAndReturnConnection:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         pool = _make_pool(tmp_path, monkeypatch, max_connections=2)
-        pool.return_connection(None)  # type: ignore[arg-type]
+        pool.return_connection(None)
         assert pool.get_stats()["active_connections"] == 0
 
     def test_return_when_pool_already_full_closes_excess(

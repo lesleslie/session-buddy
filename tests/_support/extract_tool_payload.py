@@ -30,7 +30,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from fastmcp.tools import CallToolResult  # type: ignore[import-not-found]
+    from fastmcp.tools import CallToolResult
 
 
 def _extract_tool_payload(result: Any) -> str:

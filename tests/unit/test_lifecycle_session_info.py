@@ -123,7 +123,7 @@ class TestSessionInfo:
     def test_frozen_dataclass_rejects_mutation(self) -> None:
         info = SessionInfo(session_id="x")
         with pytest.raises((AttributeError, Exception)):
-            info.session_id = "y"  # type: ignore[misc]
+            info.session_id = "y"
 
     def test_equality_via_dataclass(self) -> None:
         a = SessionInfo(session_id="abc", quality_score="90")
@@ -334,7 +334,7 @@ class TestFindLatestHandoffFile:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # Replace Path.exists with a raising version to exercise the except clause
-        def _raise(self: Path) -> bool:  # type: ignore[no-redef]
+        def _raise(self: Path) -> bool:
             raise OSError("boom")
 
         monkeypatch.setattr(Path, "exists", _raise)
@@ -408,7 +408,7 @@ class TestReadFileSafely:
         target = tmp_path / "data.txt"
         target.write_text("data", encoding="utf-8")
 
-        def _boom_open(self: Path, *args: object, **kwargs: object):  # type: ignore[no-redef]
+        def _boom_open(self: Path, *args: object, **kwargs: object):
             raise OSError("disk error")
 
         monkeypatch.setattr(Path, "open", _boom_open)

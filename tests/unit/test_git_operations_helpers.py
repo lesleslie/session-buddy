@@ -13,24 +13,24 @@ def _load_git_operations_module():
     package_name = "session_buddy.utils"
     if package_name not in sys.modules:
         package = types.ModuleType(package_name)
-        package.__path__ = []  # type: ignore[attr-defined]
+        package.__path__ = []
         sys.modules[package_name] = package
 
     git_worktrees = types.ModuleType("session_buddy.utils.git_worktrees")
-    git_worktrees.WorktreeInfo = object  # type: ignore[attr-defined]
-    git_worktrees._validate_prune_delay = lambda value: (True, "")  # type: ignore[attr-defined]
-    git_worktrees.create_checkpoint_commit = lambda *args, **kwargs: (True, "hash", [])  # type: ignore[attr-defined]
-    git_worktrees.create_commit = lambda *args, **kwargs: (True, "hash")  # type: ignore[attr-defined]
-    git_worktrees.get_git_status = lambda *args, **kwargs: ([], [])  # type: ignore[attr-defined]
-    git_worktrees.get_staged_files = lambda *args, **kwargs: []  # type: ignore[attr-defined]
-    git_worktrees.get_worktree_info = lambda *args, **kwargs: None  # type: ignore[attr-defined]
-    git_worktrees.is_git_operation_in_progress = lambda *args, **kwargs: False  # type: ignore[attr-defined]
-    git_worktrees.is_git_repository = lambda *args, **kwargs: True  # type: ignore[attr-defined]
-    git_worktrees.is_git_worktree = lambda *args, **kwargs: False  # type: ignore[attr-defined]
-    git_worktrees.list_worktrees = lambda *args, **kwargs: []  # type: ignore[attr-defined]
-    git_worktrees.get_git_root = lambda *args, **kwargs: None  # type: ignore[attr-defined]
-    git_worktrees.schedule_automatic_git_gc = lambda *args, **kwargs: (True, "scheduled")  # type: ignore[attr-defined]
-    git_worktrees.stage_files = lambda *args, **kwargs: True  # type: ignore[attr-defined]
+    git_worktrees.WorktreeInfo = object
+    git_worktrees._validate_prune_delay = lambda value: (True, "")
+    git_worktrees.create_checkpoint_commit = lambda *args, **kwargs: (True, "hash", [])
+    git_worktrees.create_commit = lambda *args, **kwargs: (True, "hash")
+    git_worktrees.get_git_status = lambda *args, **kwargs: ([], [])
+    git_worktrees.get_staged_files = lambda *args, **kwargs: []
+    git_worktrees.get_worktree_info = lambda *args, **kwargs: None
+    git_worktrees.is_git_operation_in_progress = lambda *args, **kwargs: False
+    git_worktrees.is_git_repository = lambda *args, **kwargs: True
+    git_worktrees.is_git_worktree = lambda *args, **kwargs: False
+    git_worktrees.list_worktrees = lambda *args, **kwargs: []
+    git_worktrees.get_git_root = lambda *args, **kwargs: None
+    git_worktrees.schedule_automatic_git_gc = lambda *args, **kwargs: (True, "scheduled")
+    git_worktrees.stage_files = lambda *args, **kwargs: True
     sys.modules["session_buddy.utils.git_worktrees"] = git_worktrees
 
     module_path = (

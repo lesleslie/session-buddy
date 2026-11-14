@@ -100,7 +100,7 @@ def reset_di() -> None:
         "session_buddy.core.session_manager.SessionLifecycleManager",
         "session_buddy.mcp.session_tracker.SessionTracker",
     ):
-        depends._instances.pop(key, None)  # type: ignore[attr-defined]
+        depends._instances.pop(key, None)
 
 
 @pytest.fixture
@@ -406,7 +406,7 @@ class TestGetSessionManager:
             depends.set(mod.SessionLifecycleManager, sentinel)
             assert mod._get_session_manager() is sentinel  # noqa: SLF001
         finally:
-            depends._instances.pop(  # type: ignore[attr-defined]
+            depends._instances.pop(
                 "session_buddy.core.session_manager.SessionLifecycleManager",
                 None,
             )
@@ -450,10 +450,10 @@ class TestGetSessionTracker:
 
         sentinel = SimpleNamespace(name="sentinel-tracker")
         try:
-            depends.set(mod.SessionTracker, sentinel)  # type: ignore[arg-type]
+            depends.set(mod.SessionTracker, sentinel)
             assert mod._get_session_tracker() is sentinel  # noqa: SLF001
         finally:
-            depends._instances.pop(  # type: ignore[attr-defined]
+            depends._instances.pop(
                 "session_buddy.mcp.session_tracker.SessionTracker",
                 None,
             )

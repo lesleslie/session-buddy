@@ -13,12 +13,12 @@ def _load_quality_scoring_module():
         package = types.ModuleType(package_name)
         package.__path__ = [
             str(Path(__file__).resolve().parents[2] / "session_buddy" / "utils"),
-        ]  # type: ignore[attr-defined]
+        ]
         sys.modules[package_name] = package
 
     parser_module = types.ModuleType("session_buddy.utils.quality_score_parser")
-    parser_module._extract_quality_scores = lambda *args, **kwargs: []  # type: ignore[attr-defined]
-    parser_module._generate_quality_trend_recommendations = (  # type: ignore[attr-defined]
+    parser_module._extract_quality_scores = lambda *args, **kwargs: []
+    parser_module._generate_quality_trend_recommendations = (
         lambda *args, **kwargs: []
     )
     sys.modules["session_buddy.utils.quality_score_parser"] = parser_module
@@ -28,7 +28,7 @@ def _load_quality_scoring_module():
     async def get_quality_metrics_history(*args, **kwargs):
         return []
 
-    crackerjack_module.get_quality_metrics_history = get_quality_metrics_history  # type: ignore[attr-defined]
+    crackerjack_module.get_quality_metrics_history = get_quality_metrics_history
     sys.modules["session_buddy.crackerjack_integration"] = crackerjack_module
 
     module_path = (

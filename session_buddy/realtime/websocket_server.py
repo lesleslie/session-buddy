@@ -127,7 +127,7 @@ class RealTimeMetricsServer:
         # Initialize subscription to all skills
         websocket.subscription_skill = None  # ty: ignore[missing-attribute]
         logger.info(
-            f"Client registered: {websocket.remote_address}, "  # type: ignore[attr-defined]
+            f"Client registered: {websocket.remote_address}, "
             f"total clients: {len(self.clients)}"
         )
 
@@ -142,7 +142,7 @@ class RealTimeMetricsServer:
         """
         self.clients.discard(websocket)
         logger.info(
-            f"Client unregistered: {websocket.remote_address}, "  # type: ignore[attr-defined]
+            f"Client unregistered: {websocket.remote_address}, "
             f"remaining clients: {len(self.clients)}"
         )
 
@@ -191,7 +191,7 @@ class RealTimeMetricsServer:
         try:
             # Wait for authentication message
             auth_message = await asyncio.wait_for(
-                websocket.recv(),  # type: ignore[attr-defined]
+                websocket.recv(),
                 timeout=5.0,
             )
 
@@ -207,22 +207,22 @@ class RealTimeMetricsServer:
 
             if payload:
                 logger.info(
-                    f"Client authenticated: {websocket.remote_address}, "  # type: ignore[attr-defined]
+                    f"Client authenticated: {websocket.remote_address}, "
                     f"user={payload.get('user_id')}"
                 )
                 return payload
             else:
                 logger.warning(
-                    f"Authentication failed: Invalid token from {websocket.remote_address}"  # type: ignore[attr-defined]
+                    f"Authentication failed: Invalid token from {websocket.remote_address}"
                 )
                 return None
 
         except TimeoutError:
-            logger.warning(f"Authentication timeout: {websocket.remote_address}")  # type: ignore[attr-defined]
+            logger.warning(f"Authentication timeout: {websocket.remote_address}")
             return None
         except json.JSONDecodeError:
             logger.warning(
-                f"Authentication failed: Invalid JSON from {websocket.remote_address}"  # type: ignore[attr-defined]
+                f"Authentication failed: Invalid JSON from {websocket.remote_address}"
             )
             return None
         except Exception:
@@ -282,7 +282,7 @@ class RealTimeMetricsServer:
                             )
                             if client_subscription:
                                 # Client subscribed to specific skill
-                                top_skills_list = message["data"]["top_skills"]  # type: ignore[index]
+                                top_skills_list = message["data"]["top_skills"]
                                 skill_data = [
                                     s
                                     for s in top_skills_list
@@ -294,14 +294,14 @@ class RealTimeMetricsServer:
                                         "top_skills": skill_data,
                                         "anomalies": [],
                                     }
-                                    await client.send(json.dumps(filtered_message))  # type: ignore[attr-defined]
+                                    await client.send(json.dumps(filtered_message))
                             else:
                                 # Client subscribed to all skills
-                                await client.send(json.dumps(message))  # type: ignore[attr-defined]
+                                await client.send(json.dumps(message))
 
                         except ConnectionClosed:
                             logger.debug(
-                                f"Client disconnected: {client.remote_address}"  # type: ignore[attr-defined]
+                                f"Client disconnected: {client.remote_address}"
                             )
                             disconnected.add(client)
                         except Exception:
@@ -393,11 +393,11 @@ class RealTimeMetricsServer:
             elif msg_type == "unsubscribe":
                 websocket.subscription_skill = None  # ty: ignore[missing-attribute]
                 logger.info(
-                    f"Client {websocket.remote_address} unsubscribed from all skills"  # type: ignore[attr-defined]
+                    f"Client {websocket.remote_address} unsubscribed from all skills"
                 )
 
             elif msg_type == "ping":
-                await websocket.send(json.dumps({"type": "pong"}))  # type: ignore[attr-defined]
+                await websocket.send(json.dumps({"type": "pong"}))
 
             else:
                 logger.warning(f"Unknown message type: {msg_type}")
@@ -422,13 +422,13 @@ class RealTimeMetricsServer:
         websocket.subscription_skill = skill_name  # ty: ignore[missing-attribute]
         if skill_name:
             logger.info(
-                f"Client {websocket.remote_address} subscribed to skill: {skill_name}"  # type: ignore[attr-defined]
+                f"Client {websocket.remote_address} subscribed to skill: {skill_name}"
             )
         else:
-            logger.info(f"Client {websocket.remote_address} subscribed to all skills")  # type: ignore[attr-defined]
+            logger.info(f"Client {websocket.remote_address} subscribed to all skills")
 
         # Send confirmation
-        await websocket.send(  # type: ignore[attr-defined]
+        await websocket.send(
             json.dumps(
                 {
                     "type": "subscription_confirmed",
@@ -467,12 +467,12 @@ class RealTimeMetricsServer:
 
         self.register_client(websocket)
 
-        user_id = user.get("user_id") if user else "anonymous"  # type: ignore[union-attr]
-        logger.info(f"Client connected: {websocket.remote_address} (user: {user_id})")  # type: ignore[attr-defined]
+        user_id = user.get("user_id") if user else "anonymous"
+        logger.info(f"Client connected: {websocket.remote_address} (user: {user_id})")
 
         try:
             # Send welcome message
-            await websocket.send(  # type: ignore[attr-defined]
+            await websocket.send(
                 json.dumps(
                     {
                         "type": "connected",
@@ -490,7 +490,7 @@ class RealTimeMetricsServer:
                 await self.handle_client_message(websocket, message)
 
         except ConnectionClosed:
-            logger.info(f"Client disconnected: {websocket.remote_address}")  # type: ignore[attr-defined]
+            logger.info(f"Client disconnected: {websocket.remote_address}")
         except Exception:
             logger.exception("Error in client handler")
         finally:
@@ -558,7 +558,7 @@ class RealTimeMetricsServer:
 
         # Close all client connections
         for client in list(self.clients):
-            await client.close()  # type: ignore[attr-defined]
+            await client.close()
         self.clients.clear()
 
         # Close storage

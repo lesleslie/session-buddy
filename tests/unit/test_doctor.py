@@ -541,7 +541,7 @@ class TestCheckClaudeHooksConfig:
         # Path() to return our temp file.
         real_Path = doctor.Path
 
-        class _FakePath(real_Path):  # type: ignore[misc]
+        class _FakePath(real_Path):
             def __new__(cls, *args: Any, **kwargs: Any) -> Any:
                 if str(args[0]) == "/Users/les/.claude/settings.local.json":
                     return real_Path(real_settings)
@@ -560,7 +560,7 @@ class TestCheckClaudeHooksConfig:
 
         real_Path = doctor.Path
 
-        class _FakePath(real_Path):  # type: ignore[misc]
+        class _FakePath(real_Path):
             def __new__(cls, *args: Any, **kwargs: Any) -> Any:
                 if str(args[0]) == "/Users/les/.claude/settings.local.json":
                     return real_Path(real_settings)
@@ -594,7 +594,7 @@ class TestCheckClaudeHooksConfig:
         )
         real_Path = doctor.Path
 
-        class _FakePath(real_Path):  # type: ignore[misc]
+        class _FakePath(real_Path):
             def __new__(cls, *args: Any, **kwargs: Any) -> Any:
                 if str(args[0]) == "/Users/les/.claude/settings.local.json":
                     return real_Path(real_settings)
@@ -613,7 +613,7 @@ class TestCheckClaudeHooksConfig:
         real_settings.write_text("{not-json")
         real_Path = doctor.Path
 
-        class _FakePath(real_Path):  # type: ignore[misc]
+        class _FakePath(real_Path):
             def __new__(cls, *args: Any, **kwargs: Any) -> Any:
                 if str(args[0]) == "/Users/les/.claude/settings.local.json":
                     return real_Path(real_settings)
@@ -631,7 +631,7 @@ class TestCheckClaudeHooksConfig:
         real_settings.write_text(json.dumps([1, 2, 3]))
         real_Path = doctor.Path
 
-        class _FakePath(real_Path):  # type: ignore[misc]
+        class _FakePath(real_Path):
             def __new__(cls, *args: Any, **kwargs: Any) -> Any:
                 if str(args[0]) == "/Users/les/.claude/settings.local.json":
                     return real_Path(real_settings)
@@ -988,7 +988,7 @@ class TestRunDoctorCli:
 
     async def test_timeout_path(self, capsys: pytest.CaptureFixture) -> None:
         async def slow_check() -> list[ComponentHealth]:
-            await doctor.asyncio.sleep(100)  # type: ignore[attr-defined]
+            await doctor.asyncio.sleep(100)
             return []
 
         with patch.object(

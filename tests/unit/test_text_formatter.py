@@ -6,7 +6,7 @@ import types
 from pathlib import Path
 
 _UTILS_PACKAGE = types.ModuleType("session_buddy.utils")
-_UTILS_PACKAGE.__path__ = []  # type: ignore[attr-defined]
+_UTILS_PACKAGE.__path__ = []
 sys.modules.setdefault("session_buddy.utils", _UTILS_PACKAGE)
 
 _MODULE_PATH = Path(__file__).resolve().parents[2] / "session_buddy" / "utils" / "text_formatter.py"

@@ -24,7 +24,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
         server: SessionBuddyServer instance to register tools on
     """
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_detect_quality_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -54,7 +54,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
                 "message": "Failed to detect quality bottlenecks",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_detect_velocity_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -84,7 +84,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
                 "message": "Failed to detect velocity bottlenecks",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_detect_session_pattern_bottlenecks(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -114,7 +114,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
                 "message": "Failed to detect session pattern bottlenecks",
             }
 
-    @server.tool()  # type: ignore[untyped-decorator]
+    @server.tool()
     async def session_buddy_get_bottleneck_insights(
         project_path: str | None = None, days_back: int = 30
     ) -> dict[str, t.Any]:
@@ -144,7 +144,7 @@ def register_bottleneck_tools(server: t.Any) -> None:
                 "message": "Failed to generate bottleneck insights",
             }
 
-    @server.prompt()  # type: ignore[untyped-decorator]
+    @server.prompt()
     def bottleneck_help() -> str:
         """Get help for bottleneck detection and analysis.""" ""
         return """# Bottleneck Detection - Workflow Optimization Guide

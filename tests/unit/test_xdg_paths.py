@@ -229,7 +229,7 @@ class TestXdgResolver:
         monkeypatch.delenv(env_var, raising=False)
         monkeypatch.setenv("HOME", str(tmp_path))
         expected = tmp_path / fallback / APP_NAME
-        assert resolver() == expected  # type: ignore[operator]
+        assert resolver() == expected
 
     def test_home_override_is_honoured(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

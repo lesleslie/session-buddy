@@ -110,7 +110,7 @@ async def test_ensure_tables_without_connection_logs_warning(
     database: object, caplog: pytest.LogCaptureFixture
 ) -> None:
     tracker = CausalChainTracker()
-    tracker.db = database  # type: ignore[assignment]
+    tracker.db = database
 
     with caplog.at_level(logging.WARNING):
         await tracker._ensure_tables()
@@ -229,7 +229,7 @@ async def test_query_similar_failures_rejects_invalid_limits(
         with pytest.raises(
             ValueError, match="limit must be an integer between 1 and 100"
         ):
-            await tracker.query_similar_failures("boom", limit=limit)  # type: ignore[arg-type]
+            await tracker.query_similar_failures("boom", limit=limit)
 
 
 @pytest.mark.asyncio

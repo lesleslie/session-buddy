@@ -74,7 +74,7 @@ class TestApp:
     def test_cleanup_snapshots_is_registered(self) -> None:
         """The ``cleanup-snapshots`` callback is registered on the app."""
         registered = set()
-        for callback in app.registered_commands:  # type: ignore[attr-defined]
+        for callback in app.registered_commands:
             name = getattr(callback, "name", None) or getattr(
                 callback.callback, "__name__", None
             )
@@ -194,7 +194,7 @@ class TestRegisterCheckpointCommand:
         register_checkpoint_command(parent)
         registered_groups = {
             getattr(g, "name", None) or getattr(g.typer_instance, "info", g).name
-            for g in parent.registered_groups  # type: ignore[attr-defined]
+            for g in parent.registered_groups
         }
         assert "checkpoint" in registered_groups
 
@@ -220,7 +220,7 @@ class TestRegisterCheckpointCommand:
         register_checkpoint_command(parent)
         # A second call would raise BadParameter from Typer; assert that
         # the original subcommand is still resolvable.
-        assert len(parent.registered_groups) == 1  # type: ignore[attr-defined]
+        assert len(parent.registered_groups) == 1
 
 
 # =============================================================================

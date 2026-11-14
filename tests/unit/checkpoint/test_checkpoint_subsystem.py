@@ -306,7 +306,7 @@ def test_safe_http_error_info_no_request_attribute() -> None:
     """
     response = httpx.Response(502)
     exc = httpx.HTTPStatusError(
-        "boom", request=None, response=response  # type: ignore[arg-type]
+        "boom", request=None, response=response
     )
     info = _safe_http_error_info(exc)
     assert info == {"status": 502}
@@ -325,7 +325,7 @@ def test_safe_http_error_info_host_extraction_failure() -> None:
     bogus_request = MagicMock()
     type(bogus_request).url = property(lambda self: (_ for _ in ()).throw(ValueError("nope")))
     exc = httpx.HTTPStatusError(
-        "boom", request=bogus_request, response=response  # type: ignore[arg-type]
+        "boom", request=bogus_request, response=response
     )
     info = _safe_http_error_info(exc)
     assert info["status"] == 503
@@ -357,7 +357,7 @@ def test_safe_transient_info_for_httpx_status_error_no_host() -> None:
     response = MagicMock()
     response.status_code = 418
     exc = httpx.HTTPStatusError(
-        "teapot", request=None, response=response  # type: ignore[arg-type]
+        "teapot", request=None, response=response
     )
     info = safe_transient_info(exc)
     assert info["type"] == "HTTPStatusError"
@@ -378,7 +378,7 @@ def test_safe_error_message_format_for_httpx() -> None:
     response = MagicMock()
     response.status_code = 500
     exc = httpx.HTTPStatusError(
-        "boom", request=None, response=response  # type: ignore[arg-type]
+        "boom", request=None, response=response
     )
     msg = safe_error_message("forward_to retry exhausted:", exc)
     assert msg == "forward_to retry exhausted: HTTPStatusError (HTTP 500)"

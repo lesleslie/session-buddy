@@ -54,7 +54,7 @@ class TestPackEmbeddingEdges:
 
     def test_unsupported_type_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="Unsupported embedding type"):
-            pack_embedding("not a list")  # type: ignore[arg-type]
+            pack_embedding("not a list")
 
     def test_wrong_shape_2d_raises(self) -> None:
         too_many = np.zeros((2, EMBEDDING_DIM), dtype=np.float32)

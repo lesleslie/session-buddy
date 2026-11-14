@@ -327,7 +327,7 @@ class TestReflectionDatabaseAdapterStoreReflection:
 
         async with adapter as db:
             with pytest.raises(TypeError, match="content cannot be None"):
-                await db.store_reflection(content=None)  # type: ignore[arg-type]
+                await db.store_reflection(content=None)
 
 
 class TestReflectionDatabaseAdapterSearchReflections:

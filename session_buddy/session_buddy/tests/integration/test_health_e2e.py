@@ -173,7 +173,7 @@ class TestGetHealthTool:
         _install_signer_snapshot(cycles_total=10, errors_total=0)
         _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-        body = await so.get_health()  # type: ignore[attr-defined]
+        body = await so.get_health()
         assert body["status"] == "healthy"
         assert body["service"] == "session-buddy"
         assert body["status_code"] == 200
@@ -223,7 +223,7 @@ class TestGetHealthTool:
             init_ok=False,
         )
 
-        body = await so.get_health()  # type: ignore[attr-defined]
+        body = await so.get_health()
         assert body["status"] in ("degraded", "failed")
         assert body["status_code"] == 503
 
@@ -242,7 +242,7 @@ class TestGetHealthTool:
         # healthy publisher so the only failing feed is the signer.
         _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-        body = await so.get_health()  # type: ignore[attr-defined]
+        body = await so.get_health()
         assert body["status"] == "failed"
         assert body["status_code"] == 503
         assert body["checks"]["skills_signer"]["ok"] is False
@@ -275,7 +275,7 @@ class TestGetHealthTool:
         _install_signer_snapshot(cycles_total=10, errors_total=0)
         _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-        body = await so.get_health()  # type: ignore[attr-defined]
+        body = await so.get_health()
         assert body["status"] in ("healthy", "warming_up", "degraded", "failed")
         assert isinstance(body["checks"], dict)
         assert "skills_signer" in body["checks"]
@@ -310,13 +310,13 @@ class TestGetHealthMatchesHttpRoute:
         _install_signer_snapshot(cycles_total=10, errors_total=0)
         _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-        tool_body = await so.get_health()  # type: ignore[attr-defined]
+        tool_body = await so.get_health()
         tool_status_code = tool_body.pop("status_code")
 
         # Re-run the route handler in-process. We do not need the
         # request object (the handler ignores it) but the signature
         # requires one.
-        route_response: JSONResponse = await so.health_check(request=None)  # type: ignore[arg-type]
+        route_response: JSONResponse = await so.health_check(request=None)
         route_body = _json_body(route_response)
 
         # The HTTP body omits the synthetic status_code field; the
@@ -332,10 +332,10 @@ class TestGetHealthMatchesHttpRoute:
         # publisher is healthy so the only failure is the signer.
         _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-        tool_body = await so.get_health()  # type: ignore[attr-defined]
+        tool_body = await so.get_health()
         tool_status_code = tool_body.pop("status_code")
 
-        route_response = await so.health_check(request=None)  # type: ignore[arg-type]
+        route_response = await so.health_check(request=None)
         route_body = _json_body(route_response)
 
         assert tool_body == route_body
@@ -358,7 +358,7 @@ class TestHealthFeedHalflifeOverride:
             _install_signer_snapshot(cycles_total=10, errors_total=0)
             _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-            body = await so.get_health()  # type: ignore[attr-defined]
+            body = await so.get_health()
             assert body["checks"]["_aggregate"]["halflife_seconds"] == 120
         finally:
             if prior is None:
@@ -377,7 +377,7 @@ class TestHealthFeedHalflifeOverride:
             _install_signer_snapshot(cycles_total=10, errors_total=0)
             _install_publisher_snapshot(cycles_total=10, errors_total=0)
 
-            body = await so.get_health()  # type: ignore[attr-defined]
+            body = await so.get_health()
             assert body["checks"]["_aggregate"]["halflife_seconds"] == 60
         finally:
             if prior is not None:

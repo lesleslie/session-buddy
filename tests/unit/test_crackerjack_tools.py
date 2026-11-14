@@ -209,7 +209,7 @@ class TestParseCrackerjackArgs:
         assert _parse_crackerjack_args("") == []
         assert _parse_crackerjack_args("   ") == []
         # Note: None is treated as falsy and returns [] (empty args)
-        assert _parse_crackerjack_args(None) == []  # type: ignore[arg-type]
+        assert _parse_crackerjack_args(None) == []
 
     def test_single_flag(self) -> None:
         """Should parse single flag."""

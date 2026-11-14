@@ -507,7 +507,7 @@ class Phase3RelationshipMixin:
                             },
                         )
 
-        return entity  # type: ignore[no-any-return]
+        return entity
 
 
 # Export the mixin for easy importing

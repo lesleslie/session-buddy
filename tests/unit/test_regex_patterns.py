@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 _UTILS_PACKAGE = types.ModuleType("session_buddy.utils")
-_UTILS_PACKAGE.__path__ = []  # type: ignore[attr-defined]
+_UTILS_PACKAGE.__path__ = []
 sys.modules.setdefault("session_buddy.utils", _UTILS_PACKAGE)
 
 
@@ -17,9 +17,9 @@ class _ValidatedPattern:
 
 
 _CRACKERJACK_PACKAGE = types.ModuleType("crackerjack")
-_CRACKERJACK_PACKAGE.__path__ = []  # type: ignore[attr-defined]
+_CRACKERJACK_PACKAGE.__path__ = []
 _CRACKERJACK_SERVICES = types.ModuleType("crackerjack.services")
-_CRACKERJACK_SERVICES.__path__ = []  # type: ignore[attr-defined]
+_CRACKERJACK_SERVICES.__path__ = []
 _CRACKERJACK_REGEX = types.ModuleType("crackerjack.services.regex_patterns")
 _CRACKERJACK_REGEX.ValidatedPattern = _ValidatedPattern
 sys.modules.setdefault("crackerjack", _CRACKERJACK_PACKAGE)

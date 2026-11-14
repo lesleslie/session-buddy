@@ -157,7 +157,7 @@ class DataEncryption:
         except Exception as e:
             raise DecryptionError(f"Decryption failed: {e}") from e
 
-    def encrypt_dict(self, data: dict, fields: list[str] | None = None) -> dict:  # type: ignore[type-arg]
+    def encrypt_dict(self, data: dict, fields: list[str] | None = None) -> dict:
         """Encrypt specific fields in a dictionary.
 
         Args:
@@ -203,7 +203,7 @@ class DataEncryption:
 
         return result
 
-    def decrypt_dict(self, data: dict, fields: list[str] | None = None) -> dict:  # type: ignore[type-arg]
+    def decrypt_dict(self, data: dict, fields: list[str] | None = None) -> dict:
         """Decrypt specific fields in a dictionary.
 
         Args:

@@ -22,13 +22,13 @@ def _load_messages_module():
 
     if "session_buddy" not in sys.modules:
         package = types.ModuleType("session_buddy")
-        package.__path__ = [str(repo_root / "session_buddy")]  # type: ignore[attr-defined]
+        package.__path__ = [str(repo_root / "session_buddy")]
         sys.modules["session_buddy"] = package
 
     utils_package_name = "session_buddy.utils"
     if utils_package_name not in sys.modules:
         utils_package = types.ModuleType(utils_package_name)
-        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]  # type: ignore[attr-defined]
+        utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]
         sys.modules[utils_package_name] = utils_package
 
     module_path = repo_root / "session_buddy" / "utils" / "messages.py"

@@ -177,7 +177,7 @@ class TestGetSync:
             domain="service",
             key="svc",
             provider="deferred",
-            factory="some-deferred-string",  # type: ignore[arg-type]
+            factory="some-deferred-string",
         )
         # Re-register a fresh candidate so the next get_sync sees the string factory.
         container._resolver.register(candidate)
@@ -260,7 +260,7 @@ class TestGetAsync:
             domain="service",
             key="svc",
             provider="deferred",
-            factory="some-deferred-string",  # type: ignore[arg-type]
+            factory="some-deferred-string",
         )
         container._resolver.register(candidate)
         with pytest.raises(TypeError, match="Cannot instantiate string factory"):

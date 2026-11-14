@@ -380,7 +380,7 @@ class SkillSuccessPredictor:
             },
         }
 
-        return explanations  # type: ignore[return-value]
+        return explanations
 
 
 def get_predictor(db_path: Path | None = None) -> SkillSuccessPredictor:

@@ -235,7 +235,7 @@ def test_try203_streaming_fallback_returns_directly() -> None:
     async def _collect() -> list[str]:
         out: list[str] = []
         async for chunk in chain.stream(
-            messages=[],  # type: ignore[arg-type]
+            messages=[],
         ):
             out.append(chunk)
         return out

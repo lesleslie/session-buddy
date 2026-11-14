@@ -1884,7 +1884,7 @@ class TestRegisterCrackerjackTools:
 
                 return decorator
 
-        register_crackerjack_tools(_Capturing())  # type: ignore[arg-type]
+        register_crackerjack_tools(_Capturing())
         registered_names = {fn.__name__ for fn in captured}
         expected = {
             "session_buddy_execute_crackerjack_command",

@@ -113,7 +113,7 @@ def test_process_pattern_handler_swallows(exc_type: type) -> None:
     def bad(m: Any) -> Any:
         raise exc_type("boom")
 
-    assert p._process_pattern_handler(bad, None) is None  # type: ignore[arg-type]
+    assert p._process_pattern_handler(bad, None) is None
 
 
 def test_process_pattern_handler_callable_returns() -> None:
@@ -122,7 +122,7 @@ def test_process_pattern_handler_callable_returns() -> None:
     def good(m: Any) -> str:
         return "ok"
 
-    assert p._process_pattern_handler(good, None) == "ok"  # type: ignore[arg-type]
+    assert p._process_pattern_handler(good, None) == "ok"
 
 
 def test_convert_result_branches() -> None:

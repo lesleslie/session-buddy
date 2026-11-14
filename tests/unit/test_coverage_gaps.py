@@ -207,7 +207,7 @@ def test_llm_models_dataclasses() -> None:
     assert options.provider == "openai"
     assert options.use_fallback is True
     with pytest.raises(FrozenInstanceError):
-        options.provider = "anthropic"  # type: ignore[misc]
+        options.provider = "anthropic"
 
     chunk = StreamChunk.content_chunk("hello", provider="openai")
     error = StreamChunk.error_chunk("boom")

@@ -32,7 +32,7 @@ def _isolated_stubs() -> None:
     }
 
     utils_package = types.ModuleType("session_buddy.utils")
-    utils_package.__path__ = []  # type: ignore[attr-defined]
+    utils_package.__path__ = []
     sys.modules["session_buddy.utils"] = utils_package
 
     error_mgmt = types.ModuleType("session_buddy.utils.error_management")

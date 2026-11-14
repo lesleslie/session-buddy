@@ -38,7 +38,7 @@ def _make_task(**overrides: object) -> Task:
         "tags": ["task", "private"],
     }
     base.update(overrides)
-    return Task(**base)  # type: ignore[arg-type]
+    return Task(**base)
 
 
 def test_rate_limiter_blocks_over_quota() -> None:

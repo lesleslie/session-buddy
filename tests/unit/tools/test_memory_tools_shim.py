@@ -128,7 +128,7 @@ async def test_quick_search_uses_default_min_score(monkeypatch: pytest.MonkeyPat
     stub = AsyncMock(return_value="<quick>")
     monkeypatch.setattr(memory_tools, "_quick_search_impl", stub)
 
-    await memory_tools.quick_search("Q")  # type: ignore[call-arg]
+    await memory_tools.quick_search("Q")
 
     stub.assert_awaited_once_with("Q", 0.7, None)
 
@@ -180,7 +180,7 @@ async def test_search_by_concept_defaults(monkeypatch: pytest.MonkeyPatch) -> No
     stub = AsyncMock(return_value="<concept>")
     monkeypatch.setattr(memory_tools, "_search_by_concept_impl", stub)
 
-    await memory_tools.search_by_concept("refactor")  # type: ignore[call-arg]
+    await memory_tools.search_by_concept("refactor")
 
     stub.assert_awaited_once_with("refactor", True, 10, None)
 
@@ -312,7 +312,7 @@ async def test_search_reflections_uses_defaults(
         "session_buddy.reflection.search.search_reflections", fake_search
     )
 
-    await memory_tools.search_reflections("Q")  # type: ignore[call-arg]
+    await memory_tools.search_reflections("Q")
 
     fake_search.assert_awaited_once_with(
         db=fake_db,

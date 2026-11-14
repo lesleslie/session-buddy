@@ -43,7 +43,7 @@ def _install_fake_module(
         # Drop the parent entry so importlib re-evaluates it next call.
         if "." in name:
             sys.modules.pop(name.rsplit(".", 1)[0], None)
-        return None  # type: ignore[return-value]
+        return None
 
     module = types.ModuleType(name)
     for attr_name, attr_value in (attrs or {}).items():
