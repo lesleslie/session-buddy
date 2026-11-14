@@ -1,6 +1,36 @@
 ______________________________________________________________________
 
-## status: complete role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: mcp-design
+---
+status: complete
+role: superseded
+date: 2026-07-16
+last_reviewed: 2026-11-14
+superseded_by: ext:oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md
+blocks_on: []
+topic: mcp-design
+---
+
+> **SUPERSEDED 2026-11-14.** The prompting adapter this document defends was
+> deleted from `mcp-common`: it had **zero production consumers** across all 29
+> local repos that depend on mcp-common. The replacement plan is
+> `oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md`.
+>
+> The body below is preserved verbatim as a historical record of the 2025-02-09
+> decision. Its two load-bearing premises were false when written and remain
+> false now:
+>
+> - **"Current consumers: session-buddy, mailgun-mcp, raindropio-mcp"** — none
+>   of the three ever imported the adapter. All 29 mcp-common dependents were
+>   swept on 2026-11-14; every one returned zero hits.
+> - **"Move to Oneiric ❌ — more complexity than benefit"** — the question was
+>   settled the other way, but not by moving anything: there was nothing worth
+>   moving.
+>
+> A second error is visible in the body: the install commands it recommends
+> (`pip install 'mcp-common[macos-prompts]'`, `[all-prompts]`, `[ci-prompts]`)
+> never existed as extras. mcp-common's `[project.optional-dependencies]`
+> section was removed in the PEP 735 dependency-group migration, so those
+> commands had already failed for every consumer before this decision.
 
 # Prompting Adapter - Dependency Strategy Quick Reference
 
