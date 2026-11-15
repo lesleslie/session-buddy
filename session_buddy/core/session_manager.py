@@ -87,7 +87,7 @@ def validate_orchestrator_working_dir(
     log = logger if logger is not None else get_session_logger()
 
     if path is None:
-        candidate = Path(os.getcwd())
+        candidate = Path.cwd()
     else:
         candidate = Path(path)
 
@@ -1439,96 +1439,8 @@ class SessionLifecycleManager:
             # complements the MCP push path (Task 8). Runs AFTER the git
             # commit so we capture the final state and BEFORE the
             # POST_CHECKPOINT hooks so the capture summary is available
-            # to downstream observers. The outer try/except is the G6
-            # sentinel: any cross-repo accounting failure becomes a
-            # WARNING log, never a checkpoint failure.
-            try:
-                if self.conversation_id is None:
-                    # No session_windows row minted; G6 fallback —
-                    # skip capture but never block the checkpoint.
-                    self.logger.warning(
-                        "cross_repo_capture_skipped: no conversation_id"
-                    )
-                else:
-                    from session_buddy.core.checkpoint.ambient_puller import (
-                        AmbientPuller,
-                    )
-                    from session_buddy.core.checkpoint.cross_repo_accountant import (
-                        CheckpointCrossRepoAccountant,
-                    )
-                    from session_buddy.core.checkpoint.manifest_resolver import (
-                        resolve_manifest_path,
-                    )
-                    from session_buddy.core.checkpoint.merge_primitive import (
-                        MergePrimitive,
-                    )
-                    from session_buddy.utils.database_tools import (
-                        require_reflection_database,
-                    )
-
-                    # Acquire the DB adapter ONCE so the lookup and the
-                    # accountant share the same connection. If the
-                    # acquire itself raises, the outer try/except catches
-                    # it (G6) — narrow inner try only wraps the SELECT.
-                    adapter = await require_reflection_database()
-                    # Thread-local, same as the handoff renderer above.
-                    conn = (
-                        adapter._get_conn()
-                        if hasattr(adapter, "_get_conn")
-                        else adapter.conn
-                    )
-
-                    # Load session_window_start from the canonical
-                    # conversation identity table (v2.1 amendment).
-                    # Consecutive checkpoints in the same session share
-                    # the window so the merge primitive accumulates work
-                    # (G7 contract).
-                    started_at: datetime | None = None
-                    try:
-                        row = conn.execute(
-                            "SELECT started_at FROM session_windows WHERE id = ?",
-                            [self.conversation_id],
-                        ).fetchone()
-                        if row is not None:
-                            started_at = row[0]
-                    except Exception as lookup_exc:  # noqa: BLE001 — defensive
-                        self.logger.warning(
-                            "cross_repo_session_window_lookup_failed: %s",
-                            str(lookup_exc),
-                        )
-
-                    if started_at is None:
-                        # G6 fallback: never block checkpoint on a
-                        # missing session_windows row.
-                        started_at = utc_now()
-
-                    # Run the accountant (single-shot, never raises
-                    # per its G6 contract).
-                    accountant = CheckpointCrossRepoAccountant(
-                        ambient_puller=AmbientPuller(resolve_manifest_path()),
-                        merge_primitive=MergePrimitive(),
-                        conn=conn,
-                    )
-                    summary = await accountant.capture(
-                        working_directory=current_dir,
-                        conversation_id=self.conversation_id,
-                        session_window_start=started_at,
-                        session_window_end=utc_now(),
-                    )
-                    self.logger.info(
-                        "cross_repo_capture_summary",
-                        extra={
-                            "repos_captured": summary.repos_captured,
-                            "entries_inserted": summary.entries_inserted,
-                            "entries_deduplicated": (summary.entries_deduplicated),
-                            "ambient_failures": summary.ambient_failures,
-                        },
-                    )
-            except Exception as exc:  # noqa: BLE001 — G6 sentinel: never break checkpoint
-                self.logger.warning(
-                    "cross_repo_capture_failed",
-                    extra={"error": str(exc)},
-                )
+            # to downstream observers.
+            await self._capture_cross_repo_accounting(current_dir=current_dir)
 
             # Execute POST_CHECKPOINT hooks (pattern learning, etc.)
             post_hooks_results: list[HookResult] = []
@@ -1586,6 +1498,100 @@ class SessionLifecycleManager:
             self.logger.exception("Session checkpoint failed")
             traceback.print_exc()  # Print full traceback for debugging
             return {"success": False, "error": f"{type(e).__name__}: {e}"}
+
+    async def _capture_cross_repo_accounting(self, *, current_dir: Path) -> None:
+        """Cross-repo accounting for the checkpoint.
+
+        Runs AFTER the git commit so the final state is captured, and
+        BEFORE the POST_CHECKPOINT hooks so the capture summary is
+        available to downstream observers. The outer try/except is the G6
+        sentinel: any cross-repo accounting failure becomes a WARNING log,
+        never a checkpoint failure.
+        """
+        try:
+            if self.conversation_id is None:
+                # No session_windows row minted; G6 fallback —
+                # skip capture but never block the checkpoint.
+                self.logger.warning("cross_repo_capture_skipped: no conversation_id")
+                return
+
+            from session_buddy.core.checkpoint.ambient_puller import (
+                AmbientPuller,
+            )
+            from session_buddy.core.checkpoint.cross_repo_accountant import (
+                CheckpointCrossRepoAccountant,
+            )
+            from session_buddy.core.checkpoint.manifest_resolver import (
+                resolve_manifest_path,
+            )
+            from session_buddy.core.checkpoint.merge_primitive import (
+                MergePrimitive,
+            )
+            from session_buddy.utils.database_tools import (
+                require_reflection_database,
+            )
+
+            # Acquire the DB adapter ONCE so the lookup and the
+            # accountant share the same connection. If the
+            # acquire itself raises, the outer try/except catches
+            # it (G6) — narrow inner try only wraps the SELECT.
+            adapter = await require_reflection_database()
+            # Thread-local, same as the handoff renderer above.
+            conn = (
+                adapter._get_conn() if hasattr(adapter, "_get_conn") else adapter.conn
+            )
+
+            # Load session_window_start from the canonical
+            # conversation identity table (v2.1 amendment).
+            # Consecutive checkpoints in the same session share
+            # the window so the merge primitive accumulates work
+            # (G7 contract).
+            started_at: datetime | None = None
+            try:
+                row = conn.execute(
+                    "SELECT started_at FROM session_windows WHERE id = ?",
+                    [self.conversation_id],
+                ).fetchone()
+                if row is not None:
+                    started_at = row[0]
+            except Exception as lookup_exc:  # noqa: BLE001 — defensive
+                self.logger.warning(
+                    "cross_repo_session_window_lookup_failed: %s",
+                    str(lookup_exc),
+                )
+
+            if started_at is None:
+                # G6 fallback: never block checkpoint on a
+                # missing session_windows row.
+                started_at = utc_now()
+
+            # Run the accountant (single-shot, never raises
+            # per its G6 contract).
+            accountant = CheckpointCrossRepoAccountant(
+                ambient_puller=AmbientPuller(resolve_manifest_path()),
+                merge_primitive=MergePrimitive(),
+                conn=conn,
+            )
+            summary = await accountant.capture(
+                working_directory=current_dir,
+                conversation_id=self.conversation_id,
+                session_window_start=started_at,
+                session_window_end=utc_now(),
+            )
+            self.logger.info(
+                "cross_repo_capture_summary",
+                extra={
+                    "repos_captured": summary.repos_captured,
+                    "entries_inserted": summary.entries_inserted,
+                    "entries_deduplicated": (summary.entries_deduplicated),
+                    "ambient_failures": summary.ambient_failures,
+                },
+            )
+        except Exception as exc:  # noqa: BLE001 — G6 sentinel: never break checkpoint
+            self.logger.warning(
+                "cross_repo_capture_failed",
+                extra={"error": str(exc)},
+            )
 
     async def _store_conversation_checkpoint_if_enabled(
         self,

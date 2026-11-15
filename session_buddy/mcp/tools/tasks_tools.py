@@ -496,6 +496,50 @@ def _is_prefix(shorter: list[Any], longer: list[Any]) -> bool:
     return longer[: len(shorter)] == shorter
 
 
+def _optional_str(value: Any) -> str | None:
+    """Coerce a truthy value to ``str``; ``None`` when it is missing or empty."""
+    return str(value) if value else None
+
+
+def _coerce_task_tags(
+    tags_in: list[Any],
+    sidecar_meta: dict[str, Any],
+) -> tuple[str, str, str | None]:
+    """Resolve status, priority and effort for a task.
+
+    ``<kind>:<value>`` tag prefixes win over the sidecar metadata, which in
+    turn wins over the type defaults. Values outside the validated sets are
+    ignored, so the caller only ever sees valid members.
+    """
+    status: str = "open"
+    priority: str = sidecar_meta.get("priority") or "normal"
+    effort: str | None = sidecar_meta.get("effort")
+    for tag in tags_in:
+        kind, value = _coerce_tag_prefix(tag)
+        if kind == "status" and value in _TAG_PREFIX_STATUS_VALUES:
+            status = value
+        elif kind == "priority" and value in _TAG_PREFIX_PRIORITY_VALUES:
+            priority = value
+        elif kind == "effort" and value in _TAG_PREFIX_EFFORT_VALUES:
+            effort = value
+    return status, priority, effort
+
+
+def _resolve_task_id(sidecar_meta: dict[str, Any], reflection_id: str) -> str:
+    """The persisted task id, or a synthetic one derived from the reflection.
+
+    ``task_id`` is the full 32-hex id persisted at create time so the
+    list/get/update round-trip recovers the original id. The synthetic
+    SHA-256 fallback exists only for rows that pre-date the metadata
+    extension (should be zero in practice — kept for defensive correctness
+    so a stray legacy row can't crash ``tasks_list``).
+    """
+    persisted_task_id = sidecar_meta.get("task_id")
+    if isinstance(persisted_task_id, str) and persisted_task_id.startswith("t-"):
+        return persisted_task_id
+    return _synthetic_task_id(reflection_id)
+
+
 def _build_task(
     reflection: dict[str, Any] | None, sidecar_meta: dict[str, Any] | None
 ) -> Task | None:
@@ -528,17 +572,7 @@ def _build_task(
     if "task" not in tags_in:
         return None
 
-    status: str = "open"
-    priority: str = sidecar_meta.get("priority") or "normal"
-    effort: str | None = sidecar_meta.get("effort")
-    for tag in tags_in:
-        kind, value = _coerce_tag_prefix(tag)
-        if kind == "status" and value in _TAG_PREFIX_STATUS_VALUES:
-            status = value
-        elif kind == "priority" and value in _TAG_PREFIX_PRIORITY_VALUES:
-            priority = value
-        elif kind == "effort" and value in _TAG_PREFIX_EFFORT_VALUES:
-            effort = value
+    status, priority, effort = _coerce_task_tags(tags_in, sidecar_meta)
 
     owner = sidecar_meta.get("owner")
     created_at = _parse_iso_optional(sidecar_meta.get("created_at")) or datetime.now(
@@ -562,25 +596,16 @@ def _build_task(
     workflow_linked_at = _parse_iso_optional(sidecar_meta.get("workflow_linked_at"))
     workflow_linked_by = sidecar_meta.get("workflow_linked_by")
 
-    # ``task_id`` is the full 32-hex id persisted at create time so the
-    # list/get/update round-trip recovers the original id. The synthetic
-    # SHA-256 fallback exists only for rows that pre-date the metadata
-    # extension (should be zero in practice — kept for defensive
-    # correctness so a stray legacy row can't crash ``tasks_list``).
-    persisted_task_id = sidecar_meta.get("task_id")
-    if isinstance(persisted_task_id, str) and persisted_task_id.startswith("t-"):
-        resolved_id: str = persisted_task_id
-    else:
-        resolved_id = _synthetic_task_id(reflection_id)
+    resolved_id = _resolve_task_id(sidecar_meta, reflection_id)
 
     try:
         return Task(
             id=resolved_id,
             content=content,
-            owner=str(owner) if owner else None,
+            owner=_optional_str(owner),
             visibility=sidecar_meta.get("visibility", "private"),
             # status / priority / effort are validated against the
-            # ``_TAG_PREFIX_*_VALUES`` sets above (lines 369-373) so the
+            # ``_TAG_PREFIX_*_VALUES`` sets in ``_coerce_task_tags`` so the
             # runtime values are guaranteed Literal members. ``cast``
             # documents the invariant for ty without weakening the local
             # ``str`` typing used to drive the validation loop.
@@ -597,27 +622,17 @@ def _build_task(
                 effort,
             ),
             tags=tags_in,
-            parent_task_id=str(parent_task_id) if parent_task_id else None,
-            workflow_id=str(workflow_id) if workflow_id else None,
+            parent_task_id=_optional_str(parent_task_id),
+            workflow_id=_optional_str(workflow_id),
             workflow_linked_at=workflow_linked_at,
-            workflow_linked_by=(
-                str(workflow_linked_by) if workflow_linked_by else None
-            ),
+            workflow_linked_by=_optional_str(workflow_linked_by),
             due_at=due_at,
             created_at=created_at,
             updated_at=updated_at,
-            created_by=str(owner) if owner else None,
+            created_by=_optional_str(owner),
             completed_at=_parse_iso_optional(sidecar_meta.get("completed_at")),
-            completed_by=(
-                str(sidecar_meta["completed_by"])
-                if sidecar_meta.get("completed_by")
-                else None
-            ),
-            result_notes=(
-                str(sidecar_meta["result_notes"])
-                if sidecar_meta.get("result_notes")
-                else None
-            ),
+            completed_by=_optional_str(sidecar_meta.get("completed_by")),
+            result_notes=_optional_str(sidecar_meta.get("result_notes")),
             metadata=cast("dict[str, JsonValue]", task_metadata),
         )
     except ValueError, TypeError:

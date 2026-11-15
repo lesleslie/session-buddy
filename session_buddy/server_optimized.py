@@ -529,7 +529,7 @@ def _build_health_snapshot() -> dict[str, object]:
     # already exposes. Older mcp-common releases without the metrics
     # module are a forward-compat miss — the body still works
     # without emitting metrics.
-    try:
+    with suppress(ImportError):
         from mcp_common.health.metrics import update_health_metrics
 
         from session_buddy.mcp.metrics import get_metrics
@@ -541,8 +541,6 @@ def _build_health_snapshot() -> dict[str, object]:
             halflife_seconds=halflife_seconds,
             duration_ms=aggregator_duration_ms,
         )
-    except ImportError:
-        pass
 
     verdict = snap["checks"]["skills_signer"]
     publisher_verdict = snap["checks"]["bodai_events"]

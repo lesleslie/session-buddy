@@ -71,6 +71,23 @@ class ResultInteraction:
         }
 
 
+def _clicked_interactions(
+    interactions: list[ResultInteraction],
+) -> list[ResultInteraction]:
+    """The interactions the user actually clicked."""
+    return [i for i in interactions if i.clicked]
+
+
+def _recorded_dwell_times(clicked: list[ResultInteraction]) -> list[int]:
+    """Dwell times recorded on the clicked results."""
+    return [i.dwell_time_ms for i in clicked if i.dwell_time_ms is not None]
+
+
+def _useful_results(clicked: list[ResultInteraction]) -> list[ResultInteraction]:
+    """Clicked results the user spent more than two seconds on."""
+    return [i for i in clicked if i.dwell_time_ms and i.dwell_time_ms > 2000]
+
+
 @dataclass
 class UsageMetrics:
     """Aggregated usage metrics for ranking decisions.
@@ -102,25 +119,21 @@ class UsageMetrics:
 
         self.total_interactions += len(interactions)
 
-        # Calculate click-through rate
-        clicked = [i for i in interactions if i.clicked]
+        clicked = _clicked_interactions(interactions)
         self.click_through_rate = len(clicked) / len(interactions)
 
-        # Calculate average dwell time (only for clicked results)
-        clicked_with_dwell = [i for i in clicked if i.dwell_time_ms is not None]
-        if clicked_with_dwell:
-            self.avg_dwell_time_ms = sum(
-                i.dwell_time_ms
-                for i in clicked_with_dwell
-                if i.dwell_time_ms is not None
-            ) / len(clicked_with_dwell)
+        # Average dwell time over the clicked results that recorded one.
+        # Left unchanged when there are none, so a batch cannot zero it.
+        dwell_times = _recorded_dwell_times(clicked)
+        if dwell_times:
+            self.avg_dwell_time_ms = sum(dwell_times) / len(dwell_times)
 
-        # Calculate average position of clicked results
+        # Average position of the clicked results.
         if clicked:
             positions = [i.position for i in clicked]
             self.avg_position_clicked = sum(positions) / len(positions)
 
-        # Calculate type preference (which types get clicked most)
+        # Click distribution across result types.
         type_counts: dict[str, int] = {}
         for i in clicked:
             type_counts[i.result_type] = type_counts.get(i.result_type, 0) + 1
@@ -132,15 +145,12 @@ class UsageMetrics:
                 for result_type, count in type_counts.items()
             }
 
-        # Calculate success threshold (similarity score of useful results)
-        # "Useful" = clicked with dwell time > 2 seconds
-        useful_results = [
-            i for i in clicked if i.dwell_time_ms and i.dwell_time_ms > 2000
-        ]
-        if useful_results:
-            self.success_threshold = sum(
-                i.similarity_score for i in useful_results
-            ) / len(useful_results)
+        # Success threshold from the useful results.
+        useful = _useful_results(clicked)
+        if useful:
+            self.success_threshold = sum(i.similarity_score for i in useful) / len(
+                useful
+            )
 
 
 @dataclass

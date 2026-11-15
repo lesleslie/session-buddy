@@ -154,6 +154,42 @@ class ProductivityInsights:
         }
 
 
+def _bucket_durations(durations: list[float]) -> tuple[int, int, int]:
+    """Split session durations into ``(short, medium, long)`` counts.
+
+    Short is under 30 minutes, medium is 30-120 minutes, long is over 120.
+    """
+    short = sum(1 for d in durations if d < 30)
+    medium = sum(1 for d in durations if 30 <= d <= 120)
+    long = sum(1 for d in durations if d > 120)
+    return short, medium, long
+
+
+def _percentage(count: int, total: int) -> float:
+    """``count`` as a percentage of ``total``; 0.0 when ``total`` is empty."""
+    return (count / total * 100) if total > 0 else 0
+
+
+def _count_at_least(values: list[float], threshold: float) -> int:
+    """Count the values at or above ``threshold``."""
+    return sum(1 for value in values if value >= threshold)
+
+
+def _count_below(values: list[float], threshold: float) -> int:
+    """Count the values strictly below ``threshold``."""
+    return sum(1 for value in values if value < threshold)
+
+
+def _count_long_high_quality(rows: list[Any]) -> int:
+    """Count the rows that are both long (>120 min) and high quality (>=80).
+
+    Counted over the raw rows rather than over the per-column projections:
+    the duration and quality columns are filtered independently, so pairing
+    them from two separately filtered lists would misalign the two values.
+    """
+    return sum(1 for row in rows if row[0] and row[0] > 120 and row[1] and row[1] >= 80)
+
+
 class SessionAnalytics:
     """Comprehensive session analytics engine.
 
@@ -197,6 +233,27 @@ class SessionAnalytics:
             self._conn = duckdb.connect(self.db_path)
         return self._conn
 
+    def _session_filter(
+        self, project_path: str | None, days_back: int
+    ) -> tuple[str, list[Any]]:
+        """Build the shared WHERE clause and parameters for ``session_metrics``.
+
+        Filters on ``project_path`` when one is given, and always bounds the
+        window to the last ``days_back`` days.
+        """
+        where_clauses = []
+        params: list[Any] = []
+
+        if project_path:
+            where_clauses.append("project_path = ?")
+            params.append(project_path)
+
+        cutoff_date = datetime.now(UTC) - timedelta(days=days_back)
+        where_clauses.append("started_at >= ?")
+        params.append(cutoff_date)
+
+        return f"WHERE {' AND '.join(where_clauses)}", params
+
     async def initialize(self) -> None:
         """Initialize analytics engine (ensures database is ready)."""
         _ = self._get_conn()
@@ -217,18 +274,7 @@ class SessionAnalytics:
         conn = self._get_conn()
 
         # Build query with optional filters
-        where_clauses = []
-        params: list[Any] = []
-
-        if project_path:
-            where_clauses.append("project_path = ?")
-            params.append(project_path)
-
-        cutoff_date = datetime.now(UTC) - timedelta(days=days_back)
-        where_clauses.append("started_at >= ?")
-        params.append(cutoff_date)
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}"
+        where_sql, params = self._session_filter(project_path, days_back)
 
         # Query session length distribution
         result = conn.execute(
@@ -257,9 +303,7 @@ class SessionAnalytics:
         durations = [row[0] for row in result if row[0] is not None]
 
         # Categorize sessions
-        short = sum(1 for d in durations if d < 30)
-        medium = sum(1 for d in durations if 30 <= d <= 120)
-        long = sum(1 for d in durations if d > 120)
+        short, medium, long = _bucket_durations(durations)
         total = len(durations)
 
         # Calculate statistics
@@ -274,9 +318,9 @@ class SessionAnalytics:
             medium_sessions=medium,
             long_sessions=long,
             total_sessions=total,
-            short_percentage=(short / total * 100) if total > 0 else 0,
-            medium_percentage=(medium / total * 100) if total > 0 else 0,
-            long_percentage=(long / total * 100) if total > 0 else 0,
+            short_percentage=_percentage(short, total),
+            medium_percentage=_percentage(medium, total),
+            long_percentage=_percentage(long, total),
             avg_duration_minutes=avg_duration,
             median_duration_minutes=median,
         )
@@ -296,18 +340,7 @@ class SessionAnalytics:
         conn = self._get_conn()
 
         # Build query with optional filters
-        where_clauses = []
-        params: list[Any] = []
-
-        if project_path:
-            where_clauses.append("project_path = ?")
-            params.append(project_path)
-
-        cutoff_date = datetime.now(UTC) - timedelta(days=days_back)
-        where_clauses.append("started_at >= ?")
-        params.append(cutoff_date)
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}"
+        where_sql, params = self._session_filter(project_path, days_back)
 
         # Time of day distribution
         tod_result = conn.execute(
@@ -466,18 +499,7 @@ class SessionAnalytics:
         conn = self._get_conn()
 
         # Build query with optional filters
-        where_clauses = []
-        params: list[Any] = []
-
-        if project_path:
-            where_clauses.append("project_path = ?")
-            params.append(project_path)
-
-        cutoff_date = datetime.now(UTC) - timedelta(days=days_back)
-        where_clauses.append("started_at >= ?")
-        params.append(cutoff_date)
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}"
+        where_sql, params = self._session_filter(project_path, days_back)
 
         # Get all session data for correlation calculation
         result = conn.execute(
@@ -513,16 +535,12 @@ class SessionAnalytics:
         qual_comm_corr = self._calculate_correlation(qualities, commits)
 
         # Count high/low quality sessions
-        high_quality = sum(1 for q in qualities if q >= 80)
-        low_quality = sum(1 for q in qualities if q < 60)
-        high_commit = sum(1 for c in commits if c >= 10)
+        high_quality = _count_at_least(qualities, 80)
+        low_quality = _count_below(qualities, 60)
+        high_commit = _count_at_least(commits, 10)
 
         # Count long + high quality sessions
-        long_high_quality = sum(
-            1
-            for i, row in enumerate(result)
-            if row[0] and row[0] > 120 and row[1] and row[1] >= 80
-        )
+        long_high_quality = _count_long_high_quality(result)
 
         return ActivityCorrelations(
             duration_quality_correlation=dur_qual_corr,
@@ -580,18 +598,7 @@ class SessionAnalytics:
         conn = self._get_conn()
 
         # Build query with optional filters
-        where_clauses = []
-        params: list[Any] = []
-
-        if project_path:
-            where_clauses.append("project_path = ?")
-            params.append(project_path)
-
-        cutoff_date = datetime.now(UTC) - timedelta(days=days_back)
-        where_clauses.append("started_at >= ?")
-        params.append(cutoff_date)
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}"
+        where_sql, params = self._session_filter(project_path, days_back)
 
         # Get session dates
         result = conn.execute(

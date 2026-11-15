@@ -341,7 +341,7 @@ def _score_version_control(project_dir: Path) -> tuple[float, dict[str, str]]:
             capture_output=True,
             text=True,
             timeout=2,
-            env={**os.environ, "GIT_CEILING_DIRECTORIES": ceiling},
+            env=os.environ | {"GIT_CEILING_DIRECTORIES": ceiling},
         )
         if result.returncode == 0 and len(result.stdout.strip().split("\n")) >= 5:
             return 5, {"version_control": "active git repository"}
@@ -516,7 +516,7 @@ def _collect_recent_commits(project_dir: Path) -> list[str]:
         capture_output=True,
         text=True,
         timeout=5,
-        env={**os.environ, "GIT_CEILING_DIRECTORIES": ceiling},
+        env=os.environ | {"GIT_CEILING_DIRECTORIES": ceiling},
     )
 
     if result.returncode != 0 or not result.stdout.strip():
@@ -586,7 +586,7 @@ def _score_issue_tracking(project_dir: Path) -> tuple[int, dict[str, str]]:
             capture_output=True,
             text=True,
             timeout=5,
-            env={**os.environ, "GIT_CEILING_DIRECTORIES": ceiling},
+            env=os.environ | {"GIT_CEILING_DIRECTORIES": ceiling},
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return 0, {"issue_tracking": f"analysis failed: {exc}"}
@@ -620,7 +620,7 @@ def _score_branch_strategy(project_dir: Path) -> tuple[int, dict[str, str]]:
             capture_output=True,
             text=True,
             timeout=5,
-            env={**os.environ, "GIT_CEILING_DIRECTORIES": ceiling},
+            env=os.environ | {"GIT_CEILING_DIRECTORIES": ceiling},
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return 0, {"branch_strategy": f"analysis failed: {exc}"}

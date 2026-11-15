@@ -237,6 +237,94 @@ async def session_buddy_fingerprint_search(
         }
 
 
+def _token_overlap_tables(
+    db: Any,
+    content_type: t.Literal["conversation", "reflection"] | None,
+) -> list[tuple[str, str]]:
+    """The (table, label) pairs to search for the requested content type."""
+    table_specs: list[tuple[str, str]] = []
+    if content_type is None or content_type == "conversation":
+        table_specs.append((db._table("conversations"), "conversation"))
+    if content_type is None or content_type == "reflection":
+        table_specs.append((db._table("reflections"), "reflection"))
+    return table_specs
+
+
+def _fetch_token_overlap_rows(
+    db: Any,
+    table_name: str,
+    label: str,
+    tokens: list[str],
+    limit: int,
+) -> list[Any]:
+    """Rows whose content matches any of ``tokens``, most recent first."""
+    where_clauses = " OR ".join(["lower(content) LIKE ?" for _ in tokens])
+    params = [f"%{token}%" for token in tokens]
+    if label == "conversation":
+        # v2 rewire: conversations_v2 uses ``timestamp`` and ``project``
+        # instead of legacy ``created_at``/``updated_at``/``metadata``.
+        return db.conn.execute(
+            f"""
+            SELECT id, content, project, namespace, timestamp
+            FROM {table_name}
+            WHERE {where_clauses}
+            ORDER BY timestamp DESC
+            LIMIT ?
+            """,
+            params + [limit],
+        ).fetchall()
+    # v2 rewire: reflections_v2 has both legacy compatibility columns
+    # (created_at, updated_at) and v2 columns (timestamp, project).
+    # Use timestamp for ordering since it's always present in v2.
+    return db.conn.execute(
+        f"""
+        SELECT id, content, tags, project, namespace,
+               timestamp, created_at, updated_at
+        FROM {table_name}
+        WHERE {where_clauses}
+        ORDER BY timestamp DESC
+        LIMIT ?
+        """,
+        params + [limit],
+    ).fetchall()
+
+
+def _overlap_result(
+    row: Any,
+    label: str,
+    tokens: list[str],
+) -> dict[str, t.Any]:
+    """Build the result entry for one matched row."""
+    content = row[1] or ""
+    content_lower = content.lower()
+    overlap = sum(1 for token in tokens if token in content_lower)
+    similarity = overlap / len(tokens)
+    tags: list[Any] = []
+    # Schema-aware column indexing: the SELECT list differs by label,
+    # so index into the row by what we know is there.
+    if label == "reflection":
+        # Reflection SELECT: id(0), content(1), tags(2),
+        # project(3), namespace(4), timestamp(5),
+        # created_at(6), updated_at(7)
+        tags = list(row[2]) if row[2] else []
+        created_at = row[6]
+        updated_at = row[7]
+    else:
+        # Conversation SELECT: id(0), content(1),
+        # project(2), namespace(3), timestamp(4)
+        created_at = row[4]
+        updated_at = row[4]
+    return {
+        "id": row[0],
+        "content": content,
+        "tags": tags,
+        "created_at": created_at.isoformat() if created_at else None,
+        "updated_at": updated_at.isoformat() if updated_at else None,
+        "similarity": similarity,
+        "content_type": label,
+    }
+
+
 def _search_by_token_overlap(
     db: Any,
     query: str,
@@ -255,75 +343,9 @@ def _search_by_token_overlap(
         return []
 
     results: list[dict[str, t.Any]] = []
-    table_specs: list[tuple[str, str]] = []
-    if content_type is None or content_type == "conversation":
-        table_specs.append((db._table("conversations"), "conversation"))
-    if content_type is None or content_type == "reflection":
-        table_specs.append((db._table("reflections"), "reflection"))
-
-    for table_name, label in table_specs:
-        where_clauses = " OR ".join(["lower(content) LIKE ?" for _ in tokens])
-        params = [f"%{token}%" for token in tokens]
-        if label == "conversation":
-            # v2 rewire: conversations_v2 uses ``timestamp`` and ``project``
-            # instead of legacy ``created_at``/``updated_at``/``metadata``.
-            rows = db.conn.execute(
-                f"""
-                SELECT id, content, project, namespace, timestamp
-                FROM {table_name}
-                WHERE {where_clauses}
-                ORDER BY timestamp DESC
-                LIMIT ?
-                """,
-                params + [limit],
-            ).fetchall()
-        else:
-            # v2 rewire: reflections_v2 has both legacy compatibility columns
-            # (created_at, updated_at) and v2 columns (timestamp, project).
-            # Use timestamp for ordering since it's always present in v2.
-            rows = db.conn.execute(
-                f"""
-                SELECT id, content, tags, project, namespace,
-                       timestamp, created_at, updated_at
-                FROM {table_name}
-                WHERE {where_clauses}
-                ORDER BY timestamp DESC
-                LIMIT ?
-                """,
-                params + [limit],
-            ).fetchall()
-
-        for row in rows:
-            content = row[1] or ""
-            content_lower = content.lower()
-            overlap = sum(1 for token in tokens if token in content_lower)
-            similarity = overlap / len(tokens)
-            tags = []
-            # Schema-aware column indexing: the SELECT list above differs
-            # by label, so index into the row by what we know is there.
-            if label == "reflection":
-                # Reflection SELECT: id(0), content(1), tags(2),
-                # project(3), namespace(4), timestamp(5),
-                # created_at(6), updated_at(7)
-                tags = list(row[2]) if row[2] else []
-                created_at = row[6]
-                updated_at = row[7]
-            else:
-                # Conversation SELECT: id(0), content(1),
-                # project(2), namespace(3), timestamp(4)
-                created_at = row[4]
-                updated_at = row[4]
-            results.append(
-                {
-                    "id": row[0],
-                    "content": content,
-                    "tags": tags,
-                    "created_at": created_at.isoformat() if created_at else None,
-                    "updated_at": updated_at.isoformat() if updated_at else None,
-                    "similarity": similarity,
-                    "content_type": label,
-                }
-            )
+    for table_name, label in _token_overlap_tables(db, content_type):
+        rows = _fetch_token_overlap_rows(db, table_name, label, tokens, limit)
+        results.extend(_overlap_result(row, label, tokens) for row in rows)
 
     results.sort(key=lambda item: item.get("similarity", 0.0), reverse=True)
     return results[:limit]

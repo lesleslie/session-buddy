@@ -216,14 +216,12 @@ def _traverse_call_chain(
     return result_chains, total_nodes, truncated
 
 
-def _collect_dependents(
-    *,
-    target_node_id: str,
-    max_depth: int,
-    include_indirect: bool,
-    node_map: dict[str, dict[str, Any]],
-    edges: list[Any],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], set[str]]:
+def _build_callers_of(edges: list[Any]) -> dict[str, list[str]]:
+    """Map each target node to the nodes that call it.
+
+    Edges arrive in two shapes: a dict with ``source``/``target`` (or the
+    legacy ``from``/``to``) keys, or a ``(source, target)`` pair.
+    """
     callers_of: dict[str, list[str]] = {}
     for edge in edges:
         if isinstance(edge, dict):
@@ -234,6 +232,45 @@ def _collect_dependents(
         else:
             continue
         callers_of.setdefault(target, []).append(source)
+    return callers_of
+
+
+def _caller_entry(
+    caller_id: str,
+    node_map: dict[str, dict[str, Any]],
+    depth: int,
+) -> tuple[dict[str, Any], Any]:
+    """Build the dependent entry for ``caller_id`` and its file path.
+
+    Returns the entry and the file separately because the caller also
+    reports the file as an affected file.
+    """
+    caller_info = node_map.get(caller_id, {"id": caller_id, "name": caller_id})
+    if isinstance(caller_info, dict):
+        caller_name = caller_info.get("name", caller_id)
+        caller_file = caller_info.get("file", caller_info.get("path", ""))
+    else:
+        caller_name = caller_id
+        caller_file = ""
+
+    entry = {
+        "symbol": caller_name,
+        "node_id": caller_id,
+        "depth": depth,
+        "file": caller_file,
+    }
+    return entry, caller_file
+
+
+def _collect_dependents(
+    *,
+    target_node_id: str,
+    max_depth: int,
+    include_indirect: bool,
+    node_map: dict[str, dict[str, Any]],
+    edges: list[Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], set[str]]:
+    callers_of = _build_callers_of(edges)
 
     visited: set[str] = {target_node_id}
     queue: list[tuple[str, int]] = [(target_node_id, 0)]
@@ -257,26 +294,9 @@ def _collect_dependents(
                 continue
             visited.add(caller_id)
 
-            caller_info = node_map.get(caller_id, {"id": caller_id, "name": caller_id})
-            caller_name = (
-                caller_info.get("name", caller_id)
-                if isinstance(caller_info, dict)
-                else caller_id
-            )
-            caller_file = (
-                caller_info.get("file", caller_info.get("path", ""))
-                if isinstance(caller_info, dict)
-                else ""
-            )
+            entry, caller_file = _caller_entry(caller_id, node_map, depth + 1)
             if caller_file:
                 affected_files.add(caller_file)
-
-            entry = {
-                "symbol": caller_name,
-                "node_id": caller_id,
-                "depth": depth + 1,
-                "file": caller_file,
-            }
 
             if depth == 0:
                 direct_dependents.append(entry)

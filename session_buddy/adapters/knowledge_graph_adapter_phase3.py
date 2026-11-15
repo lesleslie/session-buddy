@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import typing as t
+from collections import deque
 from contextlib import suppress
 
 logger = logging.getLogger(__name__)
@@ -278,20 +279,7 @@ class Phase3RelationshipMixin:
             "SELECT from_entity, to_entity, relation_type, properties FROM kg_relationships",
         ).fetchall()
 
-        # Build adjacency list: from_entity -> [(to_entity, relation_type, confidence)]
-        graph: dict[str, list[tuple[str, str, str]]] = {}
-        for row in result:
-            from_e = row[0]
-            to_e = row[1]
-            rel_type = row[2]
-            props = json.loads(row[3]) if row[3] else {}
-
-            # Get confidence from properties or default to "medium"
-            conf = props.get("confidence", "medium")
-
-            if from_e not in graph:
-                graph[from_e] = []
-            graph[from_e].append((to_e, rel_type, conf))
+        graph = self._build_relationship_graph(result)
 
         # Discover transitive relationships
         created = 0
@@ -299,15 +287,14 @@ class Phase3RelationshipMixin:
         duplicate = 0
 
         # Pre-populate visited set with all existing relationships for duplicate detection
-        visited: set[tuple[str, str]] = set()
-        for from_e, relations in graph.items():
-            for to_e, _, _ in relations:
-                visited.add((from_e, to_e))
+        visited: set[tuple[str, str]] = {
+            (from_e, to_e)
+            for from_e, relations in graph.items()
+            for to_e, _, _ in relations
+        }
 
         for from_entity in graph:
             # BFS to find transitive chains
-            from collections import deque
-
             queue: deque[tuple[str, list[str], list[str], list[str]]] = deque(
                 [(from_entity, [from_entity], [], [])],
             )
@@ -325,60 +312,34 @@ class Phase3RelationshipMixin:
 
                 # Found a transitive path (length >= 3)
                 if len(path) >= 3:
-                    # Calculate transitive confidence (minimum of all edges)
-                    transitive_conf = min(
-                        (confidence_rank.get(c, 2) for c in confidences),
-                        default=2,
+                    outcome = await self._create_transitive_relation(
+                        from_entity=from_entity,
+                        to_entity=current,
+                        path=path,
+                        types=types,
+                        confidences=confidences,
+                        confidence_rank=confidence_rank,
+                        min_rank=min_rank,
+                        visited=visited,
                     )
-                    transitive_conf_str = ["low", "medium", "high"][transitive_conf - 1]
-
-                    # Skip if below minimum confidence
-                    if transitive_conf < min_rank:
-                        skipped += 1
-                        continue
-
-                    to_entity = current
-                    relation_key = (from_entity, to_entity)
-
-                    # Check if direct relationship already exists
-                    if relation_key in visited:
+                    if outcome == "created":
+                        created += 1
+                    elif outcome == "duplicate":
                         duplicate += 1
                         continue
-
-                    # Infer transitive relationship type
-                    # Use the most specific type from the chain
-                    transitive_type = self._infer_transitive_type(types)
-
-                    # Create transitive relationship
-                    try:
-                        await self.create_relation(  # ty: ignore[missing-attribute]
-                            from_entity=from_entity,
-                            to_entity=to_entity,
-                            relation_type=transitive_type,
-                            properties={
-                                "confidence": transitive_conf_str,
-                                "transitive": True,
-                                "path": path,
-                                "path_types": types,
-                                "path_confidences": confidences,
-                                "discovery_method": "transitive",
-                                "chain_length": len(path) - 1,
-                            },
-                        )
-                        created += 1
-                        visited.add(relation_key)
-                    except Exception:
-                        logger.debug("Skipping failed relationship", exc_info=True)
+                    else:
                         skipped += 1
                         continue
 
                 # Explore neighbors
-                for neighbor, rel_type, conf in graph.get(current, []):
-                    if neighbor not in path:  # Avoid cycles
-                        new_path = path + [neighbor]
-                        new_types = types + [rel_type]
-                        new_confs = confidences + [conf]
-                        queue.append((neighbor, new_path, new_types, new_confs))
+                self._enqueue_neighbors(
+                    queue,
+                    current=current,
+                    path=path,
+                    types=types,
+                    confidences=confidences,
+                    graph=graph,
+                )
 
         return {
             "created": created,
@@ -386,6 +347,109 @@ class Phase3RelationshipMixin:
             "duplicate": duplicate,
             "total_examined": created + skipped + duplicate,
         }
+
+    def _build_relationship_graph(
+        self, rows: list[t.Any]
+    ) -> dict[str, list[tuple[str, str, str]]]:
+        """Build the adjacency list: from_entity -> [(to_entity, type, confidence)]."""
+        graph: dict[str, list[tuple[str, str, str]]] = {}
+        for row in rows:
+            from_e = row[0]
+            to_e = row[1]
+            rel_type = row[2]
+            props = json.loads(row[3]) if row[3] else {}
+
+            # Get confidence from properties or default to "medium"
+            conf = props.get("confidence", "medium")
+
+            if from_e not in graph:
+                graph[from_e] = []
+            graph[from_e].append((to_e, rel_type, conf))
+        return graph
+
+    async def _create_transitive_relation(
+        self,
+        *,
+        from_entity: str,
+        to_entity: str,
+        path: list[str],
+        types: list[str],
+        confidences: list[str],
+        confidence_rank: dict[str, int],
+        min_rank: int,
+        visited: set[tuple[str, str]],
+    ) -> str:
+        """Create one transitive relationship if it qualifies.
+
+        Returns ``"created"``, ``"duplicate"`` when the relation already
+        exists, or ``"skipped"`` when it falls below the confidence floor or
+        the create failed.
+        """
+        # Calculate transitive confidence (minimum of all edges)
+        transitive_conf = min(
+            (confidence_rank.get(c, 2) for c in confidences),
+            default=2,
+        )
+        transitive_conf_str = ["low", "medium", "high"][transitive_conf - 1]
+
+        # Skip if below minimum confidence
+        if transitive_conf < min_rank:
+            return "skipped"
+
+        relation_key = (from_entity, to_entity)
+
+        # Check if direct relationship already exists
+        if relation_key in visited:
+            return "duplicate"
+
+        # Infer transitive relationship type
+        # Use the most specific type from the chain
+        transitive_type = self._infer_transitive_type(types)
+
+        # Create transitive relationship
+        try:
+            await self.create_relation(  # ty: ignore[missing-attribute]
+                from_entity=from_entity,
+                to_entity=to_entity,
+                relation_type=transitive_type,
+                properties={
+                    "confidence": transitive_conf_str,
+                    "transitive": True,
+                    "path": path,
+                    "path_types": types,
+                    "path_confidences": confidences,
+                    "discovery_method": "transitive",
+                    "chain_length": len(path) - 1,
+                },
+            )
+        except Exception:
+            logger.debug("Skipping failed relationship", exc_info=True)
+            return "skipped"
+
+        visited.add(relation_key)
+        return "created"
+
+    def _enqueue_neighbors(
+        self,
+        queue: deque[tuple[str, list[str], list[str], list[str]]],
+        *,
+        current: str,
+        path: list[str],
+        types: list[str],
+        confidences: list[str],
+        graph: dict[str, list[tuple[str, str, str]]],
+    ) -> None:
+        """Extend the BFS queue with the unvisited neighbours of ``current``."""
+        for neighbor, rel_type, conf in graph.get(current, []):
+            if neighbor not in path:  # Avoid cycles
+                queue.append(
+                    (
+                        neighbor,
+                        path + [neighbor],
+                        types + [rel_type],
+                        confidences + [conf],
+                    )
+                )
 
     def _infer_transitive_type(self, types: list[str]) -> str:
         """Infer transitive relationship type from chain of types.

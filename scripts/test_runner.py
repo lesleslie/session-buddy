@@ -33,10 +33,7 @@ def main() -> int:
     use_html = "--html" in argv
 
     # Remove our custom flags from argv
-    pytest_args = []
-    for arg in argv:
-        if arg not in ["--coverage", "-c", "--html"]:
-            pytest_args.append(arg)
+    pytest_args = [arg for arg in argv if arg not in ("--coverage", "-c", "--html")]
 
     # Default test path if none provided
     if not pytest_args:
