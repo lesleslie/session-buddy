@@ -11,9 +11,8 @@ Phase 1.3 of ``docs/plans/2026-10-09-mcp-health-check-enrichment.md``
 3. Both surfaces return 200 when every feed is healthy, 503 when
    any feed reports a degraded or failed state (REQ-HC-002).
 
-The test lives at the *nested* path
-``session_buddy/session_buddy/tests/integration/test_health_e2e.py``
-(``M3 fix: nested layout`` per the plan). The existing flat-layout
+The test lives at the project-root path
+``tests/integration/test_health_e2e.py``. The existing flat-layout
 test at ``tests/integration/test_health_aggregator_endpoint.py`` is
 unaffected.
 """

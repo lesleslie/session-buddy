@@ -1,4 +1,4 @@
-"""Smoke tests for session_buddy/scripts/test_runner.py CLI wrapper.
+"""Smoke tests for scripts/test_runner.py CLI wrapper.
 
 The runner is a thin shell around ``pytest.main`` and ``coverage`` subprocess
 invocations; these tests pin argv parsing and the dispatch targets so future
@@ -12,7 +12,7 @@ from unittest import mock
 
 import pytest
 
-from session_buddy.scripts.test_runner import main
+from scripts.test_runner import main
 
 
 def _set_argv(

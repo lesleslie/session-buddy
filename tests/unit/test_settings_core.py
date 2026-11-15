@@ -365,7 +365,7 @@ class TestSearchConfig:
         # substrate adoption (atomic per-file rule). The substrate
         # default is ``"nomic-embed-text"``. The autouse ``_settings``
         # + ``_substrate_cache`` reset (in
-        # ``session_buddy/tests/test_substrate_settings_via_oneiric.py``)
+        # ``tests/unit/test_substrate_settings_via_oneiric.py``)
         # is not in scope for this test class, so we construct a
         # fresh SessionBuddySettings and read the substrate default.
         settings = SessionBuddySettings()
