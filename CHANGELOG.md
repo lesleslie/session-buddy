@@ -9,6 +9,46 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.39.0] - 2026-11-15
+
+### Changed
+
+- Docs/archive-prompting-quick-reference -> main
+- Feat/component-prefix-sweep -> main
+- Feat/mcp-tool-disambiguation -> main
+- Feat/session-buddy-trace-tool -> main
+- Feature/phase4-oneiric-llm-swap -> main
+- Fix/task-store-write-order -> main
+- session-buddy: Move the package-internal tests and scripts to the project root
+- T-01a1b8726b0d-task-metadata-single-store -> main
+
+### Fixed
+
+- akosha-sync: Open the reflection databases with the process-wide configuration
+- handoff: Resolve the reflection connection on the querying thread
+- lint: Rename stale ty ignore rules and fix the nullable db type
+- mcp: Give the published tool functions descriptions
+- reflection: Initialise the registered adapter before handing it out
+- session-buddy: Bound the quality assessment so a slow score cannot lose the handoff
+- session-buddy: Clear the pyscn and refurb hook failures
+- session-buddy: Convert blanket type-ignores to specific ty rules
+
+### Documentation
+
+- changelog: Correct the cross-repo-work wording
+
+### Build
+
+- deps: Add a 7-day dependency cooldown with CVE and tooling carve-outs
+
+### Internal
+
+- deps: Raise the mcp-common floor to 0.36.0
+- Drop mypy configuration in favour of ty
+- session-buddy: Re-tighten the ty ratchet test budget to 3279
+- session-buddy: Remove bracketed mypy ignore directives
+- session-buddy: Set measured ty ratchet budgets
+
 ## [Unreleased]
 
 ### Changed
