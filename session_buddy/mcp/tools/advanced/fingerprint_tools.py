@@ -263,6 +263,16 @@ def _fetch_token_overlap_rows(
     if label == "conversation":
         # v2 rewire: conversations_v2 uses ``timestamp`` and ``project``
         # instead of legacy ``created_at``/``updated_at``/``metadata``.
+        #
+        # The two interpolations are not user input. ``table_name`` comes
+        # from ``db._table()`` called with a literal suffix, so it
+        # resolves to one of two hard-coded table names; ``where_clauses``
+        # is a constant template, one ``lower(content) LIKE ?`` clause
+        # per search token. The tokens themselves -- the only
+        # user-controlled values -- are bound as parameters, not
+        # interpolated. DuckDB cannot bind a table name as a parameter,
+        # so it has to be interpolated.
+        # nosemgrep: sqlalchemy-execute-raw-query
         return db.conn.execute(
             f"""
             SELECT id, content, project, namespace, timestamp
@@ -276,6 +286,9 @@ def _fetch_token_overlap_rows(
     # v2 rewire: reflections_v2 has both legacy compatibility columns
     # (created_at, updated_at) and v2 columns (timestamp, project).
     # Use timestamp for ordering since it's always present in v2.
+    # nosemgrep: sqlalchemy-execute-raw-query -- see the conversation branch
+    # above for why the interpolated table name and WHERE template are
+    # not user input.
     return db.conn.execute(
         f"""
         SELECT id, content, tags, project, namespace,
