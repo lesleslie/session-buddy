@@ -17,6 +17,7 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+import pytest_asyncio
 
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
@@ -95,7 +96,7 @@ def async_mock_factory():
 # ==============================================================================
 
 
-@pytest.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def db_schema_cache() -> dict[str, Any]:
     """Cache database schema initialization to avoid repeated setup."""
     return {"initialized": False, "schema_version": "1.0"}

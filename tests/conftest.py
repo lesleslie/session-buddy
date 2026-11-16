@@ -28,6 +28,7 @@ from session_buddy.settings import (
 )
 
 import pytest
+import pytest_asyncio
 
 try:
     import duckdb
@@ -619,7 +620,7 @@ async def temp_claude_dir() -> AsyncGenerator[Path]:
                 yield claude_dir
 
 
-@pytest.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def shared_temp_db_path() -> AsyncGenerator[str]:
     """Session-scoped temporary database path to reduce file operations."""
     import tempfile
@@ -715,7 +716,7 @@ async def reflection_db_with_data(
     return reflection_db
 
 
-@pytest.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def shared_reflection_db() -> AsyncGenerator[ReflectionDatabase]:
     """Session-scoped ReflectionDatabase for tests that can share data."""
     import tempfile

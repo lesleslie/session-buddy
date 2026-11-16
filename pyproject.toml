@@ -150,6 +150,13 @@ max-complexity = 15
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Without this, pytest-asyncio warns on every run and future versions
+# will change the default anyway: unset means "the fixture's own caching
+# scope", while "function" is where pytest-asyncio is heading. The
+# session-scoped async fixtures below name loop_scope="session"
+# explicitly, so they keep a session-scoped loop; everything else is
+# function-scoped by default.
+asyncio_default_fixture_loop_scope = "function"
 timeout = 600
 testpaths = [
     "tests",
