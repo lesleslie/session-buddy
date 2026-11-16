@@ -166,7 +166,15 @@ addopts = [
     "--cov-report=term-missing:skip-covered",
     "--cov-report=html:htmlcov",
     "--cov-report=json",
-    "--cov-fail-under=2.4534729990847146",
+    # The floor is the whole point BELOW the measured coverage: 41, for a
+    # measured 41.19%. The 2.4534729990847146 this replaced was a raw
+    # measured float from the 2026-08-11 ratchet adoption sweep -- a
+    # broken measurement (nothing in the package was being exercised), so
+    # it has enforced no floor at all for three months. Note this is
+    # nowhere near the 85% the docs used to claim: several whole modules
+    # (advanced_features.py, mcp/server_core.py) have no test coverage at
+    # all. Closing that gap is real work, not a config edit.
+    "--cov-fail-under=41",
     "--strict-markers",
     "--strict-config",
     "-ra",

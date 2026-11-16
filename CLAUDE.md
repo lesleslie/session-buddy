@@ -83,7 +83,7 @@ pytest -m performance                # Performance tests
 pytest -m security                   # Security tests
 pytest -n auto                       # Parallel execution (faster)
 pytest --cov=session_buddy --cov-report=term-missing  # Coverage
-pytest --cov=session_buddy --cov-fail-under=85        # Enforce 85%+ coverage
+pytest --cov=session_buddy --cov-fail-under=41        # Enforce the 41% floor
 ```
 
 ### Workflows
