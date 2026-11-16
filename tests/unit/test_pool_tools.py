@@ -41,10 +41,16 @@ async def test_pool_execution_wrappers_format_success_and_failure(
 ) -> None:
     from session_buddy.mcp.tools.infrastructure import pools as mod
 
+    # ``**kwargs`` absorbs the arguments the wrapper forwards (backend,
+    # model, reflect_tasks) without asserting on them. This test covers the
+    # success/failure envelope; the threading of those arguments has its own
+    # test in tests/unit/test_pools_hybrid_d.py. Pinning the stub to an
+    # older signature is what left this test stale for weeks — the wrapper
+    # grew a parameter in 2026-09 and the stub never learned it.
     monkeypatch.setattr(
         mod,
         "pool_create",
-        lambda pool_id=None: _async_return(
+        lambda pool_id=None, **kwargs: _async_return(
             {
                 "success": True,
                 "pool_id": pool_id or "pool_1",
@@ -71,8 +77,8 @@ async def test_pool_execution_wrappers_format_success_and_failure(
     monkeypatch.setattr(
         mod,
         "pool_route_task",
-        lambda prompt, context=None, selector="least_loaded", timeout=None: _async_return(
-            {"success": True, "pool_id": "pool-9", "strategy": selector}
+        lambda prompt, context=None, selector="least_loaded", timeout=None: (
+            _async_return({"success": True, "pool_id": "pool-9", "strategy": selector})
         ),
     )
 
@@ -84,15 +90,21 @@ async def test_pool_execution_wrappers_format_success_and_failure(
     assert create_result["pool_id"] == "pool-x"
     assert create_result["workers_count"] == 3
 
-    execute_result = await mcp.tools["session_buddy_execute_on_pool"]("pool-x", "do work")
+    execute_result = await mcp.tools["session_buddy_execute_on_pool"](
+        "pool-x", "do work"
+    )
     assert execute_result["success"] is True
     assert execute_result["worker_id"] == "worker-1"
 
-    batch_result = await mcp.tools["session_buddy_execute_batch_on_pool"]("pool-x", ["a", "b"])
+    batch_result = await mcp.tools["session_buddy_execute_batch_on_pool"](
+        "pool-x", ["a", "b"]
+    )
     assert batch_result["success"] is True
     assert batch_result["results_count"] == 2
 
-    route_result = await mcp.tools["session_buddy_route_to_pool"]("do work", selector="random")
+    route_result = await mcp.tools["session_buddy_route_to_pool"](
+        "do work", selector="random"
+    )
     assert route_result["success"] is True
     assert route_result["pool_id"] == "pool-9"
     assert route_result["strategy"] == "random"
@@ -100,7 +112,9 @@ async def test_pool_execution_wrappers_format_success_and_failure(
     monkeypatch.setattr(
         mod,
         "pool_create",
-        lambda pool_id=None: _async_return({"success": False, "error": "nope"}),
+        lambda pool_id=None, **kwargs: _async_return(
+            {"success": False, "error": "nope"}
+        ),
     )
     monkeypatch.setattr(
         mod,
@@ -119,8 +133,8 @@ async def test_pool_execution_wrappers_format_success_and_failure(
     monkeypatch.setattr(
         mod,
         "pool_route_task",
-        lambda prompt, context=None, selector="least_loaded", timeout=None: _async_return(
-            {"success": False, "error": "route-failed"}
+        lambda prompt, context=None, selector="least_loaded", timeout=None: (
+            _async_return({"success": False, "error": "route-failed"})
         ),
     )
 
@@ -199,9 +213,7 @@ async def test_pool_monitoring_and_management_wrappers(
     monkeypatch.setattr(
         mod,
         "pool_delete",
-        lambda pool_id, timeout=5.0: _async_return(
-            {"success": True, "deleted": True}
-        ),
+        lambda pool_id, timeout=5.0: _async_return({"success": True, "deleted": True}),
     )
     monkeypatch.setattr(
         mod,

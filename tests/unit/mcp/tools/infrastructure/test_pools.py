@@ -14,14 +14,11 @@ Coverage target: 85-100% of source lines in pools.py.
 
 from __future__ import annotations
 
-import json
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from session_buddy.mcp.tools.infrastructure import pools as pools_mod
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -61,6 +58,7 @@ def _make_pool(pool_id: str = "p1") -> MagicMock:
             "workers": [],
         }
     )
+    pool.execute = AsyncMock(return_value={"worker_id": "w1", "ok": True})
     pool.execute_batch = AsyncMock(return_value=["r1", "r2"])
     pool.health_check = AsyncMock(
         return_value={
@@ -116,7 +114,12 @@ async def test_pool_create_uses_pool_id(
     """pool_create passes the supplied pool_id through."""
     _, manager, _pool = patched_get_pool_manager
     result = await pools_mod.pool_create("my_pool")
-    manager.create_pool.assert_awaited_once_with(pool_id="my_pool")
+    manager.create_pool.assert_awaited_once_with(
+        pool_id="my_pool",
+        backend="placeholder",
+        model=None,
+        reflect_tasks=False,
+    )
     assert result["success"] is True
     assert result["pool_id"] == "p1"
     assert result["status"] == "running"
@@ -131,7 +134,12 @@ async def test_pool_create_with_none_pool_id(
     """pool_create tolerates a None pool_id (server auto-generates)."""
     _get_pm, manager, _ = patched_get_pool_manager
     result = await pools_mod.pool_create(None)
-    manager.create_pool.assert_awaited_once_with(pool_id=None)
+    manager.create_pool.assert_awaited_once_with(
+        pool_id=None,
+        backend="placeholder",
+        model=None,
+        reflect_tasks=False,
+    )
     assert result["success"] is True
 
 
@@ -144,10 +152,9 @@ async def test_pool_execute_success(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """Successful execution returns success=True with worker_id and result."""
-    _get_pm, manager, _pool = patched_get_pool_manager
+    _get_pm, _manager, pool = patched_get_pool_manager
     result = await pools_mod.pool_execute("p1", "write code", timeout=5.0)
-    manager.execute_on_pool.assert_awaited_once_with(
-        pool_id="p1",
+    pool.execute.assert_awaited_once_with(
         prompt="write code",
         context=None,
         timeout=5.0,
@@ -162,8 +169,8 @@ async def test_pool_execute_handles_exception(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """Failed execution returns success=False with the error message."""
-    _get_pm, manager, _ = patched_get_pool_manager
-    manager.execute_on_pool.side_effect = RuntimeError("pool crashed")
+    _get_pm, _manager, pool = patched_get_pool_manager
+    pool.execute.side_effect = RuntimeError("pool crashed")
     result = await pools_mod.pool_execute("p1", "x")
     assert result["success"] is False
     assert result["pool_id"] == "p1"
@@ -174,12 +181,10 @@ async def test_pool_execute_passes_context_and_timeout(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """Optional context/timeout kwargs reach the manager unchanged."""
-    _get_pm, manager, _ = patched_get_pool_manager
+    _get_pm, _manager, pool = patched_get_pool_manager
     ctx = {"user": "alice"}
     await pools_mod.pool_execute("p1", "x", context=ctx, timeout=2.5)
-    manager.execute_on_pool.assert_awaited_once_with(
-        pool_id="p1", prompt="x", context=ctx, timeout=2.5
-    )
+    pool.execute.assert_awaited_once_with(prompt="x", context=ctx, timeout=2.5)
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +345,7 @@ async def test_pool_health_for_specific_pool(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """pool_health with pool_id returns that pool's health dict."""
-    _get_pm, manager, pool = patched_get_pool_manager
+    _get_pm, _manager, pool = patched_get_pool_manager
     pool.health_check.return_value = {
         "pool_id": "p1",
         "status": "healthy",
@@ -444,7 +449,7 @@ async def test_pool_manager_status_returns_running_flag_and_health(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """pool_manager_status returns manager.running and health dict."""
-    _get_pm, manager, _ = patched_get_pool_manager
+    _get_pm, _manager, _ = patched_get_pool_manager
     result = await pools_mod.pool_manager_status()
     assert result["success"] is True
     assert result["manager_running"] is True
@@ -476,7 +481,11 @@ def test_register_pool_monitoring_tools_registers_list_status_health(
     """Monitoring tools block registers list_pools/get_pool_status/check_pool_health."""
     mcp = _FakeMCP()
     pools_mod._register_pool_monitoring_tools(mcp)
-    assert set(mcp.tools) == {"session_buddy_list_pools", "session_buddy_get_pool_status", "session_buddy_check_pool_health"}
+    assert set(mcp.tools) == {
+        "session_buddy_list_pools",
+        "session_buddy_get_pool_status",
+        "session_buddy_check_pool_health",
+    }
 
 
 def test_register_pool_management_tools_registers_delete_and_manager_status(
@@ -485,7 +494,10 @@ def test_register_pool_management_tools_registers_delete_and_manager_status(
     """Management block registers delete_pool and get_pool_manager_status."""
     mcp = _FakeMCP()
     pools_mod._register_pool_management_tools(mcp)
-    assert set(mcp.tools) == {"session_buddy_delete_pool", "session_buddy_get_pool_manager_status"}
+    assert set(mcp.tools) == {
+        "session_buddy_delete_pool",
+        "session_buddy_get_pool_manager_status",
+    }
 
 
 def test_register_pool_tools_registers_all_nine() -> None:
@@ -561,8 +573,8 @@ async def test_execute_on_pool_tool_success_no_worker_id(
     returns the literal stored value (None) rather than falling back to
     'unknown' because the key is present with a None value.
     """
-    _get_pm, manager, _ = patched_get_pool_manager
-    manager.execute_on_pool.return_value = {"no_worker": True}
+    _get_pm, _manager, pool = patched_get_pool_manager
+    pool.execute.return_value = {"no_worker": True}
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
     result = await mcp.tools["session_buddy_execute_on_pool"](pool_id="p1", prompt="x")
@@ -575,8 +587,8 @@ async def test_execute_on_pool_tool_failure(
     patched_get_pool_manager: tuple[AsyncMock, MagicMock, MagicMock],
 ) -> None:
     """execute_on_pool wrapper returns failure dict on exception."""
-    _get_pm, manager, _ = patched_get_pool_manager
-    manager.execute_on_pool.side_effect = RuntimeError("kaboom")
+    _get_pm, _manager, pool = patched_get_pool_manager
+    pool.execute.side_effect = RuntimeError("kaboom")
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
     result = await mcp.tools["session_buddy_execute_on_pool"](pool_id="p1", prompt="x")
@@ -609,7 +621,9 @@ async def test_execute_batch_on_pool_tool_failure(
     manager.get_pool.return_value = None
     mcp = _FakeMCP()
     pools_mod.register_pool_tools(mcp)
-    result = await mcp.tools["session_buddy_execute_batch_on_pool"](pool_id="p1", prompts=["a"])
+    result = await mcp.tools["session_buddy_execute_batch_on_pool"](
+        pool_id="p1", prompts=["a"]
+    )
     assert result["success"] is False
     assert "not found" in result["error"]
 
