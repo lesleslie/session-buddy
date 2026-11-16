@@ -225,7 +225,10 @@ class TestWorkerPoolInitialize:
 
         created_worker_ids = []
 
-        def create_mock_worker(worker_id, queue, pool_id):
+        def create_mock_worker(worker_id, queue, pool_id, **kwargs):
+            # **kwargs absorbs the arguments Worker now takes (backend, model,
+            # reflect_tasks) — the pool threads them through since 2026-09.
+            # This test is about unique worker ids, not about those.
             mock = MagicMock()
             mock.worker_id = worker_id
             mock.start = AsyncMock()
@@ -529,7 +532,9 @@ class TestWorkerPoolExecute:
         pool.running = True
 
         mock_task = MagicMock()
-        mock_task.wait_for_result = AsyncMock(side_effect=RuntimeError("execution failed"))
+        mock_task.wait_for_result = AsyncMock(
+            side_effect=RuntimeError("execution failed")
+        )
 
         with patch("session_buddy.pools.Task") as MockTask:
             MockTask.return_value = mock_task
@@ -567,9 +572,7 @@ class TestWorkerPoolExecuteBatch:
         assert result == []
 
     @pytest.mark.asyncio
-    async def test_execute_batch_increments_submitted_for_each_prompt(
-        self, mock_queue
-    ):
+    async def test_execute_batch_increments_submitted_for_each_prompt(self, mock_queue):
         """Test that execute_batch increments tasks_submitted for each prompt."""
         pool = WorkerPool(pool_id="test-pool")
         pool.task_queue = mock_queue
@@ -757,9 +760,7 @@ class TestWorkerPoolHealthCheck:
         assert result["workers_total"] == WORKERS_PER_POOL
 
     @pytest.mark.asyncio
-    async def test_health_check_returns_degraded_when_some_unhealthy(
-        self, mock_queue
-    ):
+    async def test_health_check_returns_degraded_when_some_unhealthy(self, mock_queue):
         """Test that health_check returns degraded when some workers unhealthy."""
         pool = WorkerPool(pool_id="test-pool")
         pool.task_queue = mock_queue
