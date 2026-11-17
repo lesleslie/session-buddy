@@ -340,6 +340,25 @@ exclude_patterns = [
 ]
 max_complexity = 15
 
+# Policy for the mermaid diagram guard in tests/test_mermaid_renders.py.
+#
+#   "required" - the suite FAILS when the Node toolchain (mermaid-cli, the
+#                jsdom dev dep, and node) is absent, because a guard that
+#                quietly skips is a guard that quietly stops guarding.
+#   "optional" - the guard SKIPS when the toolchain is absent, so a
+#                contributor without Node can still run the suite. The
+#                diagrams are then unchecked on that machine.
+#
+# This lives in the repo rather than in an environment variable on purpose:
+# the environment must not be able to loosen a gate that the repo requires.
+# Set it to "required" in the same commit that installs the toolchain in CI.
+#
+# The SESSION_BUDDY_REQUIRE_MERMAID environment variable can only tighten the
+# policy to "required"; it can never loosen it. An unrecognised value is a
+# configuration error, not a silent opt-out.
+[tool.mermaid_guard]
+policy = "optional"
+
 # PEP 735 dependency-groups (replaces [project.optional-dependencies]).
 # Install with: uv sync --group dev --group storage --group llm --group telemetry --group treesitter
 [dependency-groups]
