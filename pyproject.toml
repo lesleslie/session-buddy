@@ -352,13 +352,12 @@ max_complexity = 15
 # This lives in the repo rather than in an environment variable on purpose:
 # the environment must not be able to loosen a gate that the repo requires.
 #
-# "required" is the honest setting because the toolchain is a machine-level
+# "required" is the honest setting because the toolchain is a checkout
 # prerequisite, not a CI-only one. Crackerjack is the gate and it runs on
-# the developer's own machine, inside a fresh git worktree, so the
-# toolchain has to be installed there for the guard to mean anything. The
-# guard says so loudly rather than skipping:
+# the developer's own machine, so the toolchain has to be installed there for
+# the guard to mean anything. The guard says so loudly rather than skipping:
 #
-#     npm install -g jsdom@26     # jsdom, machine-wide (works in a worktree)
+#     npm ci --ignore-scripts     # jsdom, exactly as package-lock.json pins it
 #     brew install mermaid-cli    # mermaid-cli and node
 #
 # The SESSION_BUDDY_REQUIRE_MERMAID environment variable can only tighten the
