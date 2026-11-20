@@ -3,7 +3,7 @@ status: complete
 role: implementation
 date: 2026-10-29
 last_reviewed: 2026-10-30
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: embeddings
 title: "OpenAI Embedding Provider Chain — Width-Aware Fallback and the 4096→768 Migration"
@@ -51,11 +51,11 @@ may contain:
 fixed width** unless both legs agree on that width. Two facts make it
 achievable here:
 
-* **OpenAI's `text-embedding-3-small` is Matryoshka-trained**, so its
+- **OpenAI's `text-embedding-3-small` is Matryoshka-trained**, so its
   `dimensions` parameter shortens it to any width. Verified against the
   live gateway: `dimensions=1056` → 1056 dims, `dimensions=768` → 768
   dims. The cloud leg can match whatever width the column uses.
-* **A local embedding model can be chosen to match the column.** The
+- **A local embedding model can be chosen to match the column.** The
   width is therefore a free choice, not a constraint imposed by the
   cloud.
 

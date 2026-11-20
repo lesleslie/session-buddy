@@ -3,7 +3,7 @@ feature: task-metadata-single-store
 status: built
 created: 2026-11-07
 last_updated: 2026-11-07
-adopted_at: null
+adopted_at:
 state_history:
   - "2026-11-07: built (plan written and activated; implementation starting — Phase 1 harden, Phase 2 consolidate, Phase 3 retire)"
   - "2026-11-07: built (whole-branch review returned 'not safe to merge as-is'; 2 Critical + 5 Important findings fixed on the branch; the reconciler and the backfill are built but have NO production caller — M7)"

@@ -20,13 +20,13 @@ ______________________________________________________________________
 ## Table of Contents
 
 1. [Storage Inventory](#1-storage-inventory)
-1. [MCP Write Surface](#2-mcp-write-surface)
-1. [MCP Read Surface](#3-mcp-read-surface)
-1. [Cross-Component Visibility](#4-cross-component-visibility)
-1. [Integration Contract](#5-integration-contract)
-1. [Sample Queries](#6-sample-queries)
-1. [Diagrams](#7-diagrams)
-1. [Operational Notes](#8-operational-notes)
+2. [MCP Write Surface](#2-mcp-write-surface)
+3. [MCP Read Surface](#3-mcp-read-surface)
+4. [Cross-Component Visibility](#4-cross-component-visibility)
+5. [Integration Contract](#5-integration-contract)
+6. [Sample Queries](#6-sample-queries)
+7. [Diagrams](#7-diagrams)
+8. [Operational Notes](#8-operational-notes)
 
 ______________________________________________________________________
 
@@ -631,7 +631,7 @@ ______________________________________________________________________
 Three diagrams are persisted with this document. Two are embedded above:
 
 1. **Schema map** (Section 1) — `erDiagram` of all 5 storage layers and their relationships.
-1. **Hook timeline** (Section 2) — `sequenceDiagram` of the 5 Claude Code hooks firing SB MCP tools.
+2. **Hook timeline** (Section 2) — `sequenceDiagram` of the 5 Claude Code hooks firing SB MCP tools.
 
 The third diagram — **Cross-system data flow** — lives in the global
 Bodai docs at `bodai/docs/memory/INDEX.md` because it spans all six
@@ -657,10 +657,10 @@ ______________________________________________________________________
 The Conscious Agent runs as a background task and:
 
 1. **Promotes** tier=working → short_term during `pre_compact_sync` (importance_score > 0.5).
-1. **Distills** high-evidence patterns into `distilled_skills` (calls `distill_skills_now`).
-1. **Prunes** stale reflections (older than 90 days, never accessed).
-1. **Updates** peer models via `update_peer_model` (Honcho-style theory of mind).
-1. **Emits** change-feed events to Akosha for replication.
+2. **Distills** high-evidence patterns into `distilled_skills` (calls `distill_skills_now`).
+3. **Prunes** stale reflections (older than 90 days, never accessed).
+4. **Updates** peer models via `update_peer_model` (Honcho-style theory of mind).
+5. **Emits** change-feed events to Akosha for replication.
 
 ### Performance characteristics
 

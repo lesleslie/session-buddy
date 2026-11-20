@@ -151,8 +151,8 @@ MCP Layer (server.py)
 **Dependency Rules**:
 
 1. **MCP Layer**: Implements Core interfaces, CAN import Core + Infrastructure
-1. **Core Layer**: Contains interfaces/business logic, CAN import Infrastructure + ABC, CANNOT import MCP
-1. **Infrastructure Layer**: Storage/utilities, CAN import stdlib + external deps, CANNOT import MCP/Core
+2. **Core Layer**: Contains interfaces/business logic, CAN import Infrastructure + ABC, CANNOT import MCP
+3. **Infrastructure Layer**: Storage/utilities, CAN import stdlib + external deps, CANNOT import MCP/Core
 
 #### Dependency Injection
 
@@ -171,9 +171,9 @@ reset()
 **Registration Order** (critical):
 
 1. SessionPaths → 2. SessionLogger → 3. SessionPermissionsManager →
-1. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
-1. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
-1. SessionLifecycleManager → 7. HooksManager
+2. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
+3. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
+4. SessionLifecycleManager → 7. HooksManager
 
 **Usage Patterns**:
 
@@ -353,15 +353,15 @@ LIMIT 20;
 **Git Repositories (Automatic)**:
 
 1. Start Claude Code - Session auto-initializes
-1. Work normally - Automatic quality tracking
-1. Run `/checkpoint` - Manual checkpoints with auto-compaction
-1. Exit any way - Session auto-cleanup
+2. Work normally - Automatic quality tracking
+3. Run `/checkpoint` - Manual checkpoints with auto-compaction
+4. Exit any way - Session auto-cleanup
 
 **Non-Git Projects (Manual)**:
 
 1. Start with `/start` (if you want session management)
-1. Checkpoint with `/checkpoint` as needed
-1. End with `/end` before quitting
+2. Checkpoint with `/checkpoint` as needed
+3. End with `/end` before quitting
 
 **Automatic Initialization** (Git repos): Sets up `~/.claude` directory, syncs UV dependencies, analyzes project context, calculates maturity score, sets up permissions, crash resilient
 
@@ -569,15 +569,15 @@ pytest --cov=session_buddy --cov-fail-under=85
 For new MCP tools:
 
 1. Add the tool in the appropriate `tools/` module.
-1. Register it through the server wiring.
-1. Add unit and integration coverage.
-1. Update any relevant status or statistics surfaces.
+2. Register it through the server wiring.
+3. Add unit and integration coverage.
+4. Update any relevant status or statistics surfaces.
 
 For memory-system changes:
 
 1. Update schema and storage behavior together.
-1. Cover both embedding and fallback modes.
-1. Verify local performance before expanding the feature surface.
+2. Cover both embedding and fallback modes.
+3. Verify local performance before expanding the feature surface.
 
 ### Troubleshooting
 

@@ -3,7 +3,7 @@ status: draft
 role: implementation
 date: 2026-11-06
 last_reviewed: 2026-11-06
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: memory-architecture
 ---
@@ -109,11 +109,12 @@ These are load-bearing for A10 and were established by running `claude -p` again
 4. **A turn whose text exceeds 64 KB** — a pasted file, a huge tool summary. Expected: truncated with `[TRUNCATED]`, the row still lands, and the truncation is counted as a partial success.
 5. **A `delete_conversation` that removes a turn a reflection points at.** Expected: the reflection survives with `conversation_id` NULL, no `ConstraintException` from any FK-referencing table, and the delete reports per-scope counts.
 
----
+______________________________________________________________________
 
 ### Task A1: Repair the schema DDL splitter, and add the conversation-turn columns
 
 **Files:**
+
 - Modify: `session_buddy/memory/schema_v2.py` — the `reflections_v2` DDL, the `conversations_v2` DDL, the index block
 - Modify: `session_buddy/adapters/reflection_adapter_oneiric.py` — `_create_v2_schema`'s statement splitter
 - Create: `session_buddy/memory/fts_index.py` — the FTS index lifecycle
@@ -122,6 +123,7 @@ These are load-bearing for A10 and were established by running `claude -p` again
 - Test: `tests/unit/test_fts_index.py` (create)
 
 **Interfaces:**
+
 - Consumes: nothing (first task).
 - Produces:
   - `session_buddy.memory.fts_index.ensure_fts_index(conn: duckdb.DuckDBPyConnection) -> None` — loads the extension and creates the incremental index if absent.
@@ -235,31 +237,42 @@ DuckDB cannot `ALTER TABLE ... ADD CONSTRAINT`, so **existing databases get the 
 - [ ] **Step 6: Extend the `conversations_v2` DDL**
 
 - Add to the `CREATE TABLE IF NOT EXISTS conversations_v2` block:
+
   ```sql
   embedding_status TEXT DEFAULT 'pending',  -- pending | embedded | skipped
   turn_uuid TEXT,  -- source JSONL uuid - idempotency key with session_id
   ```
+
   **No semicolon in either comment.**
+
 - Because `CREATE TABLE IF NOT EXISTS` does not add columns to an existing table, add the matching idempotent guards in the ALTER block:
+
   ```sql
   ALTER TABLE conversations_v2 ADD COLUMN IF NOT EXISTS embedding_status TEXT DEFAULT 'pending';
   ALTER TABLE conversations_v2 ADD COLUMN IF NOT EXISTS turn_uuid TEXT;
   ```
+
 - **The idempotency key is a unique INDEX, not a table constraint.** DuckDB does not support `ALTER TABLE ... ADD CONSTRAINT`, so a table-level `UNIQUE` would only exist on freshly created tables — and adding both would create two redundant indexes on every new database. Use only:
+
   ```sql
   CREATE UNIQUE INDEX IF NOT EXISTS idx_conversations_session_turn
       ON conversations_v2(session_id, turn_uuid);
   ```
+
   **Verified against DuckDB 2.0.0** (probe, 2026-11-06):
+
   - `ON CONFLICT (session_id, turn_uuid) DO UPDATE` works against a unique **index** — it does not require a table constraint.
   - A duplicate non-NULL `(session_id, turn_uuid)` is rejected with *"Duplicate key session_id: s1, turn_uuid: u1"*.
   - **NULLs are distinct** under a unique index: the 52 existing rows all have `session_id = NULL`, and they coexist without a uniqueness violation. No partial/expression index is needed.
+
 - Add the two new indexes:
+
   ```sql
   CREATE INDEX IF NOT EXISTS idx_conversations_session_id ON conversations_v2(session_id);
   CREATE INDEX IF NOT EXISTS idx_conversations_project_timestamp
       ON conversations_v2(project, timestamp DESC);
   ```
+
 - **Leave `idx_conversations_fts` in place.** It is a btree on a TEXT column and is harmless; the DuckDB FTS index lives in a separate `fts_main_*` schema and does not replace it. Note in a comment that it is a whole-string-match accelerator, not a tokenizer.
 
 - [ ] **Step 7: Backfill `searchable_content` for existing rows**
@@ -302,18 +315,22 @@ git commit --only <the same paths> -F /tmp/sb-conversation-schema.txt
 
 Commit message subject: `fix(schema): repair the DDL splitter and add the conversation-turn columns`
 
----
+______________________________________________________________________
 
 ### Task A2: Transcript parser
 
 **Files:**
+
 - Create: `session_buddy/ingesters/transcript_ingester.py`
 - Create: `tests/fixtures/transcripts/` — fixture JSONL files
 - Test: `tests/unit/test_transcript_ingester.py` (create)
 
 **Interfaces:**
+
 - Consumes: nothing.
+
 - Produces:
+
   - `session_buddy.ingesters.transcript_ingester.TurnRecord` — a frozen dataclass with fields `uuid: str`, `parent_uuid: str | None`, `session_id: str`, `timestamp: str | None`, `role: str`, `text: str`, `thinking: str`, `tool_names: list[str]`, `tool_counts: dict[str, int]`, `model: str | None`, `token_usage: dict[str, int]`, `is_sidechain: bool`.
   - `session_buddy.ingesters.transcript_ingester.parse_transcript(lines: Sequence[str], *, include_sidechain: bool = False) -> tuple[list[TurnRecord], int]` — returns the parsed turns and the number of skipped lines.
   - `TurnRecord.content -> str` — role-prefixed text blocks.
@@ -348,21 +365,29 @@ Expected: FAIL — `ModuleNotFoundError`.
 Create `session_buddy/ingesters/transcript_ingester.py`:
 
 - **Pure function over text.** No I/O, no database, no network. **Stdlib only** — A10's hook loads this module by file path, so it must not pull in a third-party dependency.
+
 - `parse_transcript(lines, *, include_sidechain=False)` iterates lines, and for each line:
+
   - `json.loads` it; on `json.JSONDecodeError` increment the skipped counter and continue.
   - Skip records where `record.get("isMeta")` is truthy, or `record.get("type") == "summary"`.
   - Skip records whose `message` is absent or whose `message.role` is not `"user"` or `"assistant"`.
   - Skip records whose `isSidechain` is truthy unless `include_sidechain` is `True` (in which case set `is_sidechain=True` on the record). **Subagent turns are normally not in this file at all** — they live under `subagents/agent-<id>.jsonl` and are reached via `SubagentStop`'s `agent_transcript_path`. This branch is defensive.
   - **Skip records whose `type` is not recognized.** The transcript format is documented as internal and unstable; an unknown `type` must be skippable, not fatal.
+
 - Extract from the record: `uuid`, `parentUuid`, `sessionId`, `timestamp`, `message.role`, `message.model`, `message.usage`.
+
 - `message.content` may be a **string** or a **list of blocks**. Handle both. For a list, partition blocks by `type`:
+
   - `text` → `block["text"]`
   - `thinking` → `block["thinking"]`
   - `tool_use` → record `block["name"]` in `tool_names`, increment `tool_counts[name]`; **do not** include `block["input"]`
   - `tool_result` → **discard the body entirely**; do not include it in `content` or `searchable_content`
   - `image` → discard
+
 - `content` is the role-prefixed text blocks: `f"{role}: {text}"`.
+
 - `searchable_content` is the text blocks plus the thinking blocks, joined, **capped at 32,000 characters** — a large thinking block must not dominate the FTS document. This cap is separate from the 64 KB redaction cap.
+
 - `token_usage` is `message.usage` filtered to integer-valued keys (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`).
 
 - [ ] **Step 4: Run the test to verify it passes**
@@ -380,15 +405,17 @@ git commit --only session_buddy/ingesters/transcript_ingester.py tests/unit/test
 
 Commit message subject: `feat(ingest): parse Claude Code transcripts into turn records`
 
----
+______________________________________________________________________
 
 ### Task A3: Injection guard
 
 **Files:**
+
 - Create: `session_buddy/ingesters/injection_guard.py`
 - Test: `tests/unit/test_injection_guard.py` (create)
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces:
   - `session_buddy.ingesters.injection_guard.sanitize_text(text: str) -> tuple[str, bool]` — returns the sanitized text and whether anything changed.
@@ -426,7 +453,9 @@ Expected: FAIL — `ModuleNotFoundError`.
 Create `session_buddy/ingesters/injection_guard.py`. Follow Crackerjack's existing shape (`crackerjack/services/failure_recorder.py:20-30`), which strips these prefixes and tags before writing to Session-Buddy.
 
 - Role prefixes: strip a leading `Human:`, `Assistant:`, `System:` (case-insensitive, optional leading whitespace).
+
 - Tags: strip `<system>…</system>`, `<prompt>…</prompt>`, `<instruction>…</instruction>` — **the three exact names only**, case-insensitive, including unclosed opening tags. Do **not** match `<system-reminder>` or any other `<system…>` variant.
+
 - Return `(text, changed)`. Make it idempotent.
 
 - [ ] **Step 4: Run the test to verify it passes**
@@ -444,17 +473,19 @@ git commit --only session_buddy/ingesters/injection_guard.py tests/unit/test_inj
 
 Commit message subject: `feat(ingest): add the prompt-injection guard for ingested turn text`
 
----
+______________________________________________________________________
 
 ### Task A4: Adapter — the `turn_uuid` upsert path, embedding suppression, and scoped delete
 
 **Files:**
+
 - Modify: `session_buddy/adapters/reflection_adapter_oneiric.py` — `store_conversation`; `delete_conversation` (the shipped one, at line ~2959)
 - Create: `session_buddy/memory/turn_identity.py` — the `TurnIdentity` dataclass
 - Test: `tests/unit/test_reflection_adapter_oneiric.py` — extend
 - Test: `tests/integration/test_delete_conversation_cascade.py` (create)
 
 **Interfaces:**
+
 - Consumes: the schema from Task A1.
 - Produces:
   - `session_buddy.memory.turn_identity.TurnIdentity` — a frozen dataclass with `turn_uuid: str`, `session_id: str`, `project: str | None = None`.
@@ -506,7 +537,9 @@ Expected: FAIL — `TypeError: delete_conversations() got an unexpected keyword 
 Create `session_buddy/memory/turn_identity.py` with the frozen dataclass. In `reflection_adapter_oneiric.py`:
 
 - Add the four keyword-only parameters to `store_conversation`: `turn`, `searchable_content`, `embed`, `user_id`.
+
 - When `turn` is supplied (and `turn.session_id` and `turn.turn_uuid` are both set), use a UUID7 hex as the row `id` and write with an upsert on the `(session_id, turn_uuid)` unique key:
+
   ```sql
   INSERT INTO conversations_v2 (...) VALUES (...)
   ON CONFLICT (session_id, turn_uuid) DO UPDATE SET
@@ -515,12 +548,19 @@ Create `session_buddy/memory/turn_identity.py` with the frozen dataclass. In `re
       metadata = EXCLUDED.metadata,
       timestamp = EXCLUDED.timestamp
   ```
+
   **Do not** set `embedding` in the update clause — a re-ingest of an already-embedded turn must not clear its vector. **Do not** overwrite `embedding_status` on an update.
+
 - When `turn` is `None`, preserve the current `sha256(content)[:16]` behavior exactly, so every existing caller is unaffected.
+
 - Write `embedding_status = 'pending'` when the row is newly inserted and no embedding is supplied.
+
 - `searchable_content`: when supplied, bind it into the `searchable_content` column instead of the redacted content. When omitted, keep today's copy-of-content behavior for every existing caller.
+
 - `embed: bool = True` — when `False`, **skip the inline embedding entirely** and leave `embedding` NULL. This is what makes the ingest path independent of embedder latency.
+
 - `user_id: str | None = None` — write the supplied value, falling back to `"default"`. The adapter hardcodes `"default"` today, so the token identity could never reach the row.
+
 - Accept and write `project` from `turn.project`.
 
 - [ ] **Step 4: Extend the shipped delete with scoped semantics**
@@ -528,10 +568,15 @@ Create `session_buddy/memory/turn_identity.py` with the frozen dataclass. In `re
 In `reflection_adapter_oneiric.py`:
 
 - Add `delete_conversations(*, conversation_id=None, session_id=None, project=None, before=None, after=None) -> dict[str, int]`.
+
 - Require at least one scope; raise `ValueError` naming the accepted scopes when none is given.
+
 - Build the `WHERE` clause from the supplied scopes, ANDing them.
+
 - Resolve the target row ids first, then **expand the set to include descendants**: repeatedly select rows whose `turn_parent_id` is in the set, until no new ids appear.
+
 - Reuse the shipped cascade's ordering, and add the reflections nulling:
+
   1. `DELETE FROM memory_access_log WHERE memory_id IN (…)`
   2. `DELETE FROM memory_provenance WHERE memory_id IN (…)`
   3. look up the entity ids for the target set → `DELETE FROM memory_relationships WHERE from_entity_id IN (…) OR to_entity_id IN (…)`
@@ -539,6 +584,7 @@ In `reflection_adapter_oneiric.py`:
   5. `DELETE FROM memory_promotions WHERE memory_id IN (…)`
   6. `UPDATE reflections_v2 SET conversation_id = NULL WHERE conversation_id IN (…)`
   7. `DELETE FROM conversations_v2 WHERE id IN (…)`
+
 - Return the per-table counts.
 
 - [ ] **Step 5: Run the tests to verify they pass**
@@ -556,11 +602,12 @@ git commit --only <the same paths> -F /tmp/sb-conversation-adapter.txt
 
 Commit message subject: `feat(storage): add the turn_uuid upsert path and the scoped conversation delete`
 
----
+______________________________________________________________________
 
 ### Task A5: `ingest_turns` tool, the project-name helper, and the registration
 
 **Files:**
+
 - Create: `session_buddy/core/project_name.py`
 - Create: `session_buddy/mcp/tools/conversation/ingest_tools.py`
 - Modify: `session_buddy/mcp/tools/__init__.py` — export `register_ingest_tools`
@@ -571,6 +618,7 @@ Commit message subject: `feat(storage): add the turn_uuid upsert path and the sc
 - Test: `tests/integration/test_ingest_turns_tool.py` (create)
 
 **Interfaces:**
+
 - Consumes: `TurnRecord` (A2), `sanitize_text` (A3), `store_conversation` (A4), `require_reflection_database` (`session_buddy/utils/database_tools.py:26`), `ALLOWED_METADATA_KEYS` / `redact` / `redact_metadata`.
 - Produces:
   - `session_buddy.core.project_name.normalize_project_name(path: str) -> str` — **idempotent**. If the input contains no path separator, return it unchanged. Otherwise scan for `Projects` / `src` / `repos` / `code` / `workspace` in the path parts and return the following part; else return the parent directory's name. This matches `~/.claude/scripts/sb_post_tool.py:_project_name()`, except that helper returns `""` for an already-normalized bare name, which would make `delete_conversation(project="mahavishnu")` delete nothing while the full-path form deleted the right rows.
@@ -655,16 +703,24 @@ In `session_buddy/ingesters/redaction.py`, add `"sanitized"` and `"is_sidechain"
 Create `session_buddy/mcp/tools/conversation/ingest_tools.py`:
 
 - Resolve the adapter with `await require_reflection_database()` — **not** `ReflectionDatabase`.
+
 - The tool declares `token: str | None = None` **and** `user_id: str | None = None`. `require_auth` injects `user_id` as a keyword argument; a signature without it raises `TypeError` when a secret is configured. `user_id` is not a caller-settable field in practice — FastMCP derives the schema from the wrapped signature, and the auth decorator supplies the value.
+
 - For each turn:
+
   1. Build the content and run `sanitize_text(...)`. If anything changed, set `metadata["sanitized"] = True`.
   2. Redact: `redact(content)` for the content and `redact_metadata(metadata, set(ALLOWED_METADATA_KEYS))` for the metadata — **pass a `set`**, matching the parameter's declared type.
   3. Resolve `parentUuid` → the parent's row `id`: maintain a `uuid → id` map within the batch, falling back to `SELECT id FROM conversations_v2 WHERE session_id = ? AND turn_uuid = ?`. Leave `turn_parent_id` NULL only when the parent is genuinely absent (it predates the retained window).
   4. Write via `store_conversation(..., source_type="claude_code", category="claude_turn", memory_tier="short_term", turn=TurnIdentity(...), searchable_content=turn.searchable_content, embed=False, user_id=user_id, turn_parent_id=...)`.
+
 - **The `duplicate` count needs a defined mechanism.** `store_conversation` returns only the id, so the tool cannot distinguish an upsert from an insert on its own. Choose: the tool performs `SELECT id FROM conversations_v2 WHERE session_id = ? AND turn_uuid = ?` **before** writing and counts a hit as `duplicate`. State the choice in the Interfaces block. (The alternative — changing `store_conversation`'s return type — would break every existing caller.)
+
 - **After writing each row, call `await get_embed_worker().enqueue([conv_id])`.** Without this the ingest path never reaches the worker and runtime-ingested turns are never embedded.
+
 - **Bound the batch.** A long transcript must not produce an unbounded request. Cap the batch at **200 turns**; above that, split and process sequentially, or reject with a clear message. State the number here and in the Interfaces block.
+
 - **`DatabaseLockedError` → a retryable envelope.** Catch it around the write and return a structured result — e.g. `{"accepted": 0, "retryable": True, "error": "database_locked"}` — so the hook can distinguish it from any other failure. A generic failure is indistinguishable from "nothing to do".
+
 - Return a `ToolMessages` string: `ToolMessages.success(...)` with the counts in the details, `ToolMessages.operation_failed(...)` on failure.
 
 - [ ] **Step 6: Register the tool**
@@ -696,19 +752,23 @@ git commit --only <the same paths> -F /tmp/sb-ingest-tool.txt
 
 Commit message subject: `feat(mcp): register the ingest_turns tool at the standard profile tier`
 
----
+______________________________________________________________________
 
 ### Task A6: Embed worker
 
 **Files:**
+
 - Create: `session_buddy/workers/embed_worker.py`
 - Modify: `session_buddy/server_optimized.py` — start and stop the worker in the lifespan
 - Test: `tests/unit/test_embed_worker.py` (create)
 - Test: `tests/integration/test_embed_worker_lifecycle.py` (create)
 
 **Interfaces:**
+
 - Consumes: `embedding_status` and `turn_uuid` (A1); the adapter's upsert path (A4).
+
 - Produces:
+
   - `session_buddy.workers.embed_worker.EmbedWorker` with:
     - `EmbedWorker(adapter, embedder, *, batch_size: int = 16, poll_interval: float = 5.0)`
     - `async def start(self) -> None` — spawns the background task and records one boot-time liveness cycle.
@@ -750,14 +810,20 @@ Expected: FAIL — `ModuleNotFoundError`.
 Create `session_buddy/workers/embed_worker.py`:
 
 - The worker holds an `asyncio.Queue[str]` of turn ids and an `asyncio.Task`.
+
 - `start()` creates the task and **records one successful boot cycle** — a liveness marker, not a real embed. The health feed's empty-feed branch maps `entities_count == 0` + `cycles_total == 0` + `ingester_running == True` to **DEGRADED**, and both DEGRADED and FAILED map to HTTP 503. Without the boot cycle, a fresh deployment with zero ingested conversations would report the whole service unhealthy before any ingest ever happened.
+
 - `drain_once()` pops up to `batch_size` ids, reads each row's `searchable_content`, and:
+
   - If the content is empty or whitespace → set `embedding_status = 'skipped'`.
   - Else embed it and write the vector with `embedding_status = 'embedded'`.
   - On an embedder exception → leave `embedding` NULL, set `embedding_status = 'pending'`, and increment `errors_total` and set `last_error_at`. **A NULL embedding is not an error state for search** — BM25 still covers the row.
   - Increment `cycles_total` once per drain.
+
 - `recover_pending()` runs at startup, **bounded and chunked**: `SELECT id FROM conversations_v2 WHERE embedding_status = 'pending' ORDER BY timestamp LIMIT 500`, repeated until exhausted, enqueueing as it goes. An unbounded `SELECT` over a large backlog is a memory hazard.
+
 - `backlog_depth` counts rows with `embedding_status = 'pending'`.
+
 - Add `get_embed_worker()` returning the module-level singleton (or `None` before the lifespan installs it).
 
 - [ ] **Step 4: Wire the worker into the lifespan**
@@ -765,6 +831,7 @@ Create `session_buddy/workers/embed_worker.py`:
 In `session_buddy/server_optimized.py`, inside the lifespan:
 
 - Construct the worker after the adapter is available, `await worker.recover_pending()`, then `await worker.start()`.
+
 - `await worker.stop()` in the shutdown path. The server's `timeout_graceful_shutdown` is **30 s** (mcp-common pins it; the "2 s" in a stale in-code comment at `server_optimized.py:304` is wrong), so the worker has room to drain.
 
 - [ ] **Step 5: Run the tests to verify they pass**
@@ -782,17 +849,19 @@ git commit --only <the same paths> -F /tmp/sb-embed-worker.txt
 
 Commit message subject: `feat(workers): add the lifespan-owned embed worker`
 
----
+______________________________________________________________________
 
 ### Task A7: FTS call site and hybrid retrieval
 
 **Files:**
+
 - Modify: `session_buddy/adapters/reflection_adapter_oneiric.py` — `search_conversations`, `_search_conversations_db`, the FTS call site
 - Modify: `session_buddy/mcp/tools/conversation/conversation_tools.py` — the `search_conversations` MCP tool gains `mode`
 - Test: `tests/unit/test_hybrid_search.py` (create)
 - Test: `tests/integration/test_search_conversations_modes.py` (create)
 
 **Interfaces:**
+
 - Consumes: `bm25_search` (A1), the embed worker (A6).
 - Produces:
   - `session_buddy.adapters.reflection_adapter_oneiric.RRF_K = 60`
@@ -843,16 +912,23 @@ Expected: FAIL — `TypeError: search_conversations() got an unexpected keyword 
 In `reflection_adapter_oneiric.py`:
 
 - Add `RRF_K = 60` and the named `rrf_fuse(...)` function.
+
 - Add the `mode: str = "vector"` parameter to `search_conversations` and thread it into `_search_conversations_db`.
+
 - Validate `mode` against `{"vector", "bm25", "hybrid"}`; raise `ValueError` otherwise.
+
 - `mode="vector"` — current behavior, unchanged, including the `_text_search_conversations` fallback.
+
 - `mode="bm25"` — call `bm25_search` and map the results to the row shape.
+
 - `mode="hybrid"` — run both channels, compute each row's rank within its channel, then fuse with `rrf_fuse`.
+
 - Every result row carries `bm25_score` and `vector_score` (either may be `None`).
 
 - [ ] **Step 5: Fix the query cache key and the cached scores**
 
 - Add `mode` to the `compute_cache_key(...)` call for the conversations kind.
+
 - Change `_get_cached_conversations` to re-derive the per-channel scores on a cache hit rather than flattening every row to `{"score": 1.0}`.
 
 - [ ] **Step 6: Expose `mode` on the MCP tool**
@@ -874,11 +950,12 @@ git commit --only <the same paths> -F /tmp/sb-hybrid-search.txt
 
 Commit message subject: `feat(search): add BM25 and RRF hybrid modes to conversation search`
 
----
+______________________________________________________________________
 
 ### Task A8: `delete_conversation` tool
 
 **Files:**
+
 - Create: `session_buddy/mcp/tools/conversation/delete_tools.py`
 - Modify: `session_buddy/mcp/tools/__init__.py` — export `register_delete_tools`
 - Modify: `session_buddy/mcp/tools/conversation/__init__.py` — export `register_delete_tools`
@@ -886,6 +963,7 @@ Commit message subject: `feat(search): add BM25 and RRF hybrid modes to conversa
 - Test: `tests/integration/test_delete_conversation_tool.py` (create)
 
 **Interfaces:**
+
 - Consumes: `delete_conversations` (A4), `normalize_project_name` (A5).
 - Produces:
   - `session_buddy.mcp.tools.conversation.delete_tools.register_delete_tools(mcp_server: FastMCP) -> None`
@@ -920,10 +998,15 @@ Expected: FAIL — `ModuleNotFoundError`.
 Create `session_buddy/mcp/tools/conversation/delete_tools.py`:
 
 - The four scope parameters, all optional; at least one required.
+
 - `before` / `after` are ISO-8601 strings parsed to datetimes.
+
 - `project` is passed through `normalize_project_name` before it reaches the adapter — the helper is idempotent, so a bare name and a full path agree.
+
 - Resolve the adapter with `await require_reflection_database()`.
+
 - Auth: the **local** `require_auth(optional=False)`; the tool declares `token: str | None = None` **and** `user_id: str | None = None` (the decorator injects the latter).
+
 - Returns `ToolMessages.success(...)` with the per-scope counts, or `ToolMessages.operation_failed(...)` / `ToolMessages.validation_error(...)`.
 
 - [ ] **Step 4: Register the tool**
@@ -945,11 +1028,12 @@ git commit --only <the same paths> -F /tmp/sb-delete-tool.txt
 
 Commit message subject: `feat(mcp): register the delete_conversation tool at the standard profile tier`
 
----
+______________________________________________________________________
 
 ### Task A9: Retention sweeper
 
 **Files:**
+
 - Create: `session_buddy/core/pruner.py`
 - Modify: `session_buddy/settings.py` — add `retention_days` to `ConversationStorageConfig`
 - Modify: `settings/session-buddy.yaml` — the matching default
@@ -957,6 +1041,7 @@ Commit message subject: `feat(mcp): register the delete_conversation tool at the
 - Test: `tests/unit/test_pruner.py` (create)
 
 **Interfaces:**
+
 - Consumes: `prune_conversations` (A4), `delete_conversations` (A4), `oneiric.adapters.storage.s3.S3StorageAdapter`.
 - Produces:
   - `session_buddy.core.pruner.ConversationPruner` with:
@@ -1008,12 +1093,14 @@ In `session_buddy/settings.py`, add `retention_days: int = 90` to `ConversationS
 Create `session_buddy/core/pruner.py`:
 
 - `sweep_once(now=None)`:
+
   1. `cutoff = now - timedelta(days=self._retention_days)`.
   2. `rows = await adapter.prune_conversations(cutoff, limit=1000)`.
   3. If no rows → return zeros.
   4. If the bucket is available: for each row, upload `conversations/{session_id}/{turn_uuid}.json` (the row's JSON, minus the embedding) via `s3_adapter.upload(key, data)`. **Only after a confirmed upload** for that row, delete it. If an upload raises, leave that row in place, count it in `failed`, and continue.
   5. If the bucket is unavailable: delete the rows outright and log the fallback.
   6. Delete via `adapter.delete_conversations(...)` — **not** a raw `DELETE FROM conversations_v2`, which would raise `ConstraintException` on referenced rows.
+
 - `_bucket_available()`: True only when a bucket is configured **and** the probe write+read+delete succeeds. Cache the result for the sweep's duration so a per-row probe does not run 1,000 times.
 
 - [ ] **Step 5: Schedule it in the lifespan**
@@ -1035,11 +1122,12 @@ git commit --only <the same paths> -F /tmp/sb-pruner.txt
 
 Commit message subject: `feat(retention): add the conversation retention sweeper with a cold-archive path`
 
----
+______________________________________________________________________
 
 ### Task A10: The hook script, the capture-gap fixes, and the launcher guard
 
 **Files:**
+
 - Create: `session_buddy/hooks/transcript_ingest.py`
 - Modify: `session_buddy/core/session_manager.py` — reorder and bound
 - Modify: `mahavishnu/mahavishnu/workers/registry.py` — the `--bare` launcher guard
@@ -1049,6 +1137,7 @@ Commit message subject: `feat(retention): add the conversation retention sweeper
 - Test: `mahavishnu/tests/unit/test_worker_launcher_hooks.py` (create, in the mahavishnu repo)
 
 **Interfaces:**
+
 - Consumes: `parse_transcript` (A2), `ingest_turns` (A5), `normalize_project_name` (A5).
 - Produces:
   - `session_buddy/hooks/transcript_ingest.py` — a **stdlib-only, synchronous** executable script. Reads the hook payload from stdin, parses the transcript, posts one batch to `ingest_turns`, and **always exits 0**.
@@ -1105,17 +1194,20 @@ Expected: FAIL — the hook script does not exist.
 Create `session_buddy/hooks/transcript_ingest.py`:
 
 - **Stdlib only:** `json`, `os`, `sys`, `pathlib`, `urllib.request`, `importlib.util`. No third-party imports. **Synchronous** — no asyncio, no `"async": true`.
+
 - `main()`:
-  1. Read the JSON payload from stdin. On a JSON error → log and return 0.
-  2. Read `session_id`, `transcript_path`, `cwd`, `prompt_id`, and `last_assistant_message` from the payload.
-  3. **Stat the transcript.** If it does not exist → log and return 0.
-  4. Enforce the transport rule: if `SESSION_BUDDY_URL` is non-loopback and not `https://` → log at ERROR and return 0.
-  5. Load the parser from the sibling `transcript_ingester.py` via `importlib.util.spec_from_file_location`.
-  6. Read the cached byte offset for this `transcript_path`; open the file in binary mode, seek to the offset, read the remainder, and decode.
-  7. Parse the lines; for each turn, take the current turn's text from `last_assistant_message` when the turn is the last assistant turn of this payload, otherwise from the transcript.
-  8. POST one batch to `ingest_turns` over raw JSON-RPC, with the `token` argument from `SESSION_BUDDY_TOKEN` and `project` = `normalize_project_name(cwd)`.
-  9. **Advance the offset cache only on success.** If the server reports a retryable result (A5's `retryable: true`), do not advance — retry on the next event. If no token is available and the server requires auth, warn and skip without advancing.
+
+  01. Read the JSON payload from stdin. On a JSON error → log and return 0.
+  02. Read `session_id`, `transcript_path`, `cwd`, `prompt_id`, and `last_assistant_message` from the payload.
+  03. **Stat the transcript.** If it does not exist → log and return 0.
+  04. Enforce the transport rule: if `SESSION_BUDDY_URL` is non-loopback and not `https://` → log at ERROR and return 0.
+  05. Load the parser from the sibling `transcript_ingester.py` via `importlib.util.spec_from_file_location`.
+  06. Read the cached byte offset for this `transcript_path`; open the file in binary mode, seek to the offset, read the remainder, and decode.
+  07. Parse the lines; for each turn, take the current turn's text from `last_assistant_message` when the turn is the last assistant turn of this payload, otherwise from the transcript.
+  08. POST one batch to `ingest_turns` over raw JSON-RPC, with the `token` argument from `SESSION_BUDDY_TOKEN` and `project` = `normalize_project_name(cwd)`.
+  09. **Advance the offset cache only on success.** If the server reports a retryable result (A5's `retryable: true`), do not advance — retry on the next event. If no token is available and the server requires auth, warn and skip without advancing.
   10. On **any** exception → log and return 0.
+
 - The script must never `sys.exit(1)`. Every path returns 0.
 
 - [ ] **Step 4: Fix the capture gap in `session_manager.py`**
@@ -1152,9 +1244,13 @@ Create `mahavishnu/tests/unit/test_worker_launcher_hooks.py` asserting the `term
 - [ ] **Step 7: Document the installation**
 
 Add `docs/runbooks/install-transcript-hook.md`:
+
 - Copy `session_buddy/hooks/transcript_ingest.py` **and** `session_buddy/ingesters/transcript_ingester.py` to `~/.claude/scripts/`.
+
 - Register the four hook events (`Stop`, `SessionEnd`, `StopFailure`, `SubagentStop`) in `settings.local.json`, pointing at the script. Set a per-hook `timeout` above the 1.5 s `SessionEnd` default (cap 60 s).
+
 - Note that the hook reads `SESSION_BUDDY_URL` (default `http://localhost:8678`) and `SESSION_BUDDY_TOKEN`. For a remote machine, set `SESSION_BUDDY_URL` to the **central** Session-Buddy over `https://`.
+
 - Note that **redaction is server-side** and the wire carries unredacted text.
 
 - [ ] **Step 8: Run the tests to verify they pass**
@@ -1181,15 +1277,17 @@ git commit --only mahavishnu/workers/registry.py tests/unit/test_worker_launcher
 
 Commit message subjects: `feat(hooks): add the transcript ingest hook and restore the capture path` and `fix(workers): guard the Claude Code launcher against hook-disabling flags`.
 
----
+______________________________________________________________________
 
 ### Task A11: The `conversations` health feed
 
 **Files:**
+
 - Modify: `session_buddy/server_optimized.py` — `_build_health_snapshot`
 - Test: `tests/integration/test_conversations_health_feed.py` (create)
 
 **Interfaces:**
+
 - Consumes: the embed worker's counter contract (A6), `mcp_common.health.feed.HealthFeedState`, `mcp_common.health.aggregator.aggregate_feed_states`.
 - Produces: the health snapshot gains a `conversations` entry under `checks`, with the four canonical wire fields (`entities_count`, `last_updated_timestamp`, `cycles_total`, `errors_total`) alongside `ok`, `status`, and `reason_codes`.
 
@@ -1235,11 +1333,17 @@ Expected: FAIL — no `conversations` feed in the snapshot.
 In `session_buddy/server_optimized.py`, inside `_build_health_snapshot`:
 
 - Build a `HealthFeedState` for `conversations` from the embed worker's counters: `entities_count` = conversation rows, `last_updated_timestamp` = the newest ingested turn's timestamp, `cycles_total`, `errors_total`, `last_error_at`, `ingester_running`.
+
 - Fold the embed backlog in: when `backlog_depth` exceeds **1000**, increment `errors_total` and set `last_error_at` to now.
+
 - Fold the **sweeper's** counters in too: `pruner_failures` increments `errors_total` and sets `last_error_at`.
+
 - Add `"conversations": conversations_state_snapshot` to the `aggregate_feed_states({...})` call.
+
 - Add the `conversations` entry to `checks`, with `ok`, `status`, `reason_codes`, and the four canonical wire fields.
+
 - Update `checks["_aggregate"]["data_feeds_ok"]` to include the conversations verdict, **accepting `warming_up`**: `verdict["healthy"] or verdict["status"].value == "warming_up"`.
+
 - **One shared snapshot builder serves both surfaces.** `/health` and the MCP health tool must not disagree.
 
 - [ ] **Step 4: Run the tests to verify they pass**
@@ -1257,16 +1361,18 @@ git commit --only session_buddy/server_optimized.py tests/integration/test_conve
 
 Commit message subject: `feat(health): add the conversations feed to the canonical health snapshot`
 
----
+______________________________________________________________________
 
 ### Task A12: Keep raw turns out of the Akosha sync
 
 **Files:**
+
 - Modify: `session_buddy/storage/akosha_sync.py` — the conversation query and the incremental filter
 - Modify: `session_buddy/storage/cloud_sync.py` — the module docstring
 - Test: `tests/unit/test_akosha_sync_conversation_filter.py` (create)
 
 **Interfaces:**
+
 - Consumes: `source_type = 'claude_code'` and `category = 'claude_turn'` written by the ingest path (A5).
 - Produces: `HttpSyncMethod._fetch_conversations(incremental, batch_size)` excludes raw ingested turns, and its incremental filter uses a column that exists. **The method belongs to `HttpSyncMethod`, not `HybridAkoshaSync`** — the hybrid orchestrator has no such method.
 
@@ -1298,11 +1404,14 @@ Expected: FAIL — the raw turn is returned, and the incremental fetch returns `
 In `session_buddy/storage/akosha_sync.py`, in `HttpSyncMethod._fetch_conversations`:
 
 - Add to the base `WHERE` clause (composed with the optional incremental predicate, not replacing it):
+
   ```sql
   AND (source_type IS NULL OR source_type <> 'claude_code')
   AND (category IS NULL OR category <> 'claude_turn')
   ```
+
 - Change the incremental predicate from `WHERE updated_at > ? OR timestamp > ?` to `WHERE timestamp > ?`.
+
 - When `incremental` is true and the fetch returns **zero** rows, log at **WARNING** — that is the signature of a broken predicate, and it is what made defect 2 invisible.
 
 - [ ] **Step 4: Check the cloud sync path and record the outcome**
@@ -1324,15 +1433,17 @@ git commit --only session_buddy/storage/akosha_sync.py session_buddy/storage/clo
 
 Commit message subject: `fix(sync): exclude raw ingested turns from the Akosha push`
 
----
+______________________________________________________________________
 
 ### Task A13: Move Session-Buddy's provider chain behind the Oneiric adapter
 
 **Files:**
+
 - Modify: `session_buddy/reflection/embeddings.py` — the provider chain
 - Test: `tests/unit/test_embedding_provider_chain.py` (create)
 
 **Interfaces:**
+
 - Consumes: Oneiric's `EmbeddingService` with the OpenAI leg (the fleet-width plan's B1).
 - Produces: `session_buddy.reflection.embeddings.resolve_embedding_provider() -> str` — the name of the resolved provider (`"oneiric"` or a fallback name), so a test can assert which path served a request.
 
@@ -1367,9 +1478,13 @@ Expected: FAIL — the chain does not consult Oneiric first.
 In `session_buddy/reflection/embeddings.py`:
 
 - Construct Oneiric's `EmbeddingService` and `await` its `initialize()` lazily on first use.
+
 - On an embedding request, try Oneiric first. On success, return its vector.
+
 - On any failure (unreachable, error, wrong width), fall back to Session-Buddy's own existing chain — unchanged, including its OpenAI-first ordering and 768 width.
+
 - **Validate the width** on both paths: a vector that is not 768-wide is rejected rather than written into a `FLOAT[768]` column.
+
 - Expose `resolve_embedding_provider()` for the test and for the health feed.
 
 - [ ] **Step 4: Run the tests to verify they pass**
@@ -1387,15 +1502,17 @@ git commit --only session_buddy/reflection/embeddings.py tests/unit/test_embeddi
 
 Commit message subject: `feat(embeddings): resolve Session-Buddy's embeddings through the oneiric adapter first`
 
----
+______________________________________________________________________
 
 ### Task A14: Reset the conversation tier (destructive, operator-gated)
 
 **Files:**
+
 - Create: `session_buddy/scripts/reset_conversation_tier.py`
 - Test: `tests/unit/test_reset_conversation_tier.py` (create)
 
 **Interfaces:**
+
 - Consumes: the adapter's delete primitives (A4).
 - Produces: `session_buddy/scripts/reset_conversation_tier.py` with `def main(argv: list[str] | None = None) -> int` — returns 0 on success, 1 on a refusal, 2 on failure.
 
@@ -1439,11 +1556,17 @@ Expected: FAIL — `FileNotFoundError`.
 Create `session_buddy/scripts/reset_conversation_tier.py`:
 
 - Requires `--yes`. Without it, print the table of actions above and exit 1 without touching anything.
+
 - Requires an explicit target path (default `~/.local/share/session-buddy/reflection.duckdb`); refuses a basename other than `reflection.duckdb` without `--force`.
+
 - Supports `--dry-run`: perform every count and report the planned FTS rebuild, writing nothing.
+
 - Prints the resolved absolute path and the row count per table **before** deleting.
+
 - Deletes from `conversations_v2` (using the same FK-handling path as the delete tool, so referenced `memory_entities` / `memory_promotions` / `memory_access_log` rows and `memory_provenance` rows are handled and `reflections_v2.conversation_id` is nulled) and from the legacy `conversations` table.
+
 - Touches **nothing else**.
+
 - Rebuilds the FTS index afterwards so it does not carry the deleted rows.
 
 - [ ] **Step 4: Run the test to verify it passes**
@@ -1463,7 +1586,7 @@ Commit message subject: `feat(scripts): add the gated conversation-tier reset`
 
 **Do not run the reset against the live `~/.local/share/session-buddy/reflection.duckdb` as part of this plan.** The operator runs it, after the pipeline has been verified end-to-end.
 
----
+______________________________________________________________________
 
 ## Integration Contract
 

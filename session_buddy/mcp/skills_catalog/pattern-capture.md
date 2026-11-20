@@ -67,8 +67,7 @@ gating prevents low-quality patterns from polluting the corpus.
 
 ## pattern_type validation
 
-The `pattern_type` must be one of `["solution", "workaround",
-"optimization"]`. Use:
+The `pattern_type` must be one of `["solution", "workaround", "optimization"]`. Use:
 
 - `solution` — a clean fix to a recurring problem.
 - `workaround` — a tactical fix that papers over a deeper issue; tag

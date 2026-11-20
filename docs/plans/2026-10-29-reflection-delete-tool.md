@@ -3,7 +3,7 @@ status: active
 role: implementation
 date: 2026-10-29
 last_reviewed: 2026-10-29
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: memory-architecture
 ---

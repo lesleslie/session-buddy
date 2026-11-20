@@ -27,7 +27,7 @@ Do NOT use this skill for: pure exploratory questions, ephemeral session-local n
 
 | Condition | Backend |
 |---|---|
-| Ephemeral, single-session, <5 items | In-session markdown checklist or `/tmp/todos-<sid>.md` |
+| Ephemeral, single-session, \<5 items | In-session markdown checklist or `/tmp/todos-<sid>.md` |
 | Subagent dispatched, subagent HAS TodoWrite (`feature-dev:*`, `Explore`, `claude-security:*`) | Pass nothing; let subagent own its TodoWrite list |
 | Subagent dispatched, subagent LACKS TodoWrite (`mahavishnu-orchestrator`, generic worker) | Call `mcp__session-buddy__session_buddy_tasks_create` BEFORE `Agent` dispatch with content = the subagent's task; pass `task_id` in the dispatch prompt so the worker can update via `tasks_complete` |
 | Cross-session persistence needed | `mcp__session-buddy__session_buddy_tasks_create` |
@@ -131,7 +131,7 @@ and its sweeper re-links the task later.
 
 ## Backend selection rules
 
-1. **Ephemeral, single-session, <5 items** → in-session checklist. Skip the tools entirely.
+1. **Ephemeral, single-session, \<5 items** → in-session checklist. Skip the tools entirely.
 2. **Subagent has TodoWrite** → pass nothing; subagent owns its list.
 3. **Cross-session persistence** → `tasks_create` (session-buddy).
 4. **Async follow-on work** → `tasks_create` then `tasks_handoff_to_workflow` (two calls; never implicit).

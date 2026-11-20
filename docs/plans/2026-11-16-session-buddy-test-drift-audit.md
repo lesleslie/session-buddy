@@ -3,7 +3,7 @@ status: draft
 role: implementation
 date: 2026-11-16
 last_reviewed: 2026-11-16
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: testing
 ---
@@ -60,9 +60,7 @@ Run the suite once and triage every failure into two buckets:
 
 - **Stale test** — the failure's mechanism is a signature or call-shape
   mismatch between a test's stub/assertion and the production function it
-  stands in for. Typical signals: `TypeError: got an unexpected keyword
-  argument`, `AssertionError: expected await not found`, `object can't be
-  awaited`.
+  stands in for. Typical signals: `TypeError: got an unexpected keyword argument`, `AssertionError: expected await not found`, `object can't be awaited`.
 - **Real defect** — anything else. These are production bugs and go to the
   normal defect path, not to this plan.
 
@@ -121,9 +119,7 @@ ignored guard is worse than no guard.
   bucket recorded.
 - Each stale cluster has a commit that fixes it at the root, with the
   production change it drifted from cited in the message.
-- The pool clusters stay green: `pytest tests/unit/test_pools.py
-  tests/unit/test_pool_tools.py tests/unit/test_pools_hybrid_d.py
-  tests/unit/mcp/tools/infrastructure/test_pools.py`.
+- The pool clusters stay green: `pytest tests/unit/test_pools.py tests/unit/test_pool_tools.py tests/unit/test_pools_hybrid_d.py tests/unit/mcp/tools/infrastructure/test_pools.py`.
 - No file committed by this plan introduces new lint. The repo's own ruff
   config is aspirational for `tests/` — sibling test files already carry
   `S110`/`BLE001` — so compare against the file's pre-change lint count

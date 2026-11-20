@@ -313,12 +313,12 @@ ON CONFLICT (conversation_id, repo_name) DO UPDATE SET
 The Python merge step (in the application's transaction body, before the INSERT/UPDATE) does:
 
 1. Read existing `cross_repo_work_v2.work_entries` JSON (inside the transaction).
-1. Parse incoming `StoreCrossRepoWorkRequest.repos[*].work_entries` into `list[WorkEntry]` via Pydantic validation.
-1. Build a dedup key for each entry: `(kind, sha)` for `CommitEntry`, `(kind, plan_path)` for `PlanRefEntry`.
-1. For collisions: prefer `provenance="explicit"` over `"ambient"` (review resilience C6); take the max `files_changed_count`; preserve the first-observed `timestamp`.
-1. Compute the new `contributor_sources` as the order-preserving set union of existing and incoming.
-1. Compute the new `session_window_end` as `GREATEST(existing, incoming)`.
-1. Pass merged JSON values as `CAST(? AS JSON)` parameters to the INSERT/UPDATE.
+2. Parse incoming `StoreCrossRepoWorkRequest.repos[*].work_entries` into `list[WorkEntry]` via Pydantic validation.
+3. Build a dedup key for each entry: `(kind, sha)` for `CommitEntry`, `(kind, plan_path)` for `PlanRefEntry`.
+4. For collisions: prefer `provenance="explicit"` over `"ambient"` (review resilience C6); take the max `files_changed_count`; preserve the first-observed `timestamp`.
+5. Compute the new `contributor_sources` as the order-preserving set union of existing and incoming.
+6. Compute the new `session_window_end` as `GREATEST(existing, incoming)`.
+7. Pass merged JSON values as `CAST(? AS JSON)` parameters to the INSERT/UPDATE.
 
 **Why not a normalized child table with `UNIQUE(conversation_id, repo_name, sha)`:** Reviewer mcp-integration-expert #4 suggested it as an alternative. We choose the JSON-merge approach because (a) the read path (HandoffLink) renders a single section per repo, so one row per (session, repo) is the natural read shape; (b) the JSON is small (~10 entries typical, 200 cap) so JSON-vs-normalized performance is irrelevant; (c) consolidating per-row provenance via `contributor_sources` keeps the "what paths contributed" answer cheap. The trade-off is documented in the testing matrix (the merge primitive gets its own unit test).
 

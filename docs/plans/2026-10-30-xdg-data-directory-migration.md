@@ -3,7 +3,7 @@ status: shipped
 role: implementation
 date: 2026-10-30
 last_reviewed: 2026-10-30
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: data-directory
 title: "XDG Data Directory Migration — 2026-10-30"
@@ -271,10 +271,10 @@ Phase 2 flips it.
 That difference matters, and it is the one place where the split-brain
 window is open. Two classes of path exist:
 
-* **YAML-driven** (`paths.data_dir`, `paths.log_dir`, `database.path`)
+- **YAML-driven** (`paths.data_dir`, `paths.log_dir`, `database.path`)
   — unchanged through Phase 1, because the YAML still pins them. The
   reflection, knowledge-graph and task-metadata databases stay put.
-* **Resolver-driven** (`crackerjack_integration.db`,
+- **Resolver-driven** (`crackerjack_integration.db`,
   `workflow_metrics.db`, `team_knowledge.db`, `activity.db`,
   `interruption_manager.db`, `natural_scheduler.db`, the `sessions/`
   directory, the session logger's directory) — these move to the XDG
@@ -297,8 +297,7 @@ required regardless — but it comes *after* the code deploy, not before.
 
 The stop has to be a `launchctl bootout`, not `mcp-ctl stop`.
 `mcp-ctl stop` runs `launchctl kill SIGTERM`, which leaves the job
-loaded; the plist's `KeepAlive` is `{SuccessfulExit: False, Crashed:
-True}`, so a SIGTERM'd process counts as a crash and launchd respawns
+loaded; the plist's `KeepAlive` is `{SuccessfulExit: False, Crashed: True}`, so a SIGTERM'd process counts as a crash and launchd respawns
 it after the 30-second throttle. The respawn lands in the middle of
 the window, before the YAML flip, and creates a fresh empty
 `reflection.duckdb` at the old path. Booting the job *out* removes it
@@ -416,19 +415,20 @@ one in the Phase 2 section: boot the job out, do not just kill it.
   tree, so the script cannot run. It was dead ACB-era code and has
   been deleted; the repo already asserts the ACB-free runtime in
   `tests/integration/test_phase6_success_criteria.py::test_no_acb_dependencies_import`.
+
 - The stale artefacts in the "Stale artifacts" table were **moved,
   not deleted** — the move was approved as moves-only. `workflow_metrics.db`
   (unwritten since April), `correlation_insights.db` (February),
   `team_knowledge.db` (May), `sessions.duckdb` (September) and
   `sessions/` (June) now sit at the XDG roots and can be pruned.
+
 - The pytest-tmp rows in the live `crackerjack_integration.db` have
   since been deleted, under an explicit operator approval of the
   "all test temp-dir rows" category. The backup was taken and verified
   byte-identical first
   (`.crackerjack_integration.db.pre-testrow-cleanup.bak`); the delete
   ran in FK-safe order, dependents first; `VACUUM` afterwards
-  reclaimed 503,808 bytes (1,114,112 → 610,304). `PRAGMA
-  integrity_check` is `ok`.
+  reclaimed 503,808 bytes (1,114,112 → 610,304). `PRAGMA integrity_check` is `ok`.
 
   | table | before | deleted | after |
   |---|---|---|---|

@@ -4,7 +4,7 @@ role: implementation
 kind: decision
 date: 2026-09-26
 last_reviewed: 2026-09-26
-superseded_by: null
+superseded_by:
 topic: mcp-design
 related_plan: /Users/les/Projects/mahavishnu/docs/plans/2026-09-26-mcp-launcher-standardization.md
 related_reqs: [REQ-013, REQ-014, REQ-007]
@@ -17,12 +17,13 @@ related_reqs: [REQ-013, REQ-014, REQ-007]
 **Outcome B1 — Replace + preserve pid/signal layer.** The `server start --force` CLI subcommand is **already launcher-shaped** — it is `MCPServerCLIFactory._cmd_start` from mcp-common, not a custom Typer command. The only sb-specific lifecycle work lives in `start_server_handler` (one function, ~30 LOC) and consists of a **port pre-bind check** (`_port_holder` via `lsof`) plus the FastMCP `mcp.run(...)` call. Migration refactors `start_server_handler` so the FastMCP run call becomes `launch(build_server=..., component_name="session-buddy", ...)`. The `--force` flag is **mcp-common's flag** for stale-PID handling — it stays exactly as-is. PID file write/removal, signal handlers, and `/health` snapshotting are all done by mcp-common before `start_handler` is invoked, so they don't need migration.
 
 **Verbatim answers to the discovery questions:**
+
 - **`--force` does**: mcp-common `MCPServerCLIFactory._handle_stale_pid(force=True)` — removes stale PID file (auto-cleaned by default; `--force` preserves the legacy "Removed stale PID file" message wording). **Does NOT kill a live process** — only handles dead/stale PIDs (factory.py:373-427).
 - **PID files written**: yes — `cache_dir/mcp_server.pid` via `_write_pid_and_health_snapshot` (factory.py:588-600). sb's `SessionBuddySettings.pid_path()` (base.py:98-99) supplies the path.
 - **Signal handlers installed**: yes — `SignalHandler` registers `SIGTERM` and `SIGINT` for graceful shutdown (signals.py:45-48); `SIGHUP` is **only** registered when an `on_reload` callback is supplied, and sb does not supply one. The shutdown callback updates the health snapshot (watchers_running=False) and unlinks the PID file (factory.py:602-619).
 - **Line 979 verified**: `uvicorn_config={"timeout_graceful_shutdown": 30}` at `session_buddy/server_optimized.py:979`. Matches the launcher's default — migration is a no-op for this parameter.
 
----
+______________________________________________________________________
 
 ## 1. The `server start` subcommand surface
 
@@ -105,7 +106,7 @@ The shutdown callback `_handle_shutdown` (`signals.py:53-97`) is **not** a no-op
 - `start_server_handler` sets nothing. It instantiates `SessionBuddySettings()` (which reads `MAHAVISHNU__HTTP_PORT` / `SESSION_BUDDY__HTTP_PORT` env vars via Oneiric layer-config).
 - The plist's `EnvironmentVariables` (lines 28-37 of the plist) inject `PATH`, `LANG`, `LOG_LEVEL`, `MCP_PORT=8678`, `PYTHONUNBUFFERED`. `MCP_PORT` is **read by mcp-common's `MCPServerSettings`** (not by sb's `start_server_handler` directly), but sb's `SessionBuddySettings.http_port` defaults to `8678` and the plist's `MCP_PORT=8678` is belt-and-braces.
 
----
+______________________________________________________________________
 
 ## 2. Launcher overlap analysis
 
@@ -141,7 +142,7 @@ Migration **adds** secrets loading to sb. For sb, the relevant secrets are likel
 
 **Risk**: medium. If sb's `/health` is currently 200 without feed warming, adding warming is a no-op. If `/health` is currently 503 because the settings feed is empty, warming flips it to 200 — that's a migration benefit, not a regression. Verify on a live box before merging.
 
----
+______________________________________________________________________
 
 ## 3. Decision: migrate or replace?
 
@@ -158,7 +159,7 @@ Rationale:
 
 **Outcome C (don't migrate) is rejected**: the launcher adds two behaviors sb lacks (secrets loading, settings feed warming) and pins the launcher's transport/http choice for fleet consistency. Keeping sb on `run_server(host, port)` blocks the wire-up contract enforcement goal.
 
----
+______________________________________________________________________
 
 ## 4. Proposed migration shape (Outcome B1)
 
@@ -266,7 +267,7 @@ The signature in `launcher.py:199-208` already supports what sb needs:
 
 `_port_holder` (`base.py:150-181`) is `start_server_handler`'s only sb-specific lifecycle work. It does NOT need to move into the launcher — keep it in `start_server_handler` as a guard before the `launch(...)` call. The launcher doesn't have a "port-already-in-use" check (and shouldn't — different components may bind the same port in test scenarios).
 
----
+______________________________________________________________________
 
 ## 5. Backward Compatibility Test Matrix row for sb
 
@@ -275,6 +276,7 @@ The signature in `launcher.py:199-208` already supports what sb needs:
 | **sb (session-buddy)** | `python -m session_buddy server start [--force] [--json] [--health-disable-decay]`<br>`python -m session_buddy server stop [--timeout N] [--force]`<br>`python -m session_buddy server restart [--force]`<br>`python -m session_buddy server status [--json]`<br>`python -m session_buddy server health [--json]`<br>`python -m session_buddy version`<br>`python -m session_buddy doctor [--json]`<br>`python -m session_buddy health` (OneiricCLIBase-provided)<br>`python -m session_buddy checkpoint cleanup-snapshots`<br>`python -m session_buddy analytics {sessions,duration,components,errors,active,report,sql}` | `/Users/les/.local/state/mcp/scripts/launch_with_healthcheck.sh http://127.0.0.1:8678/health --timeout 60 -- /Users/les/Projects/session-buddy/.venv/bin/python -m session_buddy server start --force` | `python -m session_buddy server start --force` (foreground); `curl -fsS http://127.0.0.1:8678/health` returns HTTP 200; `kill -TERM <pid>` exits 0 within `timeout_graceful_shutdown` window |
 
 **Migration validation** for this row:
+
 - `python -m session_buddy server start --force` exits 0 only after pre-bind check passes AND the launcher has bound port 8678.
 - `python -m session_buddy server start --json` returns a JSON envelope from `_cmd_start` and then the launcher runs (the JSON exit is from mcp-common's pre-launch sequence; the launcher runs after).
 - `python -m session_buddy server stop` cleanly stops the launcher-managed process via SIGTERM and removes the PID file.
@@ -282,7 +284,7 @@ The signature in `launcher.py:199-208` already supports what sb needs:
 - `curl -fsS http://127.0.0.1:8678/health` returns 200 with body containing `"launcher": "mcp_common.server.launcher@0.1.0"` (REQ-005) — **NEW check, not required by current behavior**.
 - `kill -TERM <pid>` exits 0 within 30s (REQ-014) — same as current behavior since both mcp-common's pre-launch signal handler and the launcher's `run_with_uvicorn_config` honor SIGTERM.
 
----
+______________________________________________________________________
 
 ## 6. Risks
 
@@ -322,7 +324,7 @@ The launcher's `load_secrets` is a **NEW behavior** for sb. If sb currently reli
 
 If sb's `/health` is currently 503 (settings feed empty), warming flips it to 200. If it's currently 200 (e.g. via a different code path), warming is a no-op. **Verify**: `curl -fsS http://127.0.0.1:8678/health` pre-migration, check the `checks.settings.healthy` field. If `false`, the migration is a side benefit. If `true` already, the migration is also fine (warming is idempotent).
 
----
+______________________________________________________________________
 
 ## 7. Migration steps (for the implementer)
 
@@ -343,7 +345,7 @@ Same 5-gate pattern as vishnu/cj (plan §5 Phase 4a Task 4a.3). Adapted for sb:
       commit -m "feat(session-buddy): migrate MCP startup to mcp-common launcher (REQ-013)"
   ```
 
----
+______________________________________________________________________
 
 ## 8. Commit sketch
 
@@ -369,7 +371,7 @@ git -c user.email=les@wedgwoodwebworks.com -c user.name=les \
   ProgramArguments unchanged (REQ-013 backcompat)."
 ```
 
----
+______________________________________________________________________
 
 ## 9. Cross-references
 
@@ -377,15 +379,15 @@ git -c user.email=les@wedgwoodwebworks.com -c user.name=les \
 - REQ-013: Backward Compatibility Test Matrix
 - REQ-014: Signal-handling smoke (kill -TERM exits 0)
 - REQ-007: `transport="http"` + `uvicorn_config={"timeout_graceful_shutdown": 30}` enforcement
-- sb's CLI mount: `session_buddy/cli/base.py:306-324` (SessionBuddyCLI._mount_lifecycle_subtyper)
+- sb's CLI mount: `session_buddy/cli/base.py:306-324` (SessionBuddyCLI.\_mount_lifecycle_subtyper)
 - sb's handler: `session_buddy/cli/base.py:116-147` (start_server_handler)
-- sb's pre-bind check: `session_buddy/cli/base.py:150-181` (_port_holder)
+- sb's pre-bind check: `session_buddy/cli/base.py:150-181` (\_port_holder)
 - sb's uvicorn grace site (verified): `session_buddy/server_optimized.py:979`
 - sb's FastMCP instance (buildable for closure): `session_buddy/server_optimized.py:287`
-- mcp-common's start verb: `mcp_common/cli/factory.py:429-486` (_cmd_start)
-- mcp-common's --force semantics: `mcp_common/cli/factory.py:373-427` (_handle_stale_pid)
-- mcp-common's PID write: `mcp_common/cli/factory.py:588-600` (_write_pid_and_health_snapshot)
-- mcp-common's signal handler install: `mcp_common/cli/factory.py:602-619` (_register_signal_handlers)
+- mcp-common's start verb: `mcp_common/cli/factory.py:429-486` (\_cmd_start)
+- mcp-common's --force semantics: `mcp_common/cli/factory.py:373-427` (\_handle_stale_pid)
+- mcp-common's PID write: `mcp_common/cli/factory.py:588-600` (\_write_pid_and_health_snapshot)
+- mcp-common's signal handler install: `mcp_common/cli/factory.py:602-619` (\_register_signal_handlers)
 - mcp-common's SignalHandler: `mcp_common/cli/signals.py:14-110`
 - mcp-common's launcher: `mcp_common/server/launcher.py:1-273`
 - sb launchd plist: `~/Library/LaunchAgents/com.mcp.session-buddy.plist`

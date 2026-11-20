@@ -201,6 +201,6 @@ ______________________________________________________________________
 If `pytest tests/unit/test_reflection_adapter_oneiric.py` fails after the fix (e.g., the result-dict shape change in Step 6 breaks an existing test that reads `.get("score")` or similar), revert by:
 
 1. `git revert <commit-hash>` to undo the merge
-1. Check whether the existing return-dict shape needs `project` added vs whether the test should be loosened to accept either shape
+2. Check whether the existing return-dict shape needs `project` added vs whether the test should be loosened to accept either shape
 
 The bug is real and currently shippable (only affects users with multi-project isolation needs), so no urgency if rollback is needed.

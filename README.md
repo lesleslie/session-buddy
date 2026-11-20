@@ -287,12 +287,12 @@ uses a configured HTTP embedding provider when enabled. See
 ## Session Workflow
 
 1. Start or connect the MCP server.
-1. Run `/session-buddy:start` when explicit initialization is needed.
-1. Use `/session-buddy:checkpoint` during longer work sessions.
-1. Search prior work with `/session-buddy:quick_search` or
+2. Run `/session-buddy:start` when explicit initialization is needed.
+3. Use `/session-buddy:checkpoint` during longer work sessions.
+4. Search prior work with `/session-buddy:quick_search` or
    `/session-buddy:search_summary`.
-1. Store important conclusions with `/session-buddy:store_reflection`.
-1. Run `/session-buddy:end` when the session is complete.
+5. Store important conclusions with `/session-buddy:store_reflection`.
+6. Run `/session-buddy:end` when the session is complete.
 
 ## Bodai Integration
 

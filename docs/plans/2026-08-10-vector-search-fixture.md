@@ -11,7 +11,7 @@
    - Try `INSTALL vss; LOAD vss;` before `await db.initialize()`; `pytest.skip()` on failure (mirrors the `duckdb_connection` pattern at `tests/conftest.py:838-848`)
    - Rely on the existing autouse `_stub_embedding_provider` fixture in `tests/unit/conftest.py:58-91` to supply deterministic 384d vectors via `_try_http_embedding_providers`. **No embedding mock needed in the new fixture.**
 
-1. New test `test_vector_search_filters_by_project` appended to `TestProjectScopedSearch` in `tests/unit/test_reflection_adapter_oneiric.py`. Same shape as `test_text_search_filters_by_project` but uses `adapter_with_vss` and uses two distinct text strings (so the deterministic embeddings produce different vectors, exercising the full vector-comparison path).
+2. New test `test_vector_search_filters_by_project` appended to `TestProjectScopedSearch` in `tests/unit/test_reflection_adapter_oneiric.py`. Same shape as `test_text_search_filters_by_project` but uses `adapter_with_vss` and uses two distinct text strings (so the deterministic embeddings produce different vectors, exercising the full vector-comparison path).
 
 **Background:** This is the third phase of work on the `search_conversations` project-filter bug:
 

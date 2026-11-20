@@ -3,7 +3,7 @@ status: active
 role: implementation
 date: 2026-11-07
 last_reviewed: 2026-11-07
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: memory-architecture
 ---
@@ -126,20 +126,21 @@ exercises. Each gets a test in the task that owns the code.
 | `session_buddy/mcp/tools/tasks_models.py` | `TaskListResult.unreadable_count`. |
 | `session_buddy/server_optimized.py` | Sidecar engine wiring. Removed in Task 7. |
 
----
+______________________________________________________________________
 
 ### Task 1: `tasks_get` answers `reflection_unreadable`, not `not_found`
 
 **Files:**
+
 - Modify: `session_buddy/mcp/tools/tasks_tools.py` (`tasks_get`, ~line 1056)
 - Test: `tests/unit/test_tasks_tools.py`
 
 **Interfaces:**
+
 - Consumes: existing `_find_reflection_id_by_task_id(engine, task_id) -> str | None`
   and `_read_reflection(reflection_id) -> dict | None`.
-- Produces: error envelope `{"status": "error", "error_code":
-  "reflection_unreadable", "message": str, "details": {"task_id": str,
-  "reflection_id": str}}`.
+
+- Produces: error envelope `{"status": "error", "error_code": "reflection_unreadable", "message": str, "details": {"task_id": str, "reflection_id": str}}`.
 
 - [x] **Step 1: Write the failing test**
 
@@ -185,17 +186,20 @@ git add session_buddy/mcp/tools/tasks_tools.py tests/unit/test_tasks_tools.py
 git commit -m "fix(tasks): report reflection_unreadable instead of not_found"
 ```
 
----
+______________________________________________________________________
 
 ### Task 2: `tasks_list` surfaces unreadable rows
 
 **Files:**
+
 - Modify: `session_buddy/mcp/tools/tasks_models.py` (`TaskListResult`)
 - Modify: `session_buddy/mcp/tools/tasks_tools.py` (`tasks_list`)
 - Test: `tests/unit/test_tasks_tools.py`
 
 **Interfaces:**
+
 - Consumes: `TaskListResult` model, `tasks_list` candidate loop.
+
 - Produces: `TaskListResult.unreadable_count: int = 0` (new field, default
   keeps every existing construction site valid — the model is
   `extra="forbid"`, so the field must be added to the model, not passed in).
@@ -223,8 +227,7 @@ saying it counts sidecar task rows whose backing reflection could not be
 read (a durability fault, not a filter). In `tasks_list`, replace the
 `continue  # orphan sidecar row — skip silently` branch with: increment a
 local counter, append the reflection id to a list, `continue`. After the
-loop, `logger.warning("tasks_list: %d task reflections unreadable: %s",
-counter, ids[:10])` and set `unreadable_count=counter` on the result.
+loop, `logger.warning("tasks_list: %d task reflections unreadable: %s", counter, ids[:10])` and set `unreadable_count=counter` on the result.
 
 - [x] **Step 4: Run test to verify it passes**
 
@@ -238,19 +241,23 @@ git add session_buddy/mcp/tools/tasks_models.py session_buddy/mcp/tools/tasks_to
 git commit -m "feat(tasks): surface unreadable_count in tasks_list"
 ```
 
----
+______________________________________________________________________
 
 ### Task 3: Reconciliation helper
 
 **Files:**
+
 - Create: `session_buddy/mcp/tools/tasks_reconcile.py`
 - Test: `tests/unit/test_tasks_reconcile.py`
 
 **Interfaces:**
+
 - Consumes: `tasks_storage.get_engine()`,
   `tasks_storage.find_tasks_by_metadata(engine, {"kind": "task"})`,
   `tasks_tools._read_reflection`.
+
 - Produces:
+
   - `async def find_unreadable_task_reflections(engine: Engine) -> list[str]`
     — reflection ids whose sidecar row exists but whose reflection row is
     not readable, sorted.
@@ -304,28 +311,27 @@ git add session_buddy/mcp/tools/tasks_reconcile.py tests/unit/test_tasks_reconci
 git commit -m "feat(tasks): add store-divergence reconciliation helpers"
 ```
 
----
+______________________________________________________________________
 
 ### Task 4: The reflection store can carry metadata
 
 **Files:**
+
 - Modify: `session_buddy/adapters/reflection_adapter_oneiric.py`
   (`store_reflection` ~line 2230, both INSERT statements at ~2333 and
   ~2364, `update_reflection` ~line 2836, `get_reflection_by_id` ~line 2801)
 - Test: `tests/unit/test_reflection_metadata_column.py` (new)
 
 **Interfaces:**
+
 - Consumes: the existing `reflections_v2.metadata JSON` column.
+
 - Produces:
-  - `async def store_reflection(self, content: str, tags: list[str] | None = None,
-    deduplicate: bool = False, dedup_threshold: float = 0.85,
-    project: str | None = None, *, metadata: dict[str, t.Any] | None = None,
-    source_session_id: str | None = None,
-    source_artifact_uri: str | None = None) -> str`
+
+  - `async def store_reflection(self, content: str, tags: list[str] | None = None, deduplicate: bool = False, dedup_threshold: float = 0.85, project: str | None = None, *, metadata: dict[str, t.Any] | None = None, source_session_id: str | None = None, source_artifact_uri: str | None = None) -> str`
     — new keyword-only `metadata`; when `None`, the column is written as
     `NULL` (no behaviour change for existing callers).
-  - `async def update_reflection(self, reflection_id: str, *, content: str | None = None,
-    tags: list[str] | None = None, metadata: dict[str, t.Any] | None = None) -> bool`
+  - `async def update_reflection(self, reflection_id: str, *, content: str | None = None, tags: list[str] | None = None, metadata: dict[str, t.Any] | None = None) -> bool`
     — new keyword-only `metadata`; when provided, replaces the column.
   - `async def get_reflection_by_id(self, reflection_id: str) -> dict[str, t.Any] | None`
     — now also returns a `"metadata"` key holding the parsed dict, or `{}`
@@ -376,8 +382,7 @@ In `store_reflection`, add the keyword-only `metadata` parameter. Add
 missing it is the classic half-done change). Serialise with
 `json.dumps(metadata)` and let a `TypeError` propagate for unserialisable
 values (that is what the fourth test pins). Insert as `CAST(? AS JSON)` so
-DuckDB stores a JSON document rather than a VARCHAR. When `metadata is
-None`, bind `None` so the column stays NULL.
+DuckDB stores a JSON document rather than a VARCHAR. When `metadata is None`, bind `None` so the column stays NULL.
 
 In `update_reflection`, add the keyword-only `metadata` parameter and, when
 it is not `None`, append `metadata = CAST(? AS JSON)` to the SET clause.
@@ -408,11 +413,12 @@ git add session_buddy/adapters/reflection_adapter_oneiric.py tests/unit/test_ref
 git commit -m "feat(reflections): store and read the metadata column"
 ```
 
----
+______________________________________________________________________
 
 ### Task 5: Task metadata flows through the reflection store
 
 **Files:**
+
 - Modify: `session_buddy/mcp/tools/memory/memory_tools.py`
   (`_store_reflection_impl`, ~line 157)
 - Modify: `session_buddy/mcp/tools/tasks_tools.py`
@@ -421,11 +427,12 @@ git commit -m "feat(reflections): store and read the metadata column"
 - Test: `tests/unit/test_tasks_tools.py`, `tests/unit/test_memory_tools.py`
 
 **Interfaces:**
+
 - Consumes: `store_reflection(..., metadata=...)` and
   `update_reflection(..., metadata=...)` from Task 4; the `"metadata"` key on
   the dict returned by `_read_reflection`.
-- Produces: `def _read_task_metadata(reflection: dict[str, Any] | None,
-  sidecar_meta: dict[str, Any] | None) -> dict[str, Any]` in `tasks_tools.py`
+
+- Produces: `def _read_task_metadata(reflection: dict[str, Any] | None, sidecar_meta: dict[str, Any] | None) -> dict[str, Any]` in `tasks_tools.py`
   — **merges** the two documents key by key, the reflection's `metadata`
   winning per key, with ONE exception: the write-once workflow-link keys
   (`workflow_id`, `workflow_linked_at`, `workflow_linked_by`), where the
@@ -483,8 +490,7 @@ building a `Task`: `tasks_get`, `tasks_list`, and the `current` read inside
 `_persist_task_update`.
 
 In `_persist_task_update`, after computing `new_meta`, write it to BOTH
-stores: `await _update_reflection(reflection_id=..., content=..., tags=...,
-metadata=new_meta)` (extend `_update_reflection` to accept and forward
+stores: `await _update_reflection(reflection_id=..., content=..., tags=..., metadata=new_meta)` (extend `_update_reflection` to accept and forward
 `metadata`) and keep `tasks_storage.persist_task_metadata(...)`.
 
 - [x] **Step 4: Run test to verify it passes**
@@ -505,18 +511,22 @@ git add session_buddy/mcp/tools/memory/memory_tools.py session_buddy/mcp/tools/t
 git commit -m "feat(tasks): read and write task metadata through the reflection store"
 ```
 
----
+______________________________________________________________________
 
 ### Task 6: Backfill the reflection store
 
 **Files:**
+
 - Create: `session_buddy/mcp/tools/tasks_migrate.py`
 - Test: `tests/unit/test_tasks_migrate.py`
 
 **Interfaces:**
+
 - Consumes: the sidecar blob for each task row; the adapter's
   `update_reflection(..., metadata=...)`.
+
 - Produces:
+
   - `async def backfill_task_metadata(engine: Engine, db: Any) -> dict[str, int]`
     returning `{"migrated": int, "skipped": int, "missing_reflection": int}`
     — `migrated` = rows whose reflection metadata was written,
@@ -569,7 +579,7 @@ git add session_buddy/mcp/tools/tasks_migrate.py tests/unit/test_tasks_migrate.p
 git commit -m "feat(tasks): backfill task metadata into the reflection store"
 ```
 
----
+______________________________________________________________________
 
 ### Task 7: Retire the sidecar — DEFERRED (operator step, 2026-11-07)
 
@@ -597,6 +607,7 @@ git commit -m "feat(tasks): backfill task metadata into the reflection store"
 > The steps below are unchanged and ready to run.
 
 **Files:**
+
 - Delete: `session_buddy/mcp/tools/tasks_storage.py`
 - Modify: `session_buddy/server_optimized.py` (remove the `set_engine` wiring)
 - Modify: `session_buddy/settings.py` (remove the `task_metadata` settings block)
@@ -615,7 +626,9 @@ git commit -m "feat(tasks): backfill task metadata into the reflection store"
   `tests/integration/test_tasks_authz.py`
 
 **Interfaces:**
+
 - Consumes: everything from Tasks 1–6.
+
 - Produces: `tasks_storage.py` deleted; no `tasks_metadata.sqlite` on disk;
   task metadata lives only in `reflections_v2.metadata`.
 
@@ -676,7 +689,7 @@ git add -A
 git commit -m "refactor(tasks): retire the task metadata sidecar"
 ```
 
----
+______________________________________________________________________
 
 ## Integration Contract
 
@@ -707,8 +720,8 @@ git commit -m "refactor(tasks): retire the task metadata sidecar"
 
 ## Out of Scope
 
-- The `bodai_events` enqueue failure (*"enqueue task.updated failed: union[str,
-  bytes, int, float] object expected; got dict"*) — `TaskUpdatedPayload.diff`
+- The `bodai_events` enqueue failure (*"enqueue task.updated failed: union\[str,
+  bytes, int, float\] object expected; got dict"*) — `TaskUpdatedPayload.diff`
   is `dict[str, tuple[Any, Any]]` and the Redis `XADD` adapter only accepts
   scalar field values. Real bug, separate defect, separate task.
 - The DuckDB WAL poison itself (the underlying trigger for the 2026-11-07

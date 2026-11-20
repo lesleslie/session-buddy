@@ -12,20 +12,20 @@
 
 The spec's wave-shape rules are the source of truth. Each task's implementer MUST read the spec section named below before starting that task. Constraints:
 
-1. **Branch coverage MUST be enabled in `[tool.coverage.run]` (`branch = true`)** — Task 1 enforces this and is the only pyproject.toml change permitted.
-1. **The wave does NOT change `--cov-fail-under=85`** — CLAUDE.md mandates it; the gate remains globally failing. Wave-1 runs measurement-only.
-1. **Per-subagent checks (a)(b-fast)(c)(e) are TARGETED** to `tests/unit/test_<module>.py` with `--override-ini="addopts="` so global addopts don't pull in the full suite. Check (d) moves out of per-subagent briefs entirely; the wave-lead runs one serialized full-suite diff per merged batch.
-1. **Worktree isolation** — every wave-1 subagent operates in its own worktree at `.worktrees/wave1-batch<X>-<name>/` on branch `feat/coverage-wave1-batch<X>-<name>`.
-1. **Per-agent `COVERAGE_FILE=$PWD/.coverage.wave1.<name>`** — no two subagents write the same coverage file. Combine happens once per batch via `coverage combine`.
-1. **`scripts/run_coverage_audit.sh` MUST use `set +e`, `|| true` around pytest, end with explicit `exit 0`.** Phase-0 self-test of `--self-test` proves the script exits 0 with a forced pytest failure.
-1. **New `# pragma: no cover` requires wave-1 reviewer approval + one-line `# reason:`** comment. Unreviewed pragmas are auto-rejected.
-1. **Module selection floor:** ≥20 statements, current 30-94% coverage, \<600 LOC, matches a slot in the table.
-1. **MCP/CLI smoke for those target types:** `python -c "from session_buddy.<x> import <X>; assert <X> is not None"` + (CLI only) `python -m session_buddy.cli <cmd> --help` exit-0.
-1. **Sync/async defensiveness is BLOCKING** — `inspect.iscoroutinefunction` run + grep `(asyncio\.run|run_until_complete|get_event_loop\(\)\.run)` empty in `tests/unit/test_<module>.py` (or each hit `# reason:`-justified in REPORT).
-1. **`sync_async_hit_count` for G6 report = new occurrences of `asyncio.run` / `run_until_complete` / `get_event_loop().run` in wave-1-authored `tests/unit/test_<module>.py`** — define concretely; report verbatim.
-1. **Anti-target fingerprint (conftest pollution)** — patterns are inline below in **Task 4**. Any matching module is excluded.
-1. **Wave-lead full-suite gate is a node-id set-diff, NOT a rate** — `current_failure_nodeids - baseline_failure_nodeids = ∅`; pass-rate ratio is irrelevant (shifts on every test addition).
-1. **Per-batch ruff/pyright gate is deferred (Q3)**: TODO note goes in `scripts/combine_wave_coverage.py`; wave-1 may ship without it; wave-2 should land it.
+01. **Branch coverage MUST be enabled in `[tool.coverage.run]` (`branch = true`)** — Task 1 enforces this and is the only pyproject.toml change permitted.
+02. **The wave does NOT change `--cov-fail-under=85`** — CLAUDE.md mandates it; the gate remains globally failing. Wave-1 runs measurement-only.
+03. **Per-subagent checks (a)(b-fast)(c)(e) are TARGETED** to `tests/unit/test_<module>.py` with `--override-ini="addopts="` so global addopts don't pull in the full suite. Check (d) moves out of per-subagent briefs entirely; the wave-lead runs one serialized full-suite diff per merged batch.
+04. **Worktree isolation** — every wave-1 subagent operates in its own worktree at `.worktrees/wave1-batch<X>-<name>/` on branch `feat/coverage-wave1-batch<X>-<name>`.
+05. **Per-agent `COVERAGE_FILE=$PWD/.coverage.wave1.<name>`** — no two subagents write the same coverage file. Combine happens once per batch via `coverage combine`.
+06. **`scripts/run_coverage_audit.sh` MUST use `set +e`, `|| true` around pytest, end with explicit `exit 0`.** Phase-0 self-test of `--self-test` proves the script exits 0 with a forced pytest failure.
+07. **New `# pragma: no cover` requires wave-1 reviewer approval + one-line `# reason:`** comment. Unreviewed pragmas are auto-rejected.
+08. **Module selection floor:** ≥20 statements, current 30-94% coverage, \<600 LOC, matches a slot in the table.
+09. **MCP/CLI smoke for those target types:** `python -c "from session_buddy.<x> import <X>; assert <X> is not None"` + (CLI only) `python -m session_buddy.cli <cmd> --help` exit-0.
+10. **Sync/async defensiveness is BLOCKING** — `inspect.iscoroutinefunction` run + grep `(asyncio\.run|run_until_complete|get_event_loop\(\)\.run)` empty in `tests/unit/test_<module>.py` (or each hit `# reason:`-justified in REPORT).
+11. **`sync_async_hit_count` for G6 report = new occurrences of `asyncio.run` / `run_until_complete` / `get_event_loop().run` in wave-1-authored `tests/unit/test_<module>.py`** — define concretely; report verbatim.
+12. **Anti-target fingerprint (conftest pollution)** — patterns are inline below in **Task 4**. Any matching module is excluded.
+13. **Wave-lead full-suite gate is a node-id set-diff, NOT a rate** — `current_failure_nodeids - baseline_failure_nodeids = ∅`; pass-rate ratio is irrelevant (shifts on every test addition).
+14. **Per-batch ruff/pyright gate is deferred (Q3)**: TODO note goes in `scripts/combine_wave_coverage.py`; wave-1 may ship without it; wave-2 should land it.
 
 All deliverable code lands in `session-buddy/`. The plan assumes the working directory at task start is the repo root (`/Users/les/Projects/session-buddy`).
 
@@ -1700,6 +1700,6 @@ ______________________________________________________________________
 ## Self-Review (run before opening for execution)
 
 1. **Spec coverage:** Each goal G1-G7 maps to a task (G1 → Tasks 4+18, G2 → Task 2, G3 → Tasks 6-10 + 12-16, G4 → Step 6 of Task 6 (and 7-10, 12-16 by reference), G5 → Steps 3-4 of Tasks 11+17, G6 → Task 19, G7 → Tasks 11+17).
-1. **Placeholder scan:** All scripts and tasks have concrete commands — no "TODO", "TBD", or "add appropriate". The exception: `scripts/analyze_coverage.py` may need extension (Step 3, Task 4 handles this conditionally).
-1. **Type consistency:** Worktree paths (`wave1-batchX-moduleN`), coverage file names (`.coverage.wave1.<name>`), branch names (`feat/coverage-wave1-batch<X>-<module>`) used uniformly.
-1. **Scope:** Plan is single-implementation. Phase 2 / completion report is in scope; CLAUDE.md amendment is explicitly out of scope (per N1 reframe).
+2. **Placeholder scan:** All scripts and tasks have concrete commands — no "TODO", "TBD", or "add appropriate". The exception: `scripts/analyze_coverage.py` may need extension (Step 3, Task 4 handles this conditionally).
+3. **Type consistency:** Worktree paths (`wave1-batchX-moduleN`), coverage file names (`.coverage.wave1.<name>`), branch names (`feat/coverage-wave1-batch<X>-<module>`) used uniformly.
+4. **Scope:** Plan is single-implementation. Phase 2 / completion report is in scope; CLAUDE.md amendment is explicitly out of scope (per N1 reframe).

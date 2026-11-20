@@ -84,10 +84,10 @@ Two sibling Bodai repos have established a coverage-recipe pattern this spec por
 **Tie-breakers (applied in order) when more candidates than slots:**
 
 1. **Recently touched in a known-buggy area** — if the candidate's diff appears in the crackerjack-fallback commit's changes (anchor SHA re-verified at plan start), prefer it (regression net needs to be solid).
-1. **Smaller LOC** — easier to ship first as a wave-1 proof.
-1. **Closer to 30% from below** — bigger visible delta per module.
-1. **Skip modules > 600 LOC** in wave-1 — wave-2 candidate after calibration.
-1. **Don't pick >400 lines of new test code per module** — cap lines-added so a single module doesn't dominate a subagent's brief.
+2. **Smaller LOC** — easier to ship first as a wave-1 proof.
+3. **Closer to 30% from below** — bigger visible delta per module.
+4. **Skip modules > 600 LOC** in wave-1 — wave-2 candidate after calibration.
+5. **Don't pick >400 lines of new test code per module** — cap lines-added so a single module doesn't dominate a subagent's brief.
 
 **Anti-targets (Phase 0.5 pre-computes `docs/baselines/wave1-anti-targets.json`):**
 
@@ -298,19 +298,19 @@ Each wave-1 subagent owns one module and writes its tests using the patterns alr
 **Meta-tests at plan end:**
 
 1. `bash scripts/run_coverage_audit.sh` exits 0, prints summary, FAIL lines visible if any
-1. `bash scripts/run_coverage_audit.sh --self-test` exits 0 even when embedded pytest fails
-1. Coverage diff against `wave1-baseline.json` shows `10 modules lifted`, `0 new failures`
-1. Grep from "Sync/async defensive smoke" above returns 0 unannotated hits
-1. Smoke tests for each of the 10 modules' public MCP/CLI surface succeed
+2. `bash scripts/run_coverage_audit.sh --self-test` exits 0 even when embedded pytest fails
+3. Coverage diff against `wave1-baseline.json` shows `10 modules lifted`, `0 new failures`
+4. Grep from "Sync/async defensive smoke" above returns 0 unannotated hits
+5. Smoke tests for each of the 10 modules' public MCP/CLI surface succeed
 
 ## Verification at plan end
 
 1. Phase 2 commits regenerate backlog with new percentages; delta JSON shows the 10 modules lifted with line + branch metrics
-1. `python scripts/verify_backlog.py coverage.json docs/coverage-backlog.md` exits 0 (every row/tier/percentage matches coverage.json; no missing/dup/stale/mis-tiered entries)
-1. Full `pytest -q` (no marker filter) — `current_failure_nodeids` is a SET: `current_failure_nodeids - baseline_failure_nodeids = ∅` (no NODEID shifts upward because wave-1 added tests; pass-rate ratio is irrelevant)
-1. Smoke test: `bash scripts/run_coverage_audit.sh` exits 0 end-to-end
-1. `bash scripts/run_coverage_audit.sh --self-test` exits 0
-1. Completion report in `docs/archive/completion-reports/` contains per-module before/after, sync/async hit count (defined), baseline-delta JSON, and any blockers hit
+2. `python scripts/verify_backlog.py coverage.json docs/coverage-backlog.md` exits 0 (every row/tier/percentage matches coverage.json; no missing/dup/stale/mis-tiered entries)
+3. Full `pytest -q` (no marker filter) — `current_failure_nodeids` is a SET: `current_failure_nodeids - baseline_failure_nodeids = ∅` (no NODEID shifts upward because wave-1 added tests; pass-rate ratio is irrelevant)
+4. Smoke test: `bash scripts/run_coverage_audit.sh` exits 0 end-to-end
+5. `bash scripts/run_coverage_audit.sh --self-test` exits 0
+6. Completion report in `docs/archive/completion-reports/` contains per-module before/after, sync/async hit count (defined), baseline-delta JSON, and any blockers hit
 
 ## Rollback signal
 

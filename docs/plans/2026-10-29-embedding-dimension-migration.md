@@ -3,7 +3,7 @@ status: shipped
 role: implementation
 date: 2026-10-29
 last_reviewed: 2026-10-29
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: embeddings
 title: "Embedding Dimension Migration — Canonical Width and Calibration"
@@ -182,8 +182,7 @@ Two DuckDB hazards were hit on the way, both already recorded in
 - **`Cannot bind index ... unknown index type 'HNSW'`.** An extension
   binds to a database *instance*, not a file, so `vss` must be loaded on
   the modifying connection before any indexed table can be changed.
-- **`Operation requires a flat or constant vector but a non-flat/non-constant
-  vector was encountered`** — a fatal `InternalException` raised by the
+- **`Operation requires a flat or constant vector but a non-flat/non-constant vector was encountered`** — a fatal `InternalException` raised by the
   HNSW index rebuild during `DELETE FROM reflections_v2`. Dropping the
   HNSW index first (the adapter recreates it at startup with
   `CREATE INDEX IF NOT EXISTS`) avoids it.
@@ -318,6 +317,7 @@ indexes).
   first. Worth an upstream issue against `duckdb/duckdb-vss`: the fix is
   to flatten the ARRAY's child before `FlatVector::GetData`, not to
   require the child to already be flat.
+
 - **The legacy write path still targets the retired V1 tables.**
   `reflection/schema.py` creates the V2 tables (`conversations_v2`,
   `reflections_v2`), but `reflection/storage.py` and `reflection/search.py`
@@ -340,6 +340,7 @@ indexes).
   and 6 in `tests/functional/test_simple_validation.py` /
   `tests/security/test_input_validation.py`. All reproduce identically at
   pristine HEAD (`cebc6a79`, 2026-10-04, retired v1).
+
 - **Embedding generation costs ~8–10 s per call** on this host — the
   llama-server is CPU-only and serves 4096-dim vectors from an 8B model,
   and it runs with **one slot** (`n_parallel` defaults to 1). Concurrent
@@ -358,12 +359,15 @@ indexes).
   The remaining cost is throughput, not correctness: N concurrent callers
   take N × ~10 s. A backfill of the ~3 600 cleared rows would have taken
   roughly 8–10 hours, which is why it was declined.
+
 - **Per-dimension calibration.** The fixed `±0.5` fallback is correct for
   the current model and must be re-derived whenever the model changes.
   `_update_calibration_data` already computes calibration from stored
   embeddings; wiring it into the default path would retire the constant.
+
 - **The test suite runs at a different width than production** (384 vs
   4096), so width-dependent bugs in the shared conftest world stay
   invisible. A fixture that parameterises the width would close that gap.
+
 - **`tests/conftest.py::sample_embedding`** returns a 384-dim vector and is
   dead code — no test references it.

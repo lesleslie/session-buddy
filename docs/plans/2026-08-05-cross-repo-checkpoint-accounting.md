@@ -858,10 +858,10 @@ ______________________________________________________________________
 **v2 changes from v1 (multiple Criticals fixed):**
 
 1. **`BEGIN TRANSACTION` placed BEFORE the SELECT** (python-pro C2). The merge must read+dedup+write atomically.
-1. **The merge primitive does NOT open its own transaction.** The caller (CrossRepoPusher or CheckpointCrossRepoAccountant) wraps the batch in ONE `BEGIN TRANSACTION` and passes the connection through. The merge primitive is transaction-agnostic.
-1. **Fix the bogus `model_validate` call** (code-reviewer C3). DuckDB returns `datetime` for TIMESTAMP WITH TIME ZONE; no need to round-trip through `CrossRepoWorkRowRead`.
-1. **Spec merge collision rules** (code-reviewer M5): preserve max `files_changed_count`, preserve first-observed `timestamp` on provenance-tied collisions.
-1. **`contributor_sources` order-preserving union** (code-reviewer I5).
+2. **The merge primitive does NOT open its own transaction.** The caller (CrossRepoPusher or CheckpointCrossRepoAccountant) wraps the batch in ONE `BEGIN TRANSACTION` and passes the connection through. The merge primitive is transaction-agnostic.
+3. **Fix the bogus `model_validate` call** (code-reviewer C3). DuckDB returns `datetime` for TIMESTAMP WITH TIME ZONE; no need to round-trip through `CrossRepoWorkRowRead`.
+4. **Spec merge collision rules** (code-reviewer M5): preserve max `files_changed_count`, preserve first-observed `timestamp` on provenance-tied collisions.
+5. **`contributor_sources` order-preserving union** (code-reviewer I5).
 
 **Interfaces:**
 
@@ -1498,14 +1498,14 @@ ______________________________________________________________________
 **v2 changes from v1 (multiple Criticals fixed):**
 
 1. **Add `conversation_id` validation** (architect C3, code-reviewer C1, mcp C4). Before any merge, `SELECT 1 FROM session_windows WHERE id = ?` (NOT `conversations_v2` — that's a Memori memory table per the v2.1 amendment) — on miss, return `CrossRepoStoreResult(status="failed", error_code="session_not_found", retryable=False)`.
-1. **Multi-repo atomicity** (code-reviewer C2). The whole per-call loop runs in ONE `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK`. The merge primitive does NOT open its own (Task 6 refactor).
-1. **`_ResolvedRepoEntry` Pydantic model** (mcp I2). Internal type for server-side path resolution. `extra="forbid"`.
-1. **`repo_name` normalization** (mcp I3). Lowercase both sides of the ecosystem lookup.
-1. **Import order** (python-pro C4). Alphabetize within sections; combine `from pydantic import ...`.
-1. **Type parameters on `dict`** (python-pro C5). `dict[str, dict[str, str | None]]` with `TypedDict`.
-1. **`_load_ecosystem` uses `manifest_resolver`** (mcp I5). Eliminates duplicate env-var pattern.
-1. **`status="partial"` is reachable** (code-reviewer M4). When the unknown-repo rejection is mixed with successful inserts, return `status="partial"` with the rejections in `per_repo[].status="rejected"`.
-1. **Use session-buddy's local auth** (mcp C1). `from session_buddy.mcp.auth import require_auth`. NOT `mcp_common.auth.require_auth`.
+2. **Multi-repo atomicity** (code-reviewer C2). The whole per-call loop runs in ONE `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK`. The merge primitive does NOT open its own (Task 6 refactor).
+3. **`_ResolvedRepoEntry` Pydantic model** (mcp I2). Internal type for server-side path resolution. `extra="forbid"`.
+4. **`repo_name` normalization** (mcp I3). Lowercase both sides of the ecosystem lookup.
+5. **Import order** (python-pro C4). Alphabetize within sections; combine `from pydantic import ...`.
+6. **Type parameters on `dict`** (python-pro C5). `dict[str, dict[str, str | None]]` with `TypedDict`.
+7. **`_load_ecosystem` uses `manifest_resolver`** (mcp I5). Eliminates duplicate env-var pattern.
+8. **`status="partial"` is reachable** (code-reviewer M4). When the unknown-repo rejection is mixed with successful inserts, return `status="partial"` with the rejections in `per_repo[].status="rejected"`.
+9. **Use session-buddy's local auth** (mcp C1). `from session_buddy.mcp.auth import require_auth`. NOT `mcp_common.auth.require_auth`.
 
 **Interfaces:**
 
@@ -2681,6 +2681,6 @@ ______________________________________________________________________
 
 1. **`start_session` envelope refactor** (Task 1.5): if `_start_impl` already returns a `conversation_id` in its dict (verify in step 3), the refactor is a one-line `return prose, conversation_id`. If not, this task escalates to a deeper change. The plan assumes the former.
 
-1. **EventBridge migration decision** (Task 13 Step 3): the plan picks option (a) "keep both" as the default. The implementer may want to record a different decision in `.claude/decisions/cross-repo-work-vs-eventbridge.md` after discussion with the mahavishnu team.
+2. **EventBridge migration decision** (Task 13 Step 3): the plan picks option (a) "keep both" as the default. The implementer may want to record a different decision in `.claude/decisions/cross-repo-work-vs-eventbridge.md` after discussion with the mahavishnu team.
 
-1. **Cross-MCP auth ADR** (mahavishnu C3): not in scope for this wave. Tracked as a follow-up.
+3. **Cross-MCP auth ADR** (mahavishnu C3): not in scope for this wave. Tracked as a follow-up.

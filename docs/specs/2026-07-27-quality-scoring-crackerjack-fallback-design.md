@@ -37,7 +37,7 @@ The v1 spec was reviewed by five agents (mcp-integration-expert, oneiric-special
 The recent `quality-scoring-field-audit` branch (commits `ceb181d7..63f4de63`) fixed what `_calculate_quality_metrics` does when specific metric keys are missing from a result dict. That fix distinguished "field absent" from "field present and zero," but it did not address two remaining gaps:
 
 1. **Producer-side recovery**: when `execute_crackerjack_command`'s subprocess fails (timeout, exception, exit ≠ 0), `_create_error_result` returns `quality_metrics={}` with no recovery path.
-1. **Consumer-side synthesis antipattern**: when no historical metrics exist, the coverage-file fallback path is absent, AND the reflection-DB search returns nothing, `_create_fallback_metrics` synthesizes perfect scores (`lint_score=100`, `security_score=100`, `complexity_score=100`) — the very antipattern Task 1 of the recent audit was adjacent to.
+2. **Consumer-side synthesis antipattern**: when no historical metrics exist, the coverage-file fallback path is absent, AND the reflection-DB search returns nothing, `_create_fallback_metrics` synthesizes perfect scores (`lint_score=100`, `security_score=100`, `complexity_score=100`) — the very antipattern Task 1 of the recent audit was adjacent to.
 
 This design introduces a CLI-invocation helper that fires in both layers when prior data sources are insufficient, plus an unconditional rewrite of the synthesis function to emit explicit "unavailable" markers instead of perfect scores.
 
@@ -88,18 +88,18 @@ async def try_crackerjack_cli(
    - Helper result (if any) merged into the metrics dict. `fallback_used=True` flag set on `CrackerjackResult`.
    - Subprocess leak prevention: `try/finally` with `proc.kill()` + `proc.wait()`.
 
-1. **Consumer chain tier** (`session_buddy/utils/quality_scoring.py:_get_crackerjack_metrics`)
+2. **Consumer chain tier** (`session_buddy/utils/quality_scoring.py:_get_crackerjack_metrics`)
 
    - New tier between the coverage-file fallback and `_create_fallback_metrics`.
    - Calls `try_crackerjack_cli` with `caller="consumer_chain"` for any of the four scoring keys still absent.
    - **Module-level `asyncio.Lock`** serializes invocations to prevent N parallel subprocesses.
 
-1. **Synthesis replacement** (`session_buddy/utils/quality_scoring.py:_create_fallback_metrics`)
+3. **Synthesis replacement** (`session_buddy/utils/quality_scoring.py:_create_fallback_metrics`)
 
    - **Unconditional**: returns `{code_coverage: None, lint_score: None, security_score: None, complexity_score: None, unavailable: True}`.
    - Old `coverage_pct` parameter dropped entirely (per Bodai pre-1.0 merge policy, no external callers).
 
-1. **MCP banner rendering** (`session_buddy/mcp/tools/session/crackerjack_tools.py:_format_metrics_section`)
+4. **MCP banner rendering** (`session_buddy/mcp/tools/session/crackerjack_tools.py:_format_metrics_section`)
 
    - Hardened to handle `None` values (currently crashes per MCP C2).
    - Renders "⚠️ Quality metrics unavailable" banner when `unavailable: True` is in the dict.
@@ -150,18 +150,18 @@ The v2 helper uses `CrackerjackIntegration._build_command_flags(command, ai_agen
 
 ### Internal pipeline (inside `try_crackerjack_cli`)
 
-1. **Disabled check**: if `not get_feature_flags().enable_crackerjack_fallback` → return `None` (early, DEBUG log, `disabled` outcome).
-1. **Lock acquire**: `async with _FALLBACK_LOCK:` to serialize.
-1. **Disabled re-check** (after lock): a second check inside the lock to handle race where the flag was flipped between step 1 and step 3.
-1. **Build argv**: `_build_command_flags(command, ai_agent_mode=False)` from `CrackerjackIntegration`.
-1. **OTel span start**: `with tracer.start_as_current_span("crackerjack.fallback", attributes={...})` (no-op if tracer not configured).
-1. **Spawn subprocess**: `asyncio.create_subprocess_exec(*argv, cwd=project_dir, stdout=PIPE, stderr=PIPE)`.
-1. **Wait with timeout**: `try: stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout); except (TimeoutError, asyncio.CancelledError): proc.kill(); await proc.wait(); raise`.
-1. **Check exit code**: `if proc.returncode != 0` → log/counter `nonzero_exit`, return `None`.
-1. **Parse output**: `CrackerjackOutputParser.parse_output(command, stdout, stderr)`.
-1. **Extract requested keys**: call the four pure helpers; **post-filter** to drop keys whose corresponding section of `parsed_data` was empty.
-1. **Return on success**: `{key: value for key, value in metrics.items() if key in missing}`.
-1. **Return on any failure**: `None` with structured log + counter.
+01. **Disabled check**: if `not get_feature_flags().enable_crackerjack_fallback` → return `None` (early, DEBUG log, `disabled` outcome).
+02. **Lock acquire**: `async with _FALLBACK_LOCK:` to serialize.
+03. **Disabled re-check** (after lock): a second check inside the lock to handle race where the flag was flipped between step 1 and step 3.
+04. **Build argv**: `_build_command_flags(command, ai_agent_mode=False)` from `CrackerjackIntegration`.
+05. **OTel span start**: `with tracer.start_as_current_span("crackerjack.fallback", attributes={...})` (no-op if tracer not configured).
+06. **Spawn subprocess**: `asyncio.create_subprocess_exec(*argv, cwd=project_dir, stdout=PIPE, stderr=PIPE)`.
+07. **Wait with timeout**: `try: stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout); except (TimeoutError, asyncio.CancelledError): proc.kill(); await proc.wait(); raise`.
+08. **Check exit code**: `if proc.returncode != 0` → log/counter `nonzero_exit`, return `None`.
+09. **Parse output**: `CrackerjackOutputParser.parse_output(command, stdout, stderr)`.
+10. **Extract requested keys**: call the four pure helpers; **post-filter** to drop keys whose corresponding section of `parsed_data` was empty.
+11. **Return on success**: `{key: value for key, value in metrics.items() if key in missing}`.
+12. **Return on any failure**: `None` with structured log + counter.
 
 The four pure helpers (`_calculate_lint_metrics`, etc.) live on `CrackerjackIntegration` but should be refactored to `@staticmethod` (per Python I2) so the helper can call them without instantiating a DB-touching `CrackerjackIntegration` object. The plan includes a purity-verification + refactor task.
 
@@ -273,8 +273,8 @@ No-op when the tracer is not configured (matches `session_buddy/mcp/telemetry.py
 Three recommended alert rules on the new metrics:
 
 1. **Outcome ≠ success rate > 10% over 5 minutes** → Slack/PagerDuty
-1. **`outcome="disabled"` rate > 0** → Slack (someone flipped the kill switch; informational)
-1. **`session_buddy_crackerjack_fallback_duration_seconds` p99 > 25s** → Slack (close to the 30s timeout)
+2. **`outcome="disabled"` rate > 0** → Slack (someone flipped the kill switch; informational)
+3. **`session_buddy_crackerjack_fallback_duration_seconds` p99 > 25s** → Slack (close to the 30s timeout)
 
 ## Error contract (precise return-value semantics)
 
@@ -378,7 +378,7 @@ def _create_fallback_metrics() -> dict[str, Any]:
 `session_buddy/mcp/tools/session/crackerjack_tools.py:_format_metrics_section` is hardened to:
 
 1. Detect `unavailable: True` upfront and render `"⚠️ Quality metrics unavailable — every tier failed or was disabled"`.
-1. Replace `f"{value:.1f}"` with `f"{value:.1f}" if value is not None else "unavailable"` to handle None values without crashing.
+2. Replace `f"{value:.1f}"` with `f"{value:.1f}" if value is not None else "unavailable"` to handle None values without crashing.
 
 ### Shared changes
 
@@ -508,8 +508,8 @@ async def test_helper_invokes_real_crackerjack(tmp_path):
 Three escalation tiers, in order of preference:
 
 1. **Disable the CLI fallback layer** via `SESSION_BUDDY_CRACKERJACK_FALLBACK=false`. Synthesis change is unaffected; consumers still get `None` + `unavailable: True` instead of perfect scores. This is the safe rollback.
-1. **Revert the synthesis replacement** if downstream consumers (after a full rollout) can't tolerate the new `None` contract. One-commit revert. Restores the synthesize-100s behavior, but the rest of the fallback layer continues to work.
-1. **Full revert** of the four-to-six commits. Returns to pre-v2 behavior. Use only if the entire feature is misbehaving.
+2. **Revert the synthesis replacement** if downstream consumers (after a full rollout) can't tolerate the new `None` contract. One-commit revert. Restores the synthesize-100s behavior, but the rest of the fallback layer continues to work.
+3. **Full revert** of the four-to-six commits. Returns to pre-v2 behavior. Use only if the entire feature is misbehaving.
 
 ## Out-of-scope follow-ups
 

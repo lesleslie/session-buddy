@@ -240,7 +240,7 @@ quality_scoring.calculate_quality_score_v2(...)
 
 - **Regression net:** one parametrized test asserts that the metrics dict emitted by `_calculate_quality_metrics` contains only the keys consumed by `_parse_metrics_history`. Catches future re-introductions of orphan fields.
 - **N3 severity weighting:** parametrized table over `(issues, expected_score)` for each severity tier; verify aggregate.
-- **N3c complexity formula:** parametrized over `(avg, expected_score)` covering the three regions (≤5, 5<x≤10, >10).
+- **N3c complexity formula:** parametrized over `(avg, expected_score)` covering the three regions (≤5, 5\<x≤10, >10).
 - **N2 missing-data:** test that a metrics-history row lacking a field produces `None` upstream, then `0.0` plus `"missing": True` in `CodeQualityScore.details`.
 - **N4 deprecation:** verify `DeprecationWarning` is emitted exactly once across multiple calls.
 - **N5 conditional:** if retained, verify `quality_metrics["test_pass_rate"]` is still present in the dict and a `DeprecationWarning` is emitted on read; otherwise, verify absence and no warning.
@@ -248,7 +248,7 @@ quality_scoring.calculate_quality_score_v2(...)
 
 ## Rollback signal
 
-If a CI failure shows that the severity-weighted formulas produce wildly different scores for the canonical test fixtures (`session_buddy` itself, `mahavishnu` itself) — i.e., a category that scored ≥80 before scoring <40 after — stop and verify the formula constants before continuing. Do not chase the test by re-tuning constants.
+If a CI failure shows that the severity-weighted formulas produce wildly different scores for the canonical test fixtures (`session_buddy` itself, `mahavishnu` itself) — i.e., a category that scored ≥80 before scoring \<40 after — stop and verify the formula constants before continuing. Do not chase the test by re-tuning constants.
 
 ## Wire-up contract (per Bodai `docs/plans/TEMPLATE.md`)
 
