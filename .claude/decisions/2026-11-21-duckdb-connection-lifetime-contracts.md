@@ -3,7 +3,7 @@ status: active
 role: canonical
 date: 2026-11-21
 last_reviewed: 2026-11-21
-topic: duckdb-connection-lifetime-contracts
+topic: architecture
 ---
 
 # DuckDB Connection Lifetime Contracts

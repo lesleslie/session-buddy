@@ -33,20 +33,6 @@ from typing import Any, TypeVar
 from prometheus_client import Counter, Gauge, Histogram, generate_latest
 from prometheus_client.registry import CollectorRegistry
 
-try:
-    from prometheus_client.exposition import (
-        choose_formatter,  # ty: ignore[import-not-found]
-    )
-except ImportError:
-    # prometheus_client < 0.20.0
-    from prometheus_client.exposition import (
-        CONTENT_TYPE_LATEST,
-    )
-
-    def choose_formatter(_: str) -> tuple[str, bytes]:
-        """Compatibility wrapper for older prometheus_client versions."""
-        return CONTENT_TYPE_LATEST, generate_latest()
-
 
 def get_metrics_logger() -> logging.Logger:
     """Get the metrics logger instance.

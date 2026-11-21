@@ -5,7 +5,7 @@ date: 2026-11-16
 last_reviewed: 2026-11-16
 superseded_by:
 blocks_on: []
-topic: testing
+topic: testing-infrastructure
 ---
 
 # Session-Buddy Test Drift Audit

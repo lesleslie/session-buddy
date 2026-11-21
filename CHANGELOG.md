@@ -9,6 +9,34 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.39.1] - 2026-11-21
+
+### Changed
+
+- docs: Format this repository's markdown for the first time
+- Fix/mermaid-guard-policy -> main
+- Fix/mermaid-guard-required -> main
+- Fix/mermaid-jsdom-guard-test -> main
+- Fix/mermaid-jsdom-lockfile-pin -> main
+- Fix/untrack-testmon-cache -> main
+
+### Fixed
+
+- tests: Let the mock worker accept the backend argument
+- Update the pool tool tests for the 2026-09 pool API change
+
+### Documentation
+
+- embeddings: Correct the fleet-width decision to 1024 / 3-large
+- plans: Record the test drift audit as a follow-up
+
+### Internal
+
+- coverage: Replace the 2.45% no-op floor with a real one
+- docs: Make the plan-index script a wrapper over the one renderer
+- pytest: Name the async fixture loop scope
+- session-buddy: Record why the token-overlap query is not injectable
+
 ## [0.39.0] - 2026-11-15
 
 ### Changed

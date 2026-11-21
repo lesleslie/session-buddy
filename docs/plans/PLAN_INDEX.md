@@ -15,11 +15,11 @@ _Regenerated 2026-11-21 by `crackerjack.tools.plan_index_sync` (phase)._
 | [`docs/plans/2026-10-29-embedding-dimension-migration.md`](2026-10-29-embedding-dimension-migration.md) | 2026-10-29 | `shipped` | `implementation` | `embeddings` | Embedding Dimension Migration — 2026-10-29 |
 | [`docs/plans/2026-10-29-openai-embedding-provider-chain.md`](2026-10-29-openai-embedding-provider-chain.md) | 2026-10-29 | `complete` | `implementation` | `embeddings` | OpenAI Embedding Provider Chain — 2026-10-29 |
 | [`docs/plans/2026-10-29-reflection-delete-tool.md`](2026-10-29-reflection-delete-tool.md) | 2026-10-29 | `active` | `implementation` | `memory-architecture` | Per-Reflection Delete Tool |
-| [`docs/plans/2026-10-30-xdg-data-directory-migration.md`](2026-10-30-xdg-data-directory-migration.md) | 2026-10-30 | `shipped` | `implementation` | `data-directory` | XDG Data Directory Migration — 2026-10-30 |
+| [`docs/plans/2026-10-30-xdg-data-directory-migration.md`](2026-10-30-xdg-data-directory-migration.md) | 2026-10-30 | `shipped` | `implementation` | `storage-consolidation` | XDG Data Directory Migration — 2026-10-30 |
 | [`docs/plans/2026-11-06-conversation-transcript-ingestion.md`](2026-11-06-conversation-transcript-ingestion.md) | 2026-11-06 | `draft` | `implementation` | `memory-architecture` | Conversation Transcript Ingestion Implementation Plan |
 | [`docs/plans/2026-11-06-fleet-embedding-width-768.md`](2026-11-06-fleet-embedding-width-768.md) | 2026-11-06 | `draft` | `implementation` | `embeddings` | Fleet Embedding Width 768 Implementation Plan |
 | [`docs/plans/2026-11-07-task-metadata-single-store.md`](2026-11-07-task-metadata-single-store.md) | 2026-11-07 | `active` | `implementation` | `memory-architecture` | Task Metadata Single-Store Implementation Plan |
-| [`docs/plans/2026-11-16-session-buddy-test-drift-audit.md`](2026-11-16-session-buddy-test-drift-audit.md) | 2026-11-16 | `draft` | `implementation` | `testing` | Session-Buddy Test Drift Audit |
+| [`docs/plans/2026-11-16-session-buddy-test-drift-audit.md`](2026-11-16-session-buddy-test-drift-audit.md) | 2026-11-16 | `draft` | `implementation` | `testing-infrastructure` | Session-Buddy Test Drift Audit |
 
 ### Docs: specs
 
@@ -35,8 +35,8 @@ _Regenerated 2026-11-21 by `crackerjack.tools.plan_index_sync` (phase)._
 | Path | Date | Status | Role | Topic | Title |
 |---|---|---|---|---|---|
 | [`.claude/decisions/2026-09-26-launcher-server-subcommand.md`](../../.claude/decisions/2026-09-26-launcher-server-subcommand.md) | 2026-09-26 | `active` | `implementation` | `mcp-design` | Session-Buddy `server start` Launcher Migration Discovery |
-| [`.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md`](../../.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md) | 2026-11-21 | `active` | `canonical` | `duckdb-connection-lifetime-contracts` | DuckDB Connection Lifetime Contracts |
-| [`.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md`](../../.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md) | 2026-11-21 | `active` | `canonical` | `fastmcp-import-guard` | FastMCP Import Guard — Governed Symbols Only |
+| [`.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md`](../../.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md) | 2026-11-21 | `active` | `canonical` | `architecture` | DuckDB Connection Lifetime Contracts |
+| [`.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md`](../../.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md) | 2026-11-21 | `active` | `canonical` | `mcp-design` | FastMCP Import Guard — Governed Symbols Only |
 | [`.claude/decisions/README.md`](../../.claude/decisions/README.md) | 2026-08-24 | `active` | `canonical` | `decision-index` | Decisions Index |
 | [`.claude/decisions/cross-repo-work-vs-eventbridge.md`](../../.claude/decisions/cross-repo-work-vs-eventbridge.md) | 2026-08-10 | `active` | `canonical` | `observability` | Cross-Repo Work (`cross_repo_work_v2`) vs EventBridge |
 | [`.claude/decisions/deployability-discipline.md`](../../.claude/decisions/deployability-discipline.md) | 2026-09-26 | `active` | `canonical` | `deployability-discipline` | deployability discipline |

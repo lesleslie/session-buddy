@@ -5,7 +5,7 @@ date: 2026-10-30
 last_reviewed: 2026-10-30
 superseded_by:
 blocks_on: []
-topic: data-directory
+topic: storage-consolidation
 title: "XDG Data Directory Migration — 2026-10-30"
 ---
 
