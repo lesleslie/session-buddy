@@ -2489,5 +2489,97 @@ class TestKnowledgeGraphRealDuckDB:
             kg.close()
 
 
+class ParserException(Exception):
+    """Stand-in for duckdb's ``ParserException``.
+
+    The production code matches on ``type(e).__name__``, so the NAME is
+    load-bearing -- a differently-named class would not exercise the
+    branch it is here to exercise.
+    """
+
+
+class TestPropertyGraphFallbackDiscrimination:
+    """The DuckPGQ fallback must fire only for a MISSING grammar.
+
+    DuckDB reports the absent property-graph grammar as a parse error at
+    the word PROPERTY. A parse error at any OTHER token means the
+    statement itself is wrong -- and swallowing it would hide a real DDL
+    defect behind a silent downgrade to non-DuckPGQ mode.
+    """
+
+    @staticmethod
+    def _missing_grammar_message() -> str:
+        """The message DuckDB 2.0.0 actually produces for this case."""
+        return (
+            'Parser Error: syntax error at or near "PROPERTY"\n\n'
+            "LINE 1: CREATE PROPERTY GRAPH kg_graph DEFAULT (SELECT 1)\n"
+            "               ^^^^^^^^"
+        )
+
+    def test_helper_matches_only_the_property_token(self) -> None:
+        """The signature is the token the parser choked on."""
+        from session_buddy.knowledge_graph_db import (
+            _is_missing_property_graph_grammar,
+        )
+
+        assert _is_missing_property_graph_grammar(self._missing_grammar_message())
+        # A parse error at a different token is a different defect.
+        assert not _is_missing_property_graph_grammar(
+            'Parser Error: syntax error at or near "kg_entities"'
+        )
+        # A binder error is not a parse error at all.
+        assert not _is_missing_property_graph_grammar(
+            "Binder Error: Table kg_entities does not exist"
+        )
+
+    @pytest.mark.unit
+    async def test_malformed_property_graph_is_not_swallowed(self) -> None:
+        """A malformed CREATE PROPERTY GRAPH must propagate, not downgrade."""
+        from session_buddy.knowledge_graph_db import KnowledgeGraphDatabase
+
+        kg = KnowledgeGraphDatabase()
+        kg.conn = MagicMock()
+        # Fail ONLY the property-graph statement: every other execute has
+        # to succeed, or the exception escapes from the table creation
+        # and the test would pass for the wrong reason.
+        kg.conn.execute.side_effect = self._fail_property_graph_with(
+            'Parser Error: syntax error at or near "kg_entities"'
+        )
+        kg._duckpgq_installed = True
+
+        with pytest.raises(ParserException):
+            await kg._create_schema()
+
+        # The downgrade must NOT have happened -- the error is real.
+        assert kg._duckpgq_installed is True
+
+    @pytest.mark.unit
+    async def test_missing_grammar_downgrades_instead_of_raising(self) -> None:
+        """The absent grammar is a missing feature, so it downgrades."""
+        from session_buddy.knowledge_graph_db import KnowledgeGraphDatabase
+
+        kg = KnowledgeGraphDatabase()
+        kg.conn = MagicMock()
+        kg.conn.execute.side_effect = self._fail_property_graph_with(
+            self._missing_grammar_message()
+        )
+        kg._duckpgq_installed = True
+
+        await kg._create_schema()
+
+        assert kg._duckpgq_installed is False
+
+    @staticmethod
+    def _fail_property_graph_with(message: str) -> Any:
+        """Build an ``execute`` side effect that fails only the graph DDL."""
+
+        def _execute(sql: str, *args: Any, **kwargs: Any) -> Any:
+            if "PROPERTY GRAPH" in sql:
+                raise ParserException(message)
+            return MagicMock()
+
+        return _execute
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

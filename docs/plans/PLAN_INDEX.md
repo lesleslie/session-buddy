@@ -1,6 +1,6 @@
 # Plan Index
 
-_Regenerated 2026-11-20 by `crackerjack.tools.plan_index_sync` (phase)._
+_Regenerated 2026-11-21 by `crackerjack.tools.plan_index_sync` (phase)._
 
 ### Docs: adr
 
@@ -35,6 +35,8 @@ _Regenerated 2026-11-20 by `crackerjack.tools.plan_index_sync` (phase)._
 | Path | Date | Status | Role | Topic | Title |
 |---|---|---|---|---|---|
 | [`.claude/decisions/2026-09-26-launcher-server-subcommand.md`](../../.claude/decisions/2026-09-26-launcher-server-subcommand.md) | 2026-09-26 | `active` | `implementation` | `mcp-design` | Session-Buddy `server start` Launcher Migration Discovery |
+| [`.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md`](../../.claude/decisions/2026-11-21-duckdb-connection-lifetime-contracts.md) | 2026-11-21 | `active` | `canonical` | `duckdb-connection-lifetime-contracts` | DuckDB Connection Lifetime Contracts |
+| [`.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md`](../../.claude/decisions/2026-11-21-fastmcp-import-guard-governed-symbols.md) | 2026-11-21 | `active` | `canonical` | `fastmcp-import-guard` | FastMCP Import Guard — Governed Symbols Only |
 | [`.claude/decisions/README.md`](../../.claude/decisions/README.md) | 2026-08-24 | `active` | `canonical` | `decision-index` | Decisions Index |
 | [`.claude/decisions/cross-repo-work-vs-eventbridge.md`](../../.claude/decisions/cross-repo-work-vs-eventbridge.md) | 2026-08-10 | `active` | `canonical` | `observability` | Cross-Repo Work (`cross_repo_work_v2`) vs EventBridge |
 | [`.claude/decisions/deployability-discipline.md`](../../.claude/decisions/deployability-discipline.md) | 2026-09-26 | `active` | `canonical` | `deployability-discipline` | deployability discipline |
@@ -49,9 +51,9 @@ _Regenerated 2026-11-20 by `crackerjack.tools.plan_index_sync` (phase)._
 
 | Role \\ Lifecycle | draft | active | partial | shipped | complete | Total |
 |---|---|---|---|---|---|---|
-| `canonical` | 4 | 3 | · | · | · | **7** |
+| `canonical` | 4 | 5 | · | · | · | **9** |
 | `implementation` | 3 | 3 | · | 2 | 1 | **9** |
 | `umbrella` | · | · | · | · | · | **0** |
 | `historical` | · | · | · | · | · | **0** |
 | `superseded` | · | · | · | · | · | **0** |
-| **Total** | **7** | **6** | **·** | **2** | **1** | **16** |
+| **Total** | **7** | **8** | **·** | **2** | **1** | **18** |

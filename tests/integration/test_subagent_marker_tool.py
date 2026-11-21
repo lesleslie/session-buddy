@@ -48,7 +48,7 @@ sys.modules["mcp_common.canonical_schemas._validators"] = _VALIDATORS_STUB
 
 def _build_app() -> Any:
     """Build a fresh FastMCP app with the subagent_marker tools registered."""
-    from fastmcp import FastMCP
+    from mcp_common.fastmcp import FastMCP
 
     # Re-install the stub at call time — pytest's collection may have
     # imported sibling modules that wiped our pre-stub from sys.modules.

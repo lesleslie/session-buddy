@@ -53,7 +53,7 @@ class MermaidValidationError:
     def relpath(self) -> str:
         try:
             return str(self.file.resolve().relative_to(Path.cwd().resolve()))
-        except ValueError:
+        except ValueError, OSError:
             return str(self.file)
 
 
@@ -84,7 +84,11 @@ def iter_markdown_files(
     skip_dirs: tuple[str, ...] = DEFAULT_SKIP_DIRS,
 ) -> list[Path]:
     """Return all `.md` files under `root`, skipping default noisiness."""
-    root = root.resolve()
+    try:
+        root = root.resolve()
+    except OSError:
+        # A relative root cannot be resolved when the cwd has been deleted.
+        return []
     out: list[Path] = []
     for path in root.rglob("*.md"):
         if any(part in skip_dirs for part in path.parts):
@@ -436,7 +440,11 @@ def find_broken_mermaid_blocks(
     """
     if paths is None:
         if root is None:
-            root = Path.cwd()
+            try:
+                root = Path.cwd()
+            except OSError:
+                # The cwd has been deleted; there is nothing to scan.
+                return []
         paths = iter_markdown_files(root)
     all_blocks: list[MermaidBlock] = []
     for path in paths:

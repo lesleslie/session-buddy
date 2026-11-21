@@ -195,9 +195,6 @@ async def store_conversation(
     # Encode content for database
     db_content = _encode_text_for_db(content)
 
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
-
     # Insert into database
     #
     # There is no ``conversation_ulid`` column to consider: migration V6
@@ -209,6 +206,13 @@ async def store_conversation(
     # DEFAULT, so it has to be supplied. The adapter writes the same
     # fallback value for it.
     def _store() -> None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent writes share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -291,9 +295,6 @@ async def store_reflection(
 
     tags_list = tags or []
 
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
-
     # Insert into database
     #
     # There is no ``reflection_ulid`` column to consider: migration V6
@@ -306,6 +307,13 @@ async def store_reflection(
     # fallback value for it, and ``MIGRATION_SQL`` backfills migrated rows
     # with it too.
     def _store() -> None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent writes share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -359,10 +367,15 @@ async def get_conversation(
         >>> if conv:
         ...     print(conv["content"])
     """
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
 
     def _get() -> dict[str, Any] | None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent reads share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -420,10 +433,15 @@ async def get_reflection(
         >>> refl = await get_reflection(db, "0198f0a1b2c3d4e5f60718293a4b5c6d")
 
     """
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
 
     def _get() -> dict[str, Any] | None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent reads share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -504,11 +522,15 @@ async def store_code_graph(
     # Serialize metadata
     metadata_json = _serialize_metadata(metadata or {})
 
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
-
     # Insert into database
     def _store() -> None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent writes share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         conn.execute(
             """
             INSERT OR REPLACE INTO code_graphs
@@ -557,10 +579,14 @@ async def get_code_graph(
     """
     import json
 
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
-
     def _get() -> dict[str, Any] | None:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent reads share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         result = conn.execute(
             """
             SELECT repo_path, commit_hash, nodes_count, graph_data, metadata
@@ -608,10 +634,15 @@ async def list_code_graphs(
     Returns:
         Dict with list of code graphs
     """
-    # Get connection if db is ReflectionDatabase instance
-    conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
 
     def _query() -> list[dict[str, Any]]:
+        # Resolve the connection INSIDE the worker thread: a DuckDB
+        # connection is not thread-safe, and ReflectionDatabase hands out
+        # one connection per thread (ReflectionDatabase._get_conn).
+        # Resolving it on the calling thread and using it from the
+        # executor made concurrent reads share one connection, which the
+        # DuckDB client refuses ("connection is busy with another call").
+        conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
         if repo_path:
             result = conn.execute(
                 """

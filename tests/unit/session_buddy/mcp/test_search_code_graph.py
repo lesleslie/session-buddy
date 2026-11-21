@@ -14,6 +14,33 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
+# ``initialize_schema()`` creates only the V2 schema
+# (``session_buddy/memory/schema_v2.py``); ``code_graphs`` was retired from the
+# V1 reflection schema on 2026-10-04 and is therefore not created by it. The
+# code-graph subsystem still reads/writes this table
+# (``session_buddy/mcp/tools/code_graph.py:143``,
+# ``session_buddy/reflection/storage.py:514``), so the test has to create it.
+# Column shape matches the canonical DDL used by
+# ``tests/integration/test_uuid7_consolidation.py:726-730``.
+_CODE_GRAPHS_DDL = """
+CREATE TABLE IF NOT EXISTS code_graphs (
+    id TEXT PRIMARY KEY,
+    repo_path TEXT NOT NULL,
+    commit_hash TEXT NOT NULL,
+    indexed_at TIMESTAMP NOT NULL,
+    nodes_count INTEGER NOT NULL DEFAULT 0,
+    graph_data TEXT
+)
+"""
+
+
+def _init_code_graph_db(conn) -> None:
+    """Create the V2 schema plus the legacy ``code_graphs`` table."""
+    from session_buddy.reflection.schema import initialize_schema
+
+    initialize_schema(conn)
+    conn.execute(_CODE_GRAPHS_DDL)
+
 
 def _hit(
     repo_path: str = "/path/to/repo",
@@ -123,13 +150,12 @@ def test_search_code_graph_returns_up_to_50_hits_against_real_db() -> None:
     import duckdb
 
     from session_buddy.mcp.tools.code_graph import search_code_graph
-    from session_buddy.reflection.schema import initialize_schema
 
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "code_graph.duckdb"
         conn = duckdb.connect(str(db_path))
         try:
-            initialize_schema(conn)
+            _init_code_graph_db(conn)
             for i in range(60):
                 conn.execute(
                     """
@@ -221,13 +247,12 @@ def test_search_via_sql_extracts_real_symbol_from_graph_data() -> None:
     import duckdb
 
     from session_buddy.mcp.tools.code_graph import _search_via_sql
-    from session_buddy.reflection.schema import initialize_schema
 
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "code_graph.duckdb"
         conn = duckdb.connect(str(db_path))
         try:
-            initialize_schema(conn)
+            _init_code_graph_db(conn)
             conn.execute(
                 """
                 INSERT INTO code_graphs
@@ -280,13 +305,12 @@ def test_search_via_sql_falls_back_to_commit_hash_when_nodes_empty() -> None:
     import duckdb
 
     from session_buddy.mcp.tools.code_graph import _search_via_sql
-    from session_buddy.reflection.schema import initialize_schema
 
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "code_graph.duckdb"
         conn = duckdb.connect(str(db_path))
         try:
-            initialize_schema(conn)
+            _init_code_graph_db(conn)
             conn.execute(
                 """
                 INSERT INTO code_graphs

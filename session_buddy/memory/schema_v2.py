@@ -357,11 +357,12 @@ CREATE INDEX IF NOT EXISTS idx_distilled_last_reinforced ON distilled_skills(las
 #
 # ``session_windows`` is the new canonical conversation-identity table.
 # ``conversations_v2`` is the Memori-style memory-entry table (one row per
-# stored memory, id = memory entry ULID).  Prior v2.0 work conflated these
+# stored memory, id = memory entry id).  Prior v2.0 work conflated these
 # two meanings: Task 2 of the 2026-08-05 plan splits them so the
-# ``conversation_id`` returned by ``_start_impl`` is a 26-char Crockford
-# ULID stored in ``session_windows.id``, while individual memory entries
-# stay in ``conversations_v2`` with their own ULIDs.
+# ``conversation_id`` returned by ``_start_impl`` is a UUIDv7 in 32-char
+# lowercase hex form stored in ``session_windows.id``, while individual
+# memory entries stay in ``conversations_v2`` with their own ids.  (Both
+# were 26-char Crockford ULIDs before the 2026-10-11 uuid7 consolidation.)
 #
 # DuckDB does not support FOREIGN KEY constraints that reference another
 # table from an ALTER, and we don't need CASCADE; referential integrity on
@@ -370,7 +371,7 @@ CREATE INDEX IF NOT EXISTS idx_distilled_last_reinforced ON distilled_skills(las
 # ``SELECT 1 FROM session_windows WHERE id = ?`` probe before INSERT.
 CROSS_REPO_CHECKPOINT_V2_1_DDL = """
 CREATE TABLE IF NOT EXISTS session_windows (
-    id              TEXT PRIMARY KEY,                -- 26-char Crockford ULID
+    id              TEXT PRIMARY KEY,                -- UUIDv7 hex (32 chars)
     working_directory TEXT NOT NULL,
     project         TEXT,
     started_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),

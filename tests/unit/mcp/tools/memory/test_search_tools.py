@@ -558,13 +558,13 @@ class TestExtractMentionedFiles:
 class TestFormatConceptResults:
     async def test_empty_results(self) -> None:
         out = await _format_concept_results("async", [], True)
-        assert "No conversations found" in out
+        assert "No results found" in out
         assert "async" in out
 
     async def test_with_files(self) -> None:
         results = [{"content": "async discussion", "similarity": 0.85}]
         out = await _format_concept_results("async", results, True)
-        assert "1 conversations" in out
+        assert "**1 results**" in out
         assert "async discussion" in out
 
     async def test_without_files(self) -> None:

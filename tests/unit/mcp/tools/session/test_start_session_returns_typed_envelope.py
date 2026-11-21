@@ -3,8 +3,10 @@
 Task 1.5 of the 2026-08-05 cross-repo-checkpoint-accounting plan:
 
 - ``_start_impl`` must return ``tuple[str, str]`` — ``(prose, conversation_id)``.
-  The ``conversation_id`` is a 26-char Crockford ULID persisted to the
-  ``session_windows.id`` column.
+  The ``conversation_id`` is a UUIDv7 in 32-char lowercase hex form
+  (``uuid.uuid7().hex``, Python 3.14 stdlib), persisted to the
+  ``session_windows.id`` column. It was a 26-char Crockford ULID before the
+  2026-10-11 uuid7 consolidation.
 - The ``start_session_tool`` wrapper (re-exported from
   ``session_buddy.tools.session_tools``) keeps returning ``str`` so existing
   callers do not break.
@@ -41,6 +43,7 @@ that. Documented here to keep the brief's verification step honest.
 from __future__ import annotations
 
 import re
+import uuid
 
 import duckdb
 import pytest
@@ -49,7 +52,10 @@ from session_buddy.mcp.tools.session.session_tools import _start_impl
 from session_buddy.tools.session_tools import start_session_tool
 
 
-ULID_RE = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$", re.IGNORECASE)
+#: ``session_buddy/core/session_manager.py`` mints the conversation id with
+#: ``uuid.uuid7().hex`` (Python 3.14 stdlib) -- 32 lowercase hex chars.
+#: It was a 26-char Crockford ULID before the 2026-10-11 uuid7 consolidation.
+UUID7_HEX_RE = re.compile(r"^[0-9a-f]{32}$")
 
 # Honesty note for the verification step (see module docstring): the env var
 # that the actual code reads is ONEIRIC_MCP_DATABASE_PATH, not
@@ -64,8 +70,13 @@ async def session_windows_setup(tmp_path):
     """Create the ``session_windows`` table in the test's reflection DB.
 
     Tests rely on the autouse ``isolated_test_db_path`` fixture from
-    :mod:`tests.conftest` to redirect ``get_settings().database_path`` to
-    ``tmp_path / session-buddy-data / reflection.duckdb``. This fixture
+    :mod:`tests.conftest` to redirect the reflection database to
+    ``tmp_path / session-buddy-data / reflection.duckdb``. That fixture
+    sets the **nested** ``database.path`` field on the settings singleton
+    (Phase 5 shape), so the path is read through the canonical
+    :func:`session_buddy.settings.get_database_path` resolver rather than
+    a flat ``get_settings().database_path`` attribute -- the flat
+    attribute does not exist on ``SessionBuddySettings``. This fixture
     creates the ``session_windows`` table on that same file so the
     ``initialize_session`` path can INSERT into it.
 
@@ -77,9 +88,9 @@ async def session_windows_setup(tmp_path):
     INSERT can succeed. Without this, the adapter singleton is created
     lazily and not ``initialize()``-ed by the time ``_start_impl`` runs.
     """
-    from session_buddy.settings import get_settings
+    from session_buddy.settings import get_database_path
 
-    db_path = get_settings().database_path
+    db_path = get_database_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = duckdb.connect(str(db_path))
     conn.execute(
@@ -116,10 +127,13 @@ async def test_start_impl_returns_parseable_conversation_id(
     monkeypatch,
     session_windows_setup,
 ) -> None:
-    """``_start_impl`` must return ``(prose, conversation_id)`` and the ULID is canonical."""
+    """``_start_impl`` must return ``(prose, conversation_id)`` and the id is a canonical UUIDv7."""
     prose, conversation_id = await _start_impl(working_directory=str(tmp_path))
-    assert ULID_RE.match(conversation_id), (
-        f"conversation_id {conversation_id!r} is not a 26-char Crockford ULID"
+    assert UUID7_HEX_RE.match(conversation_id), (
+        f"conversation_id {conversation_id!r} is not a 32-char lowercase UUIDv7 hex"
+    )
+    assert uuid.UUID(conversation_id).version == 7, (
+        f"conversation_id {conversation_id!r} is not a version-7 UUID"
     )
     # Sanity: prose is a non-empty string (the existing contract is preserved).
     assert isinstance(prose, str)

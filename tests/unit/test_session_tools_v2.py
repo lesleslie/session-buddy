@@ -13,6 +13,7 @@ import asyncio
 import os
 import shutil
 import tempfile
+import uuid
 from contextlib import suppress
 from datetime import datetime, UTC
 from pathlib import Path
@@ -472,9 +473,12 @@ class TestStartImpl:
         2026-08-05 cross-repo-checkpoint-accounting plan, Task 1.5:
         ``_start_impl`` now returns ``(prose, conversation_id)``. The
         prose is still a ``str``; the second element is the
-        ``session_windows`` ULID (a 26-char Crockford string in this
-        success path because the test mock returns a dict without
-        ``conversation_id`` — defaults to ``None``).
+        ``session_windows`` id, passed through from the manager
+        unchanged. The mock returns a fixed UUIDv7 in 32-char lowercase
+        hex form so the assertion pins that shape — the value
+        production actually mints (``uuid.uuid7().hex``). It was a
+        26-char Crockford ULID before the 2026-10-11 uuid7
+        consolidation.
         """
         with (
             patch.object(
@@ -503,7 +507,7 @@ class TestStartImpl:
                         "has_tests": False,
                         "has_docs": False,
                     },
-                    "conversation_id": "01ABCD2345EFGHJ6789KLMNPQ",
+                    "conversation_id": "0198f0a1b2c37d5e8f60718293a4b5c6",
                 },
             ),
             patch.object(
@@ -518,7 +522,12 @@ class TestStartImpl:
         ):
             prose, conversation_id = await session_tools._start_impl("/test/dir")
             assert isinstance(prose, str)
-            assert conversation_id == "01ABCD2345EFGHJ6789KLMNPQ"
+            assert conversation_id == "0198f0a1b2c37d5e8f60718293a4b5c6"
+            # The id shape is part of the contract, not just the
+            # pass-through: 32 lowercase hex chars carrying the UUIDv7
+            # version nibble. A 26-char Crockford ULID would not parse.
+            assert len(conversation_id) == 32
+            assert uuid.UUID(conversation_id).version == 7
 
     @pytest.mark.asyncio
     async def test_start_impl_failure(self, mock_session_lifecycle_manager):

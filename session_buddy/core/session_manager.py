@@ -17,7 +17,10 @@ from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-# Use ULID generator for reliable ID generation
+# UUIDv7 (Python 3.14 stdlib) for reliable, time-ordered ID generation.
+# The id is the 32-char lowercase hex form -- ``uuid7().hex`` -- not the
+# 26-char Crockford ULID this codebase used before the 2026-10-11 uuid7
+# consolidation.
 from uuid import uuid7
 
 from session_buddy.core.hooks import HooksManager
@@ -154,7 +157,8 @@ class SessionLifecycleManager:
         self.current_project: str | None = (
             None  # CRITICAL: Initialize current project tracking
         )
-        # Conversation-window ULID minted in ``initialize_session`` (Task 2).
+        # Conversation-window id (UUIDv7 hex) minted in ``initialize_session``
+        # (Task 2).
         # ``None`` until that runs and until the ``session_windows`` INSERT
         # has succeeded — downstream consumers (Task 11b's HandoffLink
         # wiring) treat ``None`` as the no-work sentinel. Mirrors the G6
@@ -1202,8 +1206,8 @@ class SessionLifecycleManager:
         """Initialize a new session with comprehensive setup.
 
         Returns a dict with the standard session metadata plus a
-        ``conversation_id`` key (a 26-char Crockford ULID). The ULID is
-        also INSERT-ed into the ``session_windows`` table owned by the
+        ``conversation_id`` key (a UUIDv7 in 32-char lowercase hex form).
+        The id is also INSERT-ed into the ``session_windows`` table owned by the
         reflection DB (Task 2 of the 2026-08-05 plan). If the INSERT
         fails (typically because the table has not yet been created —
         Task 2 is still pending, or the DB is unavailable), ``conversation_id``
@@ -1224,7 +1228,7 @@ class SessionLifecycleManager:
             # Get previous session info
             previous_session_info = await self._get_previous_session_info(current_dir)
 
-            # Generate the conversation-window ULID and persist it to
+            # Generate the conversation-window id (UUIDv7 hex) and persist it to
             # ``session_windows``. Task 2 adds the table; until then
             # the INSERT is expected to fail and the WARNING below is
             # the canonical signal that the G6 sentinel was honored.

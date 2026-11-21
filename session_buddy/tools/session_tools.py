@@ -52,8 +52,9 @@ async def start_session_tool(
     Unpacks the typed envelope from ``_start_impl`` and discards the
     ``conversation_id`` so existing callers that only consume prose
     (the FastMCP wrapper, hook scripts, etc.) see no signature change.
-    The conversation_id ULID is threaded through to consumers that need
-    it via Task 8's CrossRepoPusher path.
+    The conversation_id (a UUIDv7 in 32-char lowercase hex form) is
+    threaded through to consumers that need it via Task 8's
+    CrossRepoPusher path.
     """
     prose, _conversation_id = await _start_impl(working_directory)
     return prose

@@ -7,11 +7,15 @@ instead of the mocked version from tests/conftest.py.
 from __future__ import annotations
 
 import hashlib
+import os
 
+from pathlib import Path
 from unittest.mock import patch, Mock, MagicMock
 import pytest
 
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _deterministic_embedding(text: str) -> list[float]:
@@ -61,6 +65,35 @@ def _deterministic_embedding(text: str) -> list[float]:
             sign = 1.0 if digest[(i + 16) % 32] % 2 == 0 else -1.0
             vec[offset] += sign * float(count)
     return vec
+
+
+@pytest.fixture(autouse=True)
+def _restore_process_cwd():
+    """Keep the process cwd valid, and at the repo root, across the session.
+
+    ``SessionLifecycleManager._setup_working_directory`` and
+    ``checkpoint_session`` call ``os.chdir()``. When a test points them at a
+    ``tempfile.TemporaryDirectory()`` that is removed on scope exit, the
+    process is left with a cwd that no longer exists -- ``os.getcwd()`` then
+    raises ``FileNotFoundError`` for every later test in the session.
+
+    Snapshot the cwd before each test and restore it afterwards; if the cwd
+    has been deleted, fall back to the repository root.
+    """
+    try:
+        original = Path.cwd()
+    except FileNotFoundError:
+        original = _REPO_ROOT
+    yield
+    try:
+        current = Path.cwd()
+    except FileNotFoundError:
+        current = None
+    if current is None or current != original:
+        try:
+            os.chdir(original)
+        except OSError:
+            os.chdir(_REPO_ROOT)
 
 
 @pytest.fixture(autouse=True)

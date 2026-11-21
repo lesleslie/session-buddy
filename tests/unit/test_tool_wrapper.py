@@ -8,6 +8,41 @@ from typing import Any, Awaitable, cast
 
 import pytest
 
+_STUBBED_MODULE_NAMES = (
+    "session_buddy",
+    "session_buddy.utils",
+    "session_buddy.utils.error_management",
+    "session_buddy.utils.database_tools",
+    "session_buddy.utils.messages",
+    "session_buddy.utils.tool_wrapper",
+)
+
+
+def _snapshot_stubbed_modules() -> dict[str, types.ModuleType | None]:
+    """Capture the sys.modules entries this file's loader replaces.
+
+    A missing canonical module is imported for real first, so the captured
+    object is the very one production code binds to. Restoring a later
+    re-import would hand out fresh class objects and split identities
+    across the suite (a second ``ValidationError``).
+    """
+    for name in _STUBBED_MODULE_NAMES:
+        if name not in sys.modules:
+            try:
+                importlib.import_module(name)
+            except Exception:
+                continue
+    return {name: sys.modules.get(name) for name in _STUBBED_MODULE_NAMES}
+
+
+def _restore_stubbed_modules(saved: dict[str, types.ModuleType | None]) -> None:
+    """Put the captured entries back (or remove the stubs again)."""
+    for name, original in saved.items():
+        if original is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = original
+
 
 def _load_tool_wrapper_module():
     repo_root = Path(__file__).resolve().parents[2]
@@ -125,7 +160,9 @@ def _load_tool_wrapper_module():
     return module, error_management
 
 
+_saved_modules = _snapshot_stubbed_modules()
 tw, error_management = _load_tool_wrapper_module()
+_restore_stubbed_modules(_saved_modules)
 DatabaseUnavailableError = error_management.DatabaseUnavailableError
 ValidationError = error_management.ValidationError
 
@@ -143,10 +180,14 @@ def _reinstall_tool_wrapper_mocks():
     again, not the real ones from disk.
     """
     global tw, error_management, DatabaseUnavailableError, ValidationError
+    saved = _snapshot_stubbed_modules()
     tw, error_management = _load_tool_wrapper_module()
     DatabaseUnavailableError = error_management.DatabaseUnavailableError
     ValidationError = error_management.ValidationError
-    yield
+    try:
+        yield
+    finally:
+        _restore_stubbed_modules(saved)
 
 
 class FakeDB:

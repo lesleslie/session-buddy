@@ -435,7 +435,8 @@ def _add_session_health_insights(insights: list[str], quality_score: float) -> N
 
 def _add_current_session_context(summary: dict[str, Any]) -> None:
     """Add current session context to summary."""
-    current_dir = Path(os.environ.get("PWD", Path.cwd()))
+    pwd = os.environ.get("PWD")
+    current_dir = Path(pwd) if pwd else Path.cwd()
     if (current_dir / "session_buddy").exists():
         summary["key_topics"].append("session-mgmt-mcp development")
 

@@ -519,10 +519,27 @@ def test_create_exporter_returns_started_instance() -> None:
 
 @pytest.mark.unit
 def test_create_exporter_uses_default_port() -> None:
-    exporter = create_exporter()
+    # ``create_exporter()`` STARTS the exporter, and 9090 is a
+    # well-known port that a local Prometheus/Grafana stack may already
+    # hold -- starting on it would fail to bind and the test would fail
+    # for an environmental reason rather than a real one. The
+    # "started instance" path is covered by
+    # ``test_create_exporter_returns_started_instance`` above, which
+    # uses a free port.
+    #
+    # So the default is checked the two ways that bind nothing: the
+    # function's own default argument (which is what "uses_default_port"
+    # is actually about -- an unstarted exporter on port 9090 would
+    # still pass if the FUNCTION's default had changed) and the port the
+    # exporter it would construct reports.
+    import inspect
+
+    default_port = inspect.signature(create_exporter).parameters["port"].default
+    assert default_port == 9090
+
+    exporter = PrometheusExporter(port=default_port)
     try:
         assert exporter.port == 9090
-        assert exporter.is_running() is True
     finally:
         exporter._running = False
 

@@ -13,6 +13,8 @@ One file per topic. Each file follows the canonical shape: a brief `## Context`,
 | Topic | Date | Status | File |
 |---|---|---|---|
 | `cross-repo-work-vs-eventbridge` | 2026-08-10 | `active` | [`cross-repo-work-vs-eventbridge.md`](cross-repo-work-vs-eventbridge.md) |
+| `2026-11-21-fastmcp-import-guard-governed-symbols` | 2026-11-21 | `active` | [`2026-11-21-fastmcp-import-guard-governed-symbols.md`](2026-11-21-fastmcp-import-guard-governed-symbols.md) |
+| `2026-11-21-duckdb-connection-lifetime-contracts` | 2026-11-21 | `active` | [`2026-11-21-duckdb-connection-lifetime-contracts.md`](2026-11-21-duckdb-connection-lifetime-contracts.md) |
 
 ## Adding a Decision
 

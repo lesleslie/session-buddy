@@ -93,10 +93,9 @@ class TestCleanupSnapshots:
 
     def test_default_args_use_tempdir_default(self, runner: CliRunner, mock_cleanup_task: MagicMock) -> None:
         """Default invocation uses ``older_than=7`` and the fallback dir."""
-        # ``app`` is a single-command Typer; Typer infers the command when
-        # no positional is supplied (passing ``"cleanup-snapshots"`` here
-        # would be treated as an extra argument).
-        result = runner.invoke(app, [])
+        # ``app`` is a multi-command group (``cleanup-snapshots`` and
+        # ``subagent-marker``), so the sub-command name must be passed explicitly.
+        result = runner.invoke(app, ["cleanup-snapshots"])
         assert result.exit_code == 0
         mock_cleanup_task.assert_called_once()
         positional = mock_cleanup_task.call_args.args
@@ -109,7 +108,7 @@ class TestCleanupSnapshots:
         self, runner: CliRunner, mock_cleanup_task: MagicMock
     ) -> None:
         """``--older-than N`` becomes ``ttl_seconds=N * 86400``."""
-        result = runner.invoke(app, ["--older-than", "1"])
+        result = runner.invoke(app, ["cleanup-snapshots", "--older-than", "1"])
         assert result.exit_code == 0
         assert mock_cleanup_task.call_args.kwargs["ttl_seconds"] == 86400
 
@@ -117,7 +116,9 @@ class TestCleanupSnapshots:
         self, runner: CliRunner, mock_cleanup_task: MagicMock, tmp_path: Path
     ) -> None:
         """``--snapshot-dir`` overrides the default ``/tmp`` snapshot path."""
-        result = runner.invoke(app, ["--snapshot-dir", str(tmp_path)])
+        result = runner.invoke(
+            app, ["cleanup-snapshots", "--snapshot-dir", str(tmp_path)]
+        )
         assert result.exit_code == 0
         passed_dir = mock_cleanup_task.call_args.args[0]
         assert Path(passed_dir) == tmp_path
@@ -125,7 +126,7 @@ class TestCleanupSnapshots:
     def test_echoes_removed_count(self, runner: CliRunner, mock_cleanup_task: MagicMock) -> None:
         """Output line reports the number of snapshots removed."""
         mock_cleanup_task.return_value.cleanup_once = AsyncMock(return_value=3)
-        result = runner.invoke(app, [])
+        result = runner.invoke(app, ["cleanup-snapshots"])
         assert result.exit_code == 0
         assert "removed 3 snapshots" in result.output
 
@@ -134,7 +135,9 @@ class TestCleanupSnapshots:
     ) -> None:
         """The echoed message reflects the resolved snapshot directory."""
         mock_cleanup_task.return_value.cleanup_once = AsyncMock(return_value=0)
-        result = runner.invoke(app, ["--snapshot-dir", str(tmp_path)])
+        result = runner.invoke(
+            app, ["cleanup-snapshots", "--snapshot-dir", str(tmp_path)]
+        )
         assert result.exit_code == 0
         assert str(tmp_path) in result.output
 
@@ -142,13 +145,13 @@ class TestCleanupSnapshots:
         self, runner: CliRunner, mock_cleanup_task: MagicMock
     ) -> None:
         """A clean directory yields ``removed 0 snapshots``."""
-        result = runner.invoke(app, [])
+        result = runner.invoke(app, ["cleanup-snapshots"])
         assert result.exit_code == 0
         assert "removed 0 snapshots" in result.output
 
     def test_help_flag_works(self, runner: CliRunner) -> None:
         """``--help`` shows option metadata for the subcommand."""
-        result = runner.invoke(app, ["--help"])
+        result = runner.invoke(app, ["cleanup-snapshots", "--help"])
         assert result.exit_code == 0
         assert "--older-than" in result.output
         assert "--snapshot-dir" in result.output

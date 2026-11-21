@@ -19,27 +19,37 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
+# ``tests/test_mermaid_renders.py`` loads renderer.py through importlib and
+# injects it into ``sys.modules`` under the canonical dotted name, to skip
+# the heavy ``session_buddy/tools/__init__.py`` MCP shim. That can leave two
+# module objects behind for the same dotted name, and ``mock.patch("...dotted
+# .path")`` resolves through ``getattr`` on the parent package -- so it can
+# land on a different object than the functions imported below. Patching
+# ``renderer_module`` directly removes the ambiguity: the tests always patch
+# the module whose functions they call.
+from session_buddy.tools.mermaid_validator import renderer as renderer_module
 from session_buddy.tools.mermaid_validator.renderer import (
-    DEFAULT_JSDOM_LOCATIONS,
     DEFAULT_MERMAID_PREFIXES,
     DEFAULT_SKIP_DIRS,
     MERMAID_FENCE_RE,
     MermaidBlock,
+    MermaidToolchainUnavailableError,
     MermaidValidationError,
     _build_payload,
     _is_trusted_mermaid_path,
+    _jsdom_lock_entry,
     _parse_results,
+    _require_lockfile_pinned,
     extract_mermaid_blocks,
     find_broken_mermaid_blocks,
     iter_markdown_files,
     print_errors,
     validate_mermaid_blocks,
 )
-
 
 # ---------------------------------------------------------------------------
 # Regex pattern: MERMAID_FENCE_RE
@@ -191,13 +201,12 @@ class TestIterMarkdownFiles:
     def test_empty_dir_returns_empty_list(self, tmp_path: Path) -> None:
         assert iter_markdown_files(tmp_path) == []
 
-    def test_resolves_root(self, tmp_path: Path) -> None:
-        # Pass a relative path; root should still be resolved.
-        cwd = tmp_path
-        (cwd / "x.md").write_text("x")
-        files = iter_markdown_files(Path("."))  # CWD-independent relative
-        # The result depends on CWD; just verify the function tolerates relative input.
-        assert isinstance(files, list)
+    def test_resolves_root(self, tmp_path: Path, monkeypatch) -> None:
+        # A relative root is resolved against the cwd.
+        (tmp_path / "x.md").write_text("x")
+        monkeypatch.chdir(tmp_path)
+        files = iter_markdown_files(Path("."))
+        assert {p.name for p in files} == {"x.md"}
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +363,6 @@ class TestValidateMermaidBlocks:
         ``Path(__file__).parent`` at a directory that does not contain
         the .mjs file.
         """
-        from session_buddy.tools.mermaid_validator import renderer as rmod
 
         # Replace the module so that ``Path(__file__).parent`` resolves to
         # a temp dir without the runner.
@@ -364,15 +372,16 @@ class TestValidateMermaidBlocks:
                 return tmp_path
 
         blocks = [MermaidBlock(file=tmp_path / "a.md", line=1, code="graph TD;")]
-        monkeypatch.setattr(rmod, "Path", FakePath)
+        monkeypatch.setattr(renderer_module, "Path", FakePath)
         with pytest.raises(FileNotFoundError, match="validate_mermaid.mjs"):
             validate_mermaid_blocks(blocks)
 
     def test_raises_when_mermaid_core_missing(self, tmp_path: Path) -> None:
         blocks = [MermaidBlock(file=tmp_path / "a.md", line=1, code="graph TD;")]
         with (
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_mermaid_core",
+            patch.object(
+                renderer_module,
+                "_locate_mermaid_core",
                 return_value=None,
             ),
             pytest.raises(RuntimeError, match="could not find mermaid/dist"),
@@ -383,15 +392,19 @@ class TestValidateMermaidBlocks:
         blocks = [MermaidBlock(file=tmp_path / "a.md", line=1, code="graph TD;")]
         fake_core = Path("/opt/homebrew/lib/node_modules/mermaid/dist/mermaid.core.mjs")
         with (
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_mermaid_core",
+            patch.object(
+                renderer_module,
+                "_locate_mermaid_core",
                 return_value=fake_core,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_jsdom",
+            patch.object(
+                renderer_module,
+                "_locate_jsdom",
                 return_value=None,
             ),
-            pytest.raises(RuntimeError, match="could not find jsdom"),
+            pytest.raises(
+                RuntimeError, match="could not find the lockfile-pinned jsdom"
+            ),
         ):
             validate_mermaid_blocks(blocks)
 
@@ -406,16 +419,19 @@ class TestValidateMermaidBlocks:
             stderr="parse error: line 1",
         )
         with (
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_mermaid_core",
+            patch.object(
+                renderer_module,
+                "_locate_mermaid_core",
                 return_value=fake_core,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_jsdom",
+            patch.object(
+                renderer_module,
+                "_locate_jsdom",
                 return_value=fake_jsdom,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._run_mermaid_subprocess",
+            patch.object(
+                renderer_module,
+                "_run_mermaid_subprocess",
                 return_value=completed,
             ),
             pytest.raises(RuntimeError, match="exited 1"),
@@ -433,16 +449,19 @@ class TestValidateMermaidBlocks:
             stderr="",
         )
         with (
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_mermaid_core",
+            patch.object(
+                renderer_module,
+                "_locate_mermaid_core",
                 return_value=fake_core,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_jsdom",
+            patch.object(
+                renderer_module,
+                "_locate_jsdom",
                 return_value=fake_jsdom,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._run_mermaid_subprocess",
+            patch.object(
+                renderer_module,
+                "_run_mermaid_subprocess",
                 return_value=completed,
             ),
             pytest.raises(RuntimeError, match="invalid JSON"),
@@ -463,16 +482,19 @@ class TestValidateMermaidBlocks:
             args=[], returncode=0, stdout=stdout, stderr=""
         )
         with (
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_mermaid_core",
+            patch.object(
+                renderer_module,
+                "_locate_mermaid_core",
                 return_value=fake_core,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._locate_jsdom",
+            patch.object(
+                renderer_module,
+                "_locate_jsdom",
                 return_value=fake_jsdom,
             ),
-            patch(
-                "session_buddy.tools.mermaid_validator.renderer._run_mermaid_subprocess",
+            patch.object(
+                renderer_module,
+                "_run_mermaid_subprocess",
                 return_value=completed,
             ),
         ):
@@ -490,8 +512,9 @@ class TestFindBrokenMermaidBlocks:
     def test_uses_paths_when_provided(self, tmp_path: Path) -> None:
         md = tmp_path / "doc.md"
         md.write_text("```mermaid\ngraph TD; A-->B;\n```\n")
-        with patch(
-            "session_buddy.tools.mermaid_validator.renderer.validate_mermaid_blocks",
+        with patch.object(
+            renderer_module,
+            "validate_mermaid_blocks",
             return_value=[],
         ) as vmock:
             errors = find_broken_mermaid_blocks(paths=[md])
@@ -501,8 +524,9 @@ class TestFindBrokenMermaidBlocks:
     def test_scans_root_when_no_paths(self, tmp_path: Path) -> None:
         md = tmp_path / "doc.md"
         md.write_text("```mermaid\ngraph TD;\n```\n")
-        with patch(
-            "session_buddy.tools.mermaid_validator.renderer.validate_mermaid_blocks",
+        with patch.object(
+            renderer_module,
+            "validate_mermaid_blocks",
             return_value=[],
         ) as vmock:
             find_broken_mermaid_blocks(root=tmp_path)
@@ -515,8 +539,9 @@ class TestFindBrokenMermaidBlocks:
     def test_scans_cwd_when_neither_provided(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         (tmp_path / "doc.md").write_text("```mermaid\ngraph TD;\n```\n")
-        with patch(
-            "session_buddy.tools.mermaid_validator.renderer.validate_mermaid_blocks",
+        with patch.object(
+            renderer_module,
+            "validate_mermaid_blocks",
             return_value=[],
         ) as vmock:
             find_broken_mermaid_blocks()
@@ -535,9 +560,7 @@ class TestPrintErrors:
         assert "All mermaid blocks parse cleanly" in captured.out
 
     def test_non_empty_prints_red_count(self, capsys: pytest.CaptureFixture) -> None:
-        err = MermaidValidationError(
-            file=Path("/tmp/a.md"), line=1, error="boom"
-        )
+        err = MermaidValidationError(file=Path("/tmp/a.md"), line=1, error="boom")
         print_errors([err])
         captured = capsys.readouterr()
         assert "broken mermaid block" in captured.out
@@ -558,6 +581,106 @@ class TestModuleConstants:
         for prefix in DEFAULT_MERMAID_PREFIXES:
             assert prefix.startswith("/")
 
-    def test_default_jsdom_locations_is_tuple_of_strings(self) -> None:
-        for item in DEFAULT_JSDOM_LOCATIONS:
-            assert isinstance(item, str)
+
+# ---------------------------------------------------------------------------
+# Lockfile-pinned jsdom
+#
+# The guard executes jsdom as code, so the only copy it may run is the
+# one npm installed from the tarball the reviewed ``package-lock.json``
+# pins. The paths it is allowed to search are derived from that lockfile
+# rather than from a list of candidate directories, so there is no
+# ``DEFAULT_JSDOM_LOCATIONS`` to assert on any more.
+#
+# ``tests/test_mermaid_renders.py`` covers the refusal cases end to end
+# (global install, lockfile mismatch, symlinked package dir). The tests
+# here cover the parsing and the two refusal branches that file does not
+# reach: a lockfile that pins no jsdom at all, and an install with no
+# npm record to compare against.
+# ---------------------------------------------------------------------------
+
+
+def _write_lockfile(path: Path, version: str, integrity: str) -> None:
+    """Write a lockfile that pins jsdom at *version* and *integrity*."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "name": "session-buddy-mermaid",
+                "lockfileVersion": 3,
+                "packages": {
+                    "": {"name": "session-buddy-mermaid"},
+                    "node_modules/jsdom": {
+                        "version": version,
+                        "integrity": integrity,
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def _write_install_record(checkout: Path, version: str, integrity: str) -> None:
+    """Write ``node_modules/.package-lock.json`` — npm's record of what it installed."""
+    _write_lockfile(
+        checkout / "node_modules" / ".package-lock.json", version, integrity
+    )
+
+
+class TestJsdomLockEntry:
+    def test_reads_the_pinned_version_and_integrity(self, tmp_path: Path) -> None:
+        lockfile = tmp_path / "package-lock.json"
+        _write_lockfile(lockfile, "24.1.3", "sha512-reviewed")
+        assert _jsdom_lock_entry(lockfile) == ("24.1.3", "sha512-reviewed")
+
+    def test_returns_none_when_jsdom_is_not_pinned(self, tmp_path: Path) -> None:
+        lockfile = tmp_path / "package-lock.json"
+        lockfile.write_text(json.dumps({"packages": {}}), encoding="utf-8")
+        assert _jsdom_lock_entry(lockfile) is None
+
+    def test_returns_none_when_the_integrity_is_missing(self, tmp_path: Path) -> None:
+        """A version with no integrity hash pins no tarball, so it pins nothing."""
+        lockfile = tmp_path / "package-lock.json"
+        lockfile.write_text(
+            json.dumps({"packages": {"node_modules/jsdom": {"version": "24.1.3"}}}),
+            encoding="utf-8",
+        )
+        assert _jsdom_lock_entry(lockfile) is None
+
+    def test_returns_none_for_an_unreadable_lockfile(self, tmp_path: Path) -> None:
+        lockfile = tmp_path / "package-lock.json"
+        lockfile.write_text("not json at all", encoding="utf-8")
+        assert _jsdom_lock_entry(lockfile) is None
+
+
+class TestRequireLockfilePinned:
+    def test_accepts_an_install_matching_the_lockfile(self, tmp_path: Path) -> None:
+        _write_lockfile(tmp_path / "package-lock.json", "24.1.3", "sha512-reviewed")
+        _write_install_record(tmp_path, "24.1.3", "sha512-reviewed")
+        _require_lockfile_pinned(tmp_path)
+
+    def test_rejects_an_install_whose_integrity_differs(self, tmp_path: Path) -> None:
+        """Same version, different tarball — the integrity hash is the check."""
+        _write_lockfile(tmp_path / "package-lock.json", "24.1.3", "sha512-reviewed")
+        _write_install_record(tmp_path, "24.1.3", "sha512-swapped")
+        with pytest.raises(
+            MermaidToolchainUnavailableError, match="not the one the lockfile pins"
+        ):
+            _require_lockfile_pinned(tmp_path)
+
+    def test_rejects_a_lockfile_that_pins_no_jsdom(self, tmp_path: Path) -> None:
+        (tmp_path / "package-lock.json").write_text(
+            json.dumps({"packages": {}}), encoding="utf-8"
+        )
+        with pytest.raises(
+            MermaidToolchainUnavailableError, match="does not pin jsdom"
+        ):
+            _require_lockfile_pinned(tmp_path)
+
+    def test_rejects_an_install_with_no_npm_record(self, tmp_path: Path) -> None:
+        """A hand-copied tree carries no install record, so it cannot be verified."""
+        _write_lockfile(tmp_path / "package-lock.json", "24.1.3", "sha512-reviewed")
+        with pytest.raises(
+            MermaidToolchainUnavailableError, match="no npm install record"
+        ):
+            _require_lockfile_pinned(tmp_path)

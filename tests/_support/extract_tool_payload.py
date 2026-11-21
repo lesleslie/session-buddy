@@ -13,9 +13,9 @@ helper centralises the parsing so individual test files do not
 duplicate the iteration over ``result.content``.
 
 The module deliberately does NOT depend on any other Bodai package
-(no ``mahavishnu``, no ``akosha``, no ``session_buddy`` outside the
-TYPE_CHECKING block) so a regression test can import it from any
-worktree without dragging in unrelated transitive deps.
+(no ``mahavishnu``, no ``akosha``, no ``session_buddy``) so a
+regression test can import it from any worktree without dragging in
+unrelated transitive deps.
 
 Example:
     >>> result = await client.call_tool("quick_search", {"query": "python"})
@@ -27,10 +27,7 @@ Example:
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from fastmcp.tools import CallToolResult
+from typing import Any
 
 
 def _extract_tool_payload(result: Any) -> str:

@@ -31,6 +31,19 @@ def _load_module(module_name: str, path: Path) -> types.ModuleType:
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+_SAVED_MODULES: dict[str, types.ModuleType | None] = {
+    name: sys.modules.get(name)
+    for name in (
+        "session_buddy",
+        "session_buddy.di",
+        "session_buddy.utils",
+        "session_buddy.utils.search",
+        "session_buddy.utils.regex_patterns",
+        "session_buddy.utils.search.utilities",
+        "session_buddy.session_types",
+    )
+}
+
 _ensure_package("session_buddy")
 di_stub = types.ModuleType("session_buddy.di")
 di_stub._configured = False
@@ -66,6 +79,14 @@ utilities = _load_module(
     "session_buddy.utils.search.utilities",
     PROJECT_ROOT / "session_buddy" / "utils" / "search" / "utilities.py",
 )
+
+# The stubs above exist only for this module's own assertions. Leaving them
+# in sys.modules poisons every later import in this worker.
+for _name, _module in _SAVED_MODULES.items():
+    if _module is None:
+        sys.modules.pop(_name, None)
+    else:
+        sys.modules[_name] = _module
 
 extract_technical_terms = utilities.extract_technical_terms
 truncate_content = utilities.truncate_content

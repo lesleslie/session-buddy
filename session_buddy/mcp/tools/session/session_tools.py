@@ -771,9 +771,11 @@ async def _start_impl(working_directory: str | None = None) -> tuple[str, str | 
     - ``prose`` is the user-facing formatted string (the historical
       contract — preserved verbatim for callers that only want the
       message).
-    - ``conversation_id`` is the 26-char Crockford ULID persisted to
-      ``session_windows.id`` for this session window. It is ``None``
-      when the INSERT failed (G6 sentinel — see
+    - ``conversation_id`` is the UUIDv7 in 32-char lowercase hex form
+      (``uuid.uuid7().hex``) persisted to ``session_windows.id`` for this
+      session window. It was a 26-char Crockford ULID before the
+      2026-10-11 uuid7 consolidation. It is ``None`` when the INSERT
+      failed (G6 sentinel — see
       ``SessionLifecycleManager.initialize_session``); downstream
       tooling such as the CrossRepoPusher rejects ``None`` per Task 8.
 
@@ -789,7 +791,7 @@ async def _start_impl(working_directory: str | None = None) -> tuple[str, str | 
     try:
         result = await _get_session_manager().initialize_session(working_directory)
         # ``conversation_id`` is always present in the success path
-        # (a freshly minted ULID or ``None`` if the INSERT into
+        # (a freshly minted UUIDv7 hex id or ``None`` if the INSERT into
         # ``session_windows`` failed). On the failure path the key is
         # absent; default to None in that case for the G6 sentinel.
         conversation_id = result.get("conversation_id")

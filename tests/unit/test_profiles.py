@@ -53,8 +53,8 @@ class TestProfileConstants:
         assert "register_hooks_tools" in MINIMAL_REGISTRATIONS
 
     def test_standard_registrations_count(self):
-        """STANDARD = MINIMAL + 12 additional."""
-        assert len(STANDARD_REGISTRATIONS) == len(MINIMAL_REGISTRATIONS) + 12
+        """STANDARD = MINIMAL + 14 additional."""
+        assert len(STANDARD_REGISTRATIONS) == len(MINIMAL_REGISTRATIONS) + 14
 
     def test_standard_includes_minimal(self):
         """STANDARD includes all MINIMAL registrations."""
@@ -187,13 +187,20 @@ class TestMandatoryRegistrations:
     """Mandatory registrations use the W0 helper's mandatory_groups parameter."""
 
     def test_mandatory_groups_count(self):
-        """MANDATORY_GROUPS contains health, baseline, and skills_signer registrations.
+        """MANDATORY_GROUPS contains health, baseline, skills_signer, agents, and tasks.
 
         Phase 1.5 (plan §10.3.1): skills_signer is infrastructure-critical
         and must be present at every profile tier (signing verification
         is on every Phase 2/6 install).
+
+        Phase 3 (plan §5 Phase 3 task #1-2): agents must be reachable at
+        every tier or the picker projection drops
+        ``session_buddy_list_agents`` / ``session_buddy_get_agent``.
+
+        T12 (task system): the seven ``tasks_*`` tools are part of the v1
+        contract, so they are reachable at every tier too.
         """
-        assert len(SESSION_BUDDY_MANDATORY_GROUPS) == 3
+        assert len(SESSION_BUDDY_MANDATORY_GROUPS) == 5
 
     def test_mandatory_contains_health_tools(self):
         assert "register_health_tools_sb" in SESSION_BUDDY_MANDATORY_GROUPS
@@ -294,7 +301,7 @@ class TestProfileInheritance:
         assert len(MINIMAL_REGISTRATIONS) < len(STANDARD_REGISTRATIONS)
 
     def test_each_higher_tier_adds_registrations(self):
-        """STANDARD adds these 12 to MINIMAL."""
+        """STANDARD adds these 14 to MINIMAL."""
         standard_only = set(STANDARD_REGISTRATIONS) - set(MINIMAL_REGISTRATIONS)
         expected_standard_additions = {
             "register_conversation_tools",
@@ -309,5 +316,7 @@ class TestProfileInheritance:
             "register_channel_session_state_tools",
             "register_channel_tracking_tools",
             "register_cross_repo_work_tools",
+            "register_subagent_marker_tools",
+            "register_skill_tools",
         }
         assert standard_only == expected_standard_additions

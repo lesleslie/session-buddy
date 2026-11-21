@@ -27,7 +27,6 @@ from session_buddy.utils.reflection_utils import (
     should_auto_store_checkpoint,
 )
 
-
 # ---------------------------------------------------------------------------
 # CheckpointReason and AutoStoreDecision
 # ---------------------------------------------------------------------------
@@ -81,37 +80,49 @@ class TestAutoStoreDecision:
 # ---------------------------------------------------------------------------
 
 
+_AUTO_STORE_FIELDS = (
+    "enable_auto_store_reflections",
+    "auto_store_manual_checkpoints",
+    "auto_store_session_end",
+    "auto_store_exceptional_quality_threshold",
+    "auto_store_quality_delta_threshold",
+)
+
+
 def _settings(**overrides):
     """Helper: build a settings ``SimpleNamespace`` mirroring the real
     ``SessionBuddySettings`` Pydantic shape.
 
-    The top-level gates (``enable_auto_store_reflections``,
-    ``auto_store_manual_checkpoints``, ``auto_store_session_end``) live
-    flat on ``SessionBuddySettings``. The thresholds live nested under
-    ``reflection_auto_store`` — see
-    ``session_buddy/settings.py:480`` and ``:486``. Mirroring that
-    shape here means a test monkeypatches ``get_settings`` with a stub
-    that exposes the same attribute paths the consumer actually uses in
-    production; flat reads would raise ``AttributeError`` against this
-    helper, locking the consumer's access pattern in.
+    All five auto-store fields live **nested** under
+    ``reflection_auto_store`` on the real model — they are declared on
+    ``ReflectionAutoStoreConfig`` (``session_buddy/settings.py:514``) and
+    wired onto the root at ``session_buddy/settings.py:1007``. The
+    consumer reads every one of them through
+    ``config.reflection_auto_store.<field>``
+    (``session_buddy/utils/reflection_utils.py:80,88,99,112,126``), so the
+    stub must expose the same attribute paths the consumer actually uses
+    in production. A flat read raises ``AttributeError`` against this
+    helper exactly as it does against the real model, which locks the
+    consumer's access pattern in.
+
+    The stub used to split them: the two thresholds were nested and the
+    three gates stayed flat, which is the pre-2026-10-04 schema. The
+    consumer was migrated and the stub was not, so every test that reached
+    ``reflection_utils.py:80`` raised ``AttributeError``.
     """
-    auto_store_overrides = {
-        k: overrides.pop(k)
-        for k in ("auto_store_exceptional_quality_threshold", "auto_store_quality_delta_threshold")
-        if k in overrides
+    nested_overrides = {
+        k: overrides.pop(k) for k in _AUTO_STORE_FIELDS if k in overrides
     }
-    base = dict(
-        enable_auto_store_reflections=True,
-        auto_store_manual_checkpoints=True,
-        auto_store_session_end=True,
-    )
-    base.update(overrides)
-    nested = SimpleNamespace(
-        auto_store_exceptional_quality_threshold=95,
-        auto_store_quality_delta_threshold=10,
-        **auto_store_overrides,
-    )
-    return SimpleNamespace(**base, reflection_auto_store=nested)
+    nested_defaults = {
+        "enable_auto_store_reflections": True,
+        "auto_store_manual_checkpoints": True,
+        "auto_store_session_end": True,
+        "auto_store_exceptional_quality_threshold": 95,
+        "auto_store_quality_delta_threshold": 10,
+    }
+    nested_defaults.update(nested_overrides)
+    nested = SimpleNamespace(**nested_defaults)
+    return SimpleNamespace(**overrides, reflection_auto_store=nested)
 
 
 class TestShouldAutoStoreDisabled:
@@ -475,13 +486,13 @@ class TestConsumerUsesNestedReflectionAutoStoreSettings:
         from types import SimpleNamespace
 
         nested = SimpleNamespace(
+            enable_auto_store_reflections=True,
+            auto_store_manual_checkpoints=True,
+            auto_store_session_end=True,
             auto_store_exceptional_quality_threshold=70,
             auto_store_quality_delta_threshold=10,
         )
         real_shape = SimpleNamespace(
-            enable_auto_store_reflections=True,
-            auto_store_manual_checkpoints=True,
-            auto_store_session_end=True,
             reflection_auto_store=nested,
         )
         monkeypatch.setattr(ru, "get_settings", lambda: real_shape)
@@ -504,13 +515,13 @@ class TestConsumerUsesNestedReflectionAutoStoreSettings:
         from types import SimpleNamespace
 
         nested = SimpleNamespace(
+            enable_auto_store_reflections=True,
+            auto_store_manual_checkpoints=True,
+            auto_store_session_end=True,
             auto_store_exceptional_quality_threshold=70,
             auto_store_quality_delta_threshold=10,
         )
         real_shape = SimpleNamespace(
-            enable_auto_store_reflections=True,
-            auto_store_manual_checkpoints=True,
-            auto_store_session_end=True,
             reflection_auto_store=nested,
         )
         monkeypatch.setattr(ru, "get_settings", lambda: real_shape)

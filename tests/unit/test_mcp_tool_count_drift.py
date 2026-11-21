@@ -1,8 +1,8 @@
 """CI guard: pin session-buddy MCP tool count to prevent docs drift.
 
 Refreshed 2026-08-19 from stale `42 MCP tools` claim in README.md:330 and
-CLAUDE.md:443. The actual FULL profile count is 199, verified via
-``SESSION_BUDDY_TOOL_PROFILE=full`` registration log.
+CLAUDE.md:443, then re-verified 2026-11-21 against the live surface: the
+FULL profile count is 226, which is also what ``CLAUDE.md`` claims.
 
 The count is measured against the *live* surface -- the instance the
 server actually serves -- via
@@ -10,6 +10,23 @@ server actually serves -- via
 measured against ``session_buddy.mcp.server``, whose import applied the
 profile; that module is only imported by tests, so the running server
 served a smaller, hard-coded surface than the count claimed.
+
+**The count is measured in a fresh subprocess**, for the same reason
+``tests/unit/test_wiring.py`` measures its golden-fixture comparison in
+one: ``session_buddy`` performs module-load side effects, and the live
+surface is only well-defined for a process that has imported exactly what
+the server imports at startup.
+
+Measuring in-process made this test depend on the import history of the
+whole suite. ``session_buddy/server.py`` registers ``search_code_graph``
+onto the SAME module-level ``mcp`` instance that ``server_optimized.py``
+owns (``from session_buddy.server_optimized import mcp``), so once any
+earlier test imports that legacy module the in-process surface grows from
+226 to 227 and the pin fails for a reason that has nothing to do with the
+surface the server actually starts with. The golden fixture
+(``tests/fixtures/full/tool_names.json``) is captured by
+``scripts/capture_profile_fixtures.py``, which also uses a subprocess, so
+both measurements agree at 226.
 
 If this test fails, regenerate the count with:
 
@@ -24,32 +41,74 @@ same commit.
 
 from __future__ import annotations
 
-import asyncio
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# The live FULL surface serves 226 tools, measured against
+# ``session_buddy.server_optimized.build_live_server()`` on 2026-11-21.
+# The golden fixture ``tests/fixtures/full/tool_names.json`` holds the same
+# 226 names; regenerate it with ``scripts/capture_profile_fixtures.py full``
+# whenever the surface changes.
 EXPECTED_FULL_TOOL_COUNT = 226
+
+
+def _list_full_profile_tools() -> list[str]:
+    """List the FULL-profile tool names via a fresh subprocess.
+
+    A subprocess is required, not merely convenient: the live surface is
+    the module-level ``mcp`` instance that ``server_optimized.py`` builds
+    and that ``session_buddy/server.py`` can add to, so an in-process
+    measurement inherits every test's import history.
+    """
+    script = (
+        "import asyncio, json, os, sys\n"
+        "os.environ['SESSION_BUDDY_TOOL_PROFILE'] = 'full'\n"
+        "from session_buddy.server_optimized import build_live_server\n"
+        "names = sorted(t.name for t in asyncio.run(build_live_server().list_tools()))\n"
+        "print(json.dumps(names))\n"
+    )
+    project_root = str(_REPO_ROOT)
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={**os.environ.copy(), "PWD": project_root},
+        cwd=project_root,
+    )
+    if result.returncode != 0:
+        # Deliberately NOT a skip. A subprocess that ran and failed means
+        # the live surface is broken -- skipping here would silently
+        # disable the drift guard exactly when it matters most.
+        msg = (
+            f"live surface subprocess failed (exit {result.returncode}).\n"
+            f"--- stdout ---\n{result.stdout}\n"
+            f"--- stderr ---\n{result.stderr}"
+        )
+        raise RuntimeError(msg)
+    return json.loads(result.stdout.strip().splitlines()[-1])
 
 
 def test_full_profile_tool_count_pinned() -> None:
     """Pin the FULL profile tool count to prevent doc drift.
 
-    Reads ``SESSION_BUDDY_TOOL_PROFILE`` from env. The default registration
-    path runs at import time, so this test relies on whatever profile the
-    test session was bootstrapped with. To force a fresh count, set
-    ``SESSION_BUDDY_TOOL_PROFILE=full`` before invoking pytest.
+    There is deliberately no skip branch. The measurement runs in a
+    SUBPROCESS, so a missing or broken ``session_buddy.server_optimized``
+    surfaces as a non-zero exit from that subprocess -- which
+    ``_list_full_profile_tools`` turns into a RuntimeError carrying the
+    subprocess output, not an ImportError raised here. An earlier
+    ``except ImportError: skip`` was therefore unreachable, and had it
+    been reachable it would have disarmed the guard exactly when the
+    live surface was broken.
     """
-    try:
-        from session_buddy.server_optimized import build_live_server
-    except ImportError:
-        pytest_skip("session_buddy.server_optimized unavailable")
+    names = _list_full_profile_tools()
 
-    tools = asyncio.run(build_live_server().list_tools())
-    assert len(tools) == EXPECTED_FULL_TOOL_COUNT, (
-        f"Tool count drifted from {EXPECTED_FULL_TOOL_COUNT} to {len(tools)}. "
+    assert len(names) == EXPECTED_FULL_TOOL_COUNT, (
+        f"Tool count drifted from {EXPECTED_FULL_TOOL_COUNT} to {len(names)}. "
         "Update the README/CLAUDE.md tool counts + this test in the same commit."
     )
-
-
-def pytest_skip(reason: str) -> None:
-    import pytest
-
-    pytest.skip(reason)

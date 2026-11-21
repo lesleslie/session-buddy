@@ -30,18 +30,26 @@ def clear_metrics_cache() -> t.Iterator[None]:
 
 
 @pytest.fixture
-def crackerjack_integration() -> t.Any:
+def crackerjack_integration() -> t.Iterator[t.Any]:
     # tests/unit/test_quality_scoring_helpers.py installs a fake
     # ``session_buddy.crackerjack_integration`` module in sys.modules; if
     # the helpers test ran first, the real module isn't present yet.
     # Re-import through the standard loader to make sure we bind to the
     # real class.
     import sys
+
+    saved = sys.modules.get("session_buddy.crackerjack_integration")
     real = _load_crackerjack_integration()
     if not hasattr(real, "CrackerjackIntegration"):
         sys.modules.pop("session_buddy.crackerjack_integration", None)
         real = _load_crackerjack_integration()
-    return real
+    try:
+        yield real
+    finally:
+        if saved is None:
+            sys.modules.pop("session_buddy.crackerjack_integration", None)
+        else:
+            sys.modules["session_buddy.crackerjack_integration"] = saved
 
 
 async def _empty_history(*args: object, **kwargs: object) -> list[dict[str, object]]:

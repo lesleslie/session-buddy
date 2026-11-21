@@ -25,10 +25,13 @@ def test_profile_constants_and_active_profile() -> None:
     assert "register_prometheus_metrics_tools" in REGISTRATION_MAP
     # Phase 1.5: skills_signer added per plan §10.3.1 (always-on
     # because signing verification is on every Phase 2/6 install).
+    # Phase 3 (agents) and T12 (tasks) are also mandatory at every tier.
     assert SESSION_BUDDY_MANDATORY_GROUPS == {
         "register_health_tools_sb",
         "register_baseline_tools",
-        "_register_skills_signer_tools",
+        "register_skills_signer_tools",
+        "register_agents_tools",
+        "register_tasks_tools",
     }
     assert PROFILE_REGISTRATIONS[ToolProfile.MINIMAL] == MINIMAL_REGISTRATIONS
     assert PROFILE_REGISTRATIONS[ToolProfile.STANDARD] == STANDARD_REGISTRATIONS

@@ -1669,7 +1669,7 @@ class TestTasksToolsRegistration:
         # REGISTRATION_MAP must point at the canonical function.
         assert REGISTRATION_MAP.get("register_tasks_tools") is canonical
         # Mandatory at every tier (parallel to register_agents_tools /
-        # _register_skills_signer_tools).
+        # register_skills_signer_tools).
         assert "register_tasks_tools" in SESSION_BUDDY_MANDATORY_GROUPS
 
 

@@ -37,9 +37,11 @@ from pathlib import Path
 
 import pytest
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
 
 def _dispatch_path() -> Path:
-    return Path("session_buddy/mcp/tools/profiles.py")
+    return _REPO_ROOT / "session_buddy" / "mcp" / "tools" / "profiles.py"
 
 
 def _read_dispatch_source() -> str:
@@ -77,7 +79,7 @@ def test_the_live_launch_path_applies_the_dispatch() -> None:
     dispatch existed, but nothing on the path that serves traffic ever
     called it.
     """
-    tree = ast.parse(Path("session_buddy/server_optimized.py").read_text())
+    tree = ast.parse((_REPO_ROOT / "session_buddy" / "server_optimized.py").read_text())
     found = any(
         isinstance(node, ast.Call)
         and getattr(node.func, "id", "")
@@ -110,7 +112,7 @@ def _list_tools_in_subprocess(profile: str) -> list[str]:
     # Pass the current env (already inherits SESSION_BUDDY_TOOL_PROFILE
     # when invoked via the per-profile shell loop below). Also pin the
     # project root so subprocess finds the venv.
-    project_root = str(Path.cwd().resolve())
+    project_root = str(_REPO_ROOT)
     result = subprocess.run(
         [sys.executable, "-c", script],
         check=True,
@@ -126,7 +128,7 @@ def _list_tools_in_subprocess(profile: str) -> list[str]:
 def test_profile_matches_golden_fixture(profile: str) -> None:
     """Tools at each profile must match the pre-refactor golden fixture."""
     actual = _list_tools_in_subprocess(profile)
-    fixture = Path(f"tests/fixtures/{profile}/tool_names.json")
+    fixture = _REPO_ROOT / "tests" / "fixtures" / profile / "tool_names.json"
     expected = json.loads(fixture.read_text())
     assert actual == expected, (
         f"{profile} profile tool set differs from golden fixture "

@@ -394,7 +394,13 @@ class TestStoreReflectionOperation:
         assert result["content"] == "content"
         assert result["tags"] == ["a", "b"]
         assert "timestamp" in result
-        db.store_reflection.assert_awaited_once_with("content", tags=["a", "b"])
+        db.store_reflection.assert_awaited_once_with(
+            "content",
+            tags=["a", "b"],
+            project=None,
+            source_session_id=None,
+            source_artifact_uri=None,
+        )
 
 
 class TestFormatStoreReflectionResult:
@@ -529,7 +535,8 @@ class TestQuickSearchOperation:
         kwargs = db.search_reflections.await_args.kwargs
         assert kwargs["query"] == "query"
         assert kwargs["limit"] == 1
-        assert kwargs["use_embeddings"] is False
+        assert kwargs["project"] is None
+        assert kwargs["min_score"] == 0.7
 
 
 class TestQuickSearchImpl:
@@ -855,8 +862,8 @@ class TestSearchByConceptOperation:
         kwargs = db.search_reflections.await_args.kwargs
         assert kwargs["query"] == "async"
         assert kwargs["limit"] == 5
-        assert kwargs["use_embeddings"] is False
         assert kwargs["project"] == "proj"
+        assert kwargs["min_score"] == 0.0
 
 
 class TestSearchByConceptImpl:
@@ -1188,12 +1195,19 @@ class TestRegisterMemoryTools:
 
         captured = []
         monkeypatch.setattr(
-            mt, "_store_reflection_impl",
-            AsyncMock(side_effect=lambda c, tags=None: captured.append((c, tags)) or "ok"),
+            mt,
+            "_store_reflection_impl",
+            AsyncMock(
+                side_effect=lambda c, tags=None, project=None, **kw:
+                captured.append((c, tags, project, kw)) or "ok"
+            ),
         )
         result = await mcp.tools["session_buddy_store_reflection"](content="hi", tags=["a"])
         assert result == "ok"
-        assert captured == [("hi", ["a"])]
+        assert captured == [
+            ("hi", ["a"], None,
+             {"source_session_id": None, "source_artifact_uri": None})
+        ]
 
     async def test_quick_search_tool_delegates(
         self, monkeypatch: pytest.MonkeyPatch
@@ -1248,12 +1262,16 @@ class TestRegisterMemoryTools:
 
         captured = []
         monkeypatch.setattr(
-            mt, "_search_by_concept_impl",
-            AsyncMock(side_effect=lambda c, include_files=True, limit=10, project=None: captured.append((c, include_files, limit, project)) or "ok"),
+            mt,
+            "_search_by_concept_impl",
+            AsyncMock(
+                side_effect=lambda c, include_files=True, limit=10, project=None, min_score=0.0:
+                captured.append((c, include_files, limit, project, min_score)) or "ok"
+            ),
         )
         result = await mcp.tools["session_buddy_search_by_concept"](concept="async")
         assert result == "ok"
-        assert captured == [("async", True, 10, None)]
+        assert captured == [("async", True, 10, None, 0.7)]
 
     async def test_reflection_stats_tool_delegates(
         self, monkeypatch: pytest.MonkeyPatch

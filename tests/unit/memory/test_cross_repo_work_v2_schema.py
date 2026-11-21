@@ -3,9 +3,11 @@
 Task 2 of the 2026-08-05 cross-repo-checkpoint-accounting plan adds two tables
 to the reflection DB schema:
 
-* ``session_windows`` — one row per session window. Holds the 26-char
-  Crockford ULID that is the canonical conversation identity (i.e. the
-  ``conversation_id`` returned by ``_start_impl``). This table supersedes
+* ``session_windows`` — one row per session window. Holds the UUIDv7 in
+  32-char lowercase hex form (``uuid.uuid7().hex``) that is the canonical
+  conversation identity (i.e. the ``conversation_id`` returned by
+  ``_start_impl``). It was a 26-char Crockford ULID before the
+  2026-10-11 uuid7 consolidation. This table supersedes
   ``conversations_v2.id`` as the session-identity table; ``conversations_v2``
   keeps its Memori-style meaning (one row per memory entry).
 * ``cross_repo_work_v2`` — one row per ``(conversation_id, repo_name)`` pair

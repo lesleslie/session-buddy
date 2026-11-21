@@ -391,6 +391,7 @@ class GCSStorageOneiric:
                     credentials_file=Path(credentials_file)
                     if credentials_file
                     else None,
+                    endpoint_url=self.settings.gcs_endpoint_url,
                 )
             )
         adapter = self._adapters[gcs_bucket]

@@ -182,14 +182,16 @@ class TestCliInternals:
         # ``_port_holder`` checks if the port is held (lsof); stub it so
         # the test does not depend on whether 1234 is actually free.
         monkeypatch.setattr(cli_base, "_port_holder", lambda _port: None)
-        # ``start_server_handler`` imports ``mcp`` from
-        # ``session_buddy.server_optimized`` at call time; replace the
-        # whole module with a stub that exports a fake ``mcp`` so the
-        # import succeeds without booting the FastMCP machinery.
+        # ``start_server_handler`` imports ``build_live_server`` from
+        # ``session_buddy.server_optimized`` at call time (Phase 4d moved
+        # the FastMCP ``run`` call into the mcp-common launcher); replace
+        # the whole module with a stub that exports a fake ``mcp`` and a
+        # ``build_live_server`` returning it, so the import succeeds
+        # without booting the FastMCP machinery.
         monkeypatch.setitem(
             __import__("sys").modules,
             "session_buddy.server_optimized",
-            SimpleNamespace(mcp=fake_mcp),
+            SimpleNamespace(mcp=fake_mcp, build_live_server=lambda: fake_mcp),
         )
 
         cli_base.start_server_handler()

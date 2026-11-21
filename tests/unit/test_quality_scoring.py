@@ -9,12 +9,11 @@ _QUALITY_SCORING_PATH = (
     Path(__file__).resolve().parents[2] / "session_buddy" / "core" / "quality_scoring.py"
 )
 _QUALITY_SCORING_SPEC = spec_from_file_location(
-    "session_buddy.core.quality_scoring",
+    "_session_buddy_core_quality_scoring_isolated",
     _QUALITY_SCORING_PATH,
 )
 assert _QUALITY_SCORING_SPEC is not None and _QUALITY_SCORING_SPEC.loader is not None
 _quality_scoring = module_from_spec(_QUALITY_SCORING_SPEC)
-sys.modules[_QUALITY_SCORING_SPEC.name] = _quality_scoring
 _QUALITY_SCORING_SPEC.loader.exec_module(_quality_scoring)
 
 DefaultQualityScorer = _quality_scoring.DefaultQualityScorer
@@ -32,7 +31,7 @@ _QUALITY_SCORING_UTILS_PATH = (
     / "quality_scoring.py"
 )
 _QUALITY_SCORING_UTILS_SPEC = spec_from_file_location(
-    "session_buddy.utils.quality_scoring",
+    "_session_buddy_utils_quality_scoring_isolated",
     _QUALITY_SCORING_UTILS_PATH,
 )
 assert (
@@ -40,8 +39,13 @@ assert (
     and _QUALITY_SCORING_UTILS_SPEC.loader is not None
 )
 _quality_scoring_utils = module_from_spec(_QUALITY_SCORING_UTILS_SPEC)
+# ``@dataclass`` resolves ``cls.__module__`` through ``sys.modules``, so the
+# isolated copy has to be registered while it executes -- under its private
+# name only. The canonical ``session_buddy.utils.quality_scoring`` entry is
+# never touched, so every other module keeps the one canonical object.
 sys.modules[_QUALITY_SCORING_UTILS_SPEC.name] = _quality_scoring_utils
 _QUALITY_SCORING_UTILS_SPEC.loader.exec_module(_quality_scoring_utils)
+sys.modules.pop(_QUALITY_SCORING_UTILS_SPEC.name, None)
 
 _parse_metrics_history = _quality_scoring_utils._parse_metrics_history
 _calculate_code_quality = _quality_scoring_utils._calculate_code_quality

@@ -172,7 +172,7 @@ from .monitoring.prometheus_metrics_tools import register_prometheus_metrics_too
 from .session.channel_tracking_tools import register_channel_tracking_tools
 
 
-def _register_skills_signer_tools(server: FastMCP) -> None:
+def register_skills_signer_tools(server: FastMCP) -> None:
     """Phase 1.5 — register the skills_signer tools group.
 
     No-op at registration time. The SignerFeedState singleton is
@@ -296,7 +296,7 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
     # ``session_buddy/mcp/tools/tasks_tools.py`` (T4-T9). T12 wires the
     # registration. Marked mandatory below so the tools are reachable
     # at every profile tier (parallel to ``register_agents_tools`` /
-    # ``_register_skills_signer_tools``).
+    # ``register_skills_signer_tools``).
     "register_tasks_tools": register_tasks_tools,
     # Phase 1 — server-published skills tools (plan §5 Phase 1 task #2-3).
     # Reads the static catalog and signs ``get_skill`` responses via
@@ -309,7 +309,7 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
     # init runs in the lifespan (session_buddy/mcp/server.py). The
     # registration is a no-op so the W0 helper can wire the always-on
     # group via SESSION_BUDDY_MANDATORY_GROUPS at every profile tier.
-    "_register_skills_signer_tools": _register_skills_signer_tools,
+    "register_skills_signer_tools": register_skills_signer_tools,
     "register_team_tools": register_team_tools,
     "register_workflow_metrics_tools": register_workflow_metrics_tools,
     "register_worktree_tools": register_worktree_tools,
@@ -335,7 +335,7 @@ SESSION_BUDDY_MANDATORY_GROUPS: set[str] = {
     # session_buddy/mcp/server.py (async-lifespan pattern, mirrors
     # akosha per plan §10.3.2). Registration is a no-op; the
     # mandatory-group entry exists to satisfy the W0 helper contract.
-    "_register_skills_signer_tools",
+    "register_skills_signer_tools",
     # Phase 3 — register_agents_tools MUST be reachable at every tier
     # (plan §5 Phase 3 task #1-2). The picker projection
     # (``/<server>:<tool> (MCP)``) auto-exposes whatever tools

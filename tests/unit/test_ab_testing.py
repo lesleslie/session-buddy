@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 import sqlite3
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -1287,26 +1286,29 @@ class TestGetAbFramework:
     """Tests for get_ab_framework helper function."""
 
     @pytest.mark.asyncio
-    async def test_get_ab_framework_default_path(self, monkeypatch: Any) -> None:
+    async def test_get_ab_framework_default_path(
+        self, monkeypatch: Any, tmp_path: Path
+    ) -> None:
         """Test get_ab_framework with default path."""
-        # Mock Path.cwd() to return temp directory
-        with tempfile.TemporaryDirectory() as tmpdir:
-            monkeypatch.chdir(tmpdir)
+        # ``tmp_path`` outlives the test, so the working directory stays
+        # valid for the rest of the session. A TemporaryDirectory would be
+        # deleted on exit while the process cwd was still inside it.
+        monkeypatch.chdir(tmp_path)
 
-            # Create the .session-buddy directory
-            session_buddy_dir = Path(tmpdir) / ".session-buddy"
-            session_buddy_dir.mkdir()
-            db_path = session_buddy_dir / "skills.db"
+        # Create the .session-buddy directory
+        session_buddy_dir = Path(tmp_path) / ".session-buddy"
+        session_buddy_dir.mkdir()
+        db_path = session_buddy_dir / "skills.db"
 
-            # Create empty db
-            with sqlite3.connect(db_path) as conn:
-                pass
+        # Create empty db
+        with sqlite3.connect(db_path) as conn:
+            pass
 
-            framework = get_ab_framework()
+        framework = get_ab_framework()
 
-            assert isinstance(framework, ABTestFramework)
-            # Use os.path.realpath to resolve any symlinks (macOS /private/var/folders)
-            assert os.path.realpath(framework.db_path) == os.path.realpath(db_path)
+        assert isinstance(framework, ABTestFramework)
+        # Use os.path.realpath to resolve any symlinks (macOS /private/var/folders)
+        assert os.path.realpath(framework.db_path) == os.path.realpath(db_path)
 
     @pytest.mark.asyncio
     async def test_get_ab_framework_custom_path(self, tmp_path: Path) -> None:
@@ -1319,25 +1321,26 @@ class TestGetAbFramework:
         assert framework.db_path == custom_db
 
     @pytest.mark.asyncio
-    async def test_get_ab_framework_none_uses_default(self, monkeypatch: Any) -> None:
+    async def test_get_ab_framework_none_uses_default(
+        self, monkeypatch: Any, tmp_path: Path
+    ) -> None:
         """Test that None db_path uses default path."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            monkeypatch.chdir(tmpdir)
+        monkeypatch.chdir(tmp_path)
 
-            # Create the .session-buddy directory
-            session_buddy_dir = Path(tmpdir) / ".session-buddy"
-            session_buddy_dir.mkdir()
-            db_path = session_buddy_dir / "skills.db"
+        # Create the .session-buddy directory
+        session_buddy_dir = Path(tmp_path) / ".session-buddy"
+        session_buddy_dir.mkdir()
+        db_path = session_buddy_dir / "skills.db"
 
-            # Create empty db
-            with sqlite3.connect(db_path) as conn:
-                pass
+        # Create empty db
+        with sqlite3.connect(db_path) as conn:
+            pass
 
-            framework = get_ab_framework(None)
+        framework = get_ab_framework(None)
 
-            assert isinstance(framework, ABTestFramework)
-            # Use os.path.realpath to resolve any symlinks (macOS /private/var/folders)
-            assert os.path.realpath(framework.db_path) == os.path.realpath(db_path)
+        assert isinstance(framework, ABTestFramework)
+        # Use os.path.realpath to resolve any symlinks (macOS /private/var/folders)
+        assert os.path.realpath(framework.db_path) == os.path.realpath(db_path)
 
 
 # =============================================================================

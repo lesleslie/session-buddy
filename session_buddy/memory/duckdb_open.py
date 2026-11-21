@@ -52,6 +52,33 @@ WAL_ERROR_SIGNATURES = (
 #: file.
 _probed_paths: set[str] = set()
 
+# NOTE: do NOT add a ``threads`` option to the connect config here.
+#
+# DuckDB refuses to open the same file twice in one process with a
+# different configuration -- "Can't open a connection to same database
+# file with a different configuration than existing connections" -- and
+# ``threads`` IS such an option (measured: 4 vs 8 raises the same error
+# as 4 vs no config at all).
+#
+# Every opener of a given file must therefore agree on its config.
+# ``reflection.duckdb`` is opened through this module (by
+# ``session_buddy/reflection/database.py`` and
+# ``session_buddy/adapters/reflection_adapter_oneiric.py``) and also
+# directly by ``session_buddy/memory/persistence.py`` with
+# ``allow_unsigned_extensions`` -- the same config, deliberately.
+# ``knowledge_graph.duckdb`` is opened here by
+# ``session_buddy/storage/akosha_sync.py`` with no extra config, and
+# directly by ``session_buddy/knowledge_graph_db.py`` with a bare
+# ``duckdb.connect`` -- again the same config on both paths. Injecting
+# ``threads`` into EITHER file's config here would make that file's two
+# openers incompatible.
+#
+# It would not help either: DuckDB creates its TaskScheduler worker
+# threads eagerly at connect time, one per ``hardware_concurrency`` core,
+# whatever the ``threads`` setting says -- ``PRAGMA threads=4`` after the
+# connect spawns the same number. Thread pressure is fixed by not leaking
+# connections, not by capping the pool.
+
 __all__ = [
     "WAL_ERROR_SIGNATURES",
     "flush_poisoned_wal",
@@ -404,7 +431,9 @@ def open_healthy_duckdb(
             WAL sidecar has been discarded.
     """
     # ``duckdb.connect`` rejects a None config outright, so only pass it
-    # when there is one.
+    # when there is one. The config must match what every other opener of
+    # this file passes -- DuckDB refuses a second connection to the same
+    # file with a different configuration.
     connect_kwargs: dict[str, Any] = {} if config is None else {"config": config}
 
     try:

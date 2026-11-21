@@ -75,6 +75,74 @@ class TestReflectionDatabaseInitialization:
         with pytest.raises(RuntimeError, match="Database connection not initialized"):
             db._get_conn()
 
+    async def test_close_reaches_a_connection_opened_on_an_executor_thread(self):
+        """close() must close connections opened off the calling thread.
+
+        ``self.local`` is a ``threading.local``, so a connection opened on
+        an executor thread is invisible from the event-loop thread -- and
+        the storage helpers open exactly those. The thread-agnostic
+        registry is what lets ``close()`` reach them; without it every
+        worker-thread connection leaked, along with the DuckDB
+        TaskScheduler threads it holds.
+        """
+        import asyncio
+        import os
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = os.path.join(tmpdir, "test.db")
+
+            db = ReflectionDatabase(db_path)
+            await db.initialize()
+
+            # Resolve the connection on an executor thread, the way the
+            # storage helpers do.
+            worker_conn = await asyncio.get_event_loop().run_in_executor(
+                None, db._get_conn
+            )
+
+            # The worker-thread connection is registered, even though the
+            # calling thread cannot see it through ``db.conn``.
+            assert id(worker_conn) in db._live_conns
+            assert db.conn is not worker_conn
+
+            db.close()
+
+            # The registry is drained and the worker-thread connection is
+            # genuinely closed, not merely deregistered.
+            assert db._live_conns == {}
+            with pytest.raises(Exception, match="[Cc]onnection.*closed"):
+                worker_conn.execute("SELECT 1")
+
+    async def test_get_conn_after_close_opens_a_fresh_connection(self):
+        """A connection cached before close() is not handed back closed.
+
+        ``close()`` runs on the event-loop thread and cannot reach the
+        thread-local slot of another thread. The generation counter marks
+        those cached connections stale so ``_get_conn`` opens a fresh one
+        instead of returning a closed handle.
+        """
+        import asyncio
+        import os
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = os.path.join(tmpdir, "test.db")
+
+            db = ReflectionDatabase(db_path)
+            await db.initialize()
+
+            worker_conn = await asyncio.get_event_loop().run_in_executor(
+                None, db._get_conn
+            )
+
+            db.close()
+
+            # The calling thread's own cached connection was closed, and
+            # asking again yields a working one rather than a dead handle.
+            fresh = db._get_conn()
+            assert fresh is not worker_conn
+            assert fresh.execute("SELECT 1").fetchone() is not None
+            db.close()
+
 
 @pytest.mark.asyncio
 class TestReflectionDatabaseStorage:

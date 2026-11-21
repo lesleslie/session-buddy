@@ -3,7 +3,7 @@ status: draft
 role: implementation
 date: 2026-11-06
 last_reviewed: 2026-11-21
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: embeddings
 ---
@@ -118,11 +118,12 @@ The five inputs the spec implies but no single task's tests exercise — most li
 4. **A Crackerjack per-repo index holding 384-wide BLOBs** after the upgrade. The `embeddings` table has no width column, so a stale BLOB is read as if it were 768. Expected: the index records its width, a mismatch is **detected and the index rebuilt** — and the current failure mode is a loud numpy shape `ValueError`, not a silent mis-score.
 5. **A session-buddy `FLOAT[768]` column receiving a 384-wide vector** — the class of bug that has already poisoned this fleet's DuckDB WAL. Expected: the insert fails cleanly and the WAL is not left in a poisoned state; the failure names both widths.
 
----
+______________________________________________________________________
 
 ### Task B1: Oneiric — the OpenAI embedding leg
 
 **Files:**
+
 - Modify: `oneiric/oneiric/adapters/observability/embedding_settings.py` — the two OpenAI legs' settings + a `from_env()` factory
 - Modify: `oneiric/oneiric/adapters/observability/embeddings.py` — probe order, encode path, `FLEET_EMBEDDING_DIM`, `backend_leg()`, env-backed credential resolution
 - Modify: `oneiric/oneiric/adapters/observability/queries.py` — the hard-coded 384 shape check
@@ -133,6 +134,7 @@ The five inputs the spec implies but no single task's tests exercise — most li
 - Test: `oneiric/tests/adapters/observability/test_embeddings.py` — extend for the new leg
 
 **Interfaces:**
+
 - Consumes: nothing (first task in the plan). Reuses `oneiric.adapters.embedding.openai.OpenAIEmbeddingAdapter` / `OpenAIEmbeddingSettings` and `oneiric.adapters.embedding.embedding_interface.EmbeddingBaseSettings`.
 - Produces:
   - `oneiric.adapters.observability.embeddings.FLEET_EMBEDDING_DIM: int = 768`
@@ -201,14 +203,19 @@ Expected: FAIL — `FLEET_EMBEDDING_DIM` does not exist, `from_env` does not exi
 In `embedding_settings.py`:
 
 - Add the fields listed in the Interfaces block, in an `# OpenAI-compatible legs` section placed before the llama.cpp section.
+
 - Add the two OpenAI fields to the class docstring's `Attributes:` list.
+
 - Add the classmethod:
+
   ```python
   @classmethod
   def from_env(cls) -> EmbeddingSettings:
       """Populate the OpenAI credential and endpoint fields from the environment."""
   ```
+
   It reads `BIFROST_VIRTUAL_KEY` into `openai_gateway_api_key`, `OPENAI_API_KEY` into `openai_direct_api_key`, and `EMBEDDING_BASE_URL` into `openai_gateway_base_url` **when that variable is set** (so an operator can point the gateway leg at a Bifrost on a non-default host). It must not raise when a variable is absent — the corresponding leg simply stays unconfigured and its probe returns `False`.
+
 - Change `mock_dimension: int = Field(default=384, ...)` to `default=768`, and update its docstring.
 
 - [ ] **Step 4: Implement the probe and encode legs**
@@ -216,19 +223,29 @@ In `embedding_settings.py`:
 In `embeddings.py`:
 
 - Add the module-level `FLEET_EMBEDDING_DIM: int = 768`.
+
 - Add `self._backend_leg: str = "uninitialized"` in `__init__`, mirroring `_backend`.
+
 - Change `self._settings = settings or EmbeddingSettings()` to `self._settings = settings or EmbeddingSettings.from_env()`.
+
 - Add `async def _probe_openai(self, leg: str) -> bool` — one implementation, parameterised by leg name. It:
+
   - reads the leg's `enabled` flag, base URL, api key, model, and dimensions from `self._settings`;
   - returns `False` immediately when the key is absent;
   - builds the endpoint as `f"{base_url.rstrip('/')}/embeddings"` — **the base already includes `/v1`**;
   - POSTs `{"model": model, "input": ["probe"], "dimensions": dimensions}` with `Authorization: Bearer <key>`;
   - on HTTP 200 with `body["data"][0]["embedding"]`, sets `self._backend_dim = len(embedding)` and returns `True`.
+
 - Add `async def _probe_openai_gateway(self) -> bool` and `async def _probe_openai_direct(self) -> bool`, each delegating to `_probe_openai("openai_gateway" | "openai_direct")`.
+
 - Insert the two OpenAI legs at the **front** of the `probe_order` tuple in `initialize()`, and set `self._backend_leg = name` alongside `self._backend = name`. For the OpenAI legs set `self._backend = "openai"`.
+
 - Add `async def _encode_openai(self, texts: list[str]) -> list[np.ndarray]` that POSTs the same body shape and returns one `np.ndarray` per `body["data"]` entry.
+
 - In `encode()` and `encode_batch()`, route `self._backend == "openai"` to `self._encode_openai(...)`.
+
 - Add `def backend_leg(self) -> str` returning `self._backend_leg`.
+
 - Update the module docstring's backend list to the new probe order and note that `backend_name()` collapses both OpenAI legs to `"openai"`.
 
 - [ ] **Step 5: Widen the observability subsystem's hard-coded 384**
@@ -266,16 +283,19 @@ git commit --only <the same paths> -F /tmp/oneiric-openai-leg.txt
 
 Commit message subject: `feat(embeddings): add the OpenAI leg at 768 to the oneiric probe chain`
 
----
+______________________________________________________________________
 
 ### Task B2: Oneiric — fleet width constant and the DuckDB hot-store default
 
 **Files:**
+
 - Modify: `oneiric/oneiric/adapters/vector/duckdb_hot_store.py` — `DEFAULT_EMBEDDING_DIM`
 - Test: `oneiric/tests/adapters/vector/test_duckdb_hot_store_dim.py` (create)
 
 **Interfaces:**
+
 - Consumes: `FLEET_EMBEDDING_DIM` from Task B1.
+
 - Produces: `oneiric.adapters.vector.duckdb_hot_store.DEFAULT_EMBEDDING_DIM: int = 768`. `DuckdbHotStore.__init__`'s `embedding_dim` parameter keeps its `None` default, which now resolves to 768 instead of 384.
 
 - [ ] **Step 1: Write the failing test**
@@ -321,11 +341,12 @@ git commit --only oneiric/adapters/vector/duckdb_hot_store.py oneiric/tests/adap
 
 Commit message subject: `fix(vector): widen the DuckDB hot store default dimension to the fleet width`
 
----
+______________________________________________________________________
 
 ### Task B3: Akosha — resolve the width instead of hardcoding 384
 
 **Files:**
+
 - Modify: `akosha/akosha/processing/embedding_dim.py` — add `FLEET_EMBEDDING_DIM`, add the `openai` entry, widen `DEFAULT_DIMENSION` and the `mock` entry
 - Modify: `akosha/akosha/mcp/tools/session_buddy_tools.py` — replace **every** 384 literal
 - Modify: `akosha/akosha/ingestion/worker.py` — the hard-coded 384-wide zero vector
@@ -335,8 +356,11 @@ Commit message subject: `fix(vector): widen the DuckDB hot store default dimensi
 - Test: `akosha/tests/test_embedding_dim_match.py` — add `TestFleetWidth`
 
 **Interfaces:**
+
 - Consumes: nothing (Akosha cannot import Oneiric's constant without taking a new dependency edge — it reads the value from its own table, which Task B6 checks for drift).
+
 - Produces:
+
   - `akosha.processing.embedding_dim.FLEET_EMBEDDING_DIM: int = 768`
   - `BACKEND_DEFAULT_DIMS["openai"] == 768` (new entry) and `BACKEND_DEFAULT_DIMS["mock"] == 768` (widened)
   - `DEFAULT_DIMENSION == 768` (was 384)
@@ -376,8 +400,11 @@ Expected: FAIL — `assert 384 == 768` in the new tests and in the re-pinned fal
 In `akosha/processing/embedding_dim.py`:
 
 - Add `FLEET_EMBEDDING_DIM: int = 768`.
+
 - Add `"openai": FLEET_EMBEDDING_DIM` to `BACKEND_DEFAULT_DIMS`, and change its `"mock": 384` entry to `FLEET_EMBEDDING_DIM`.
+
 - Change `DEFAULT_DIMENSION: int = 384` to `DEFAULT_DIMENSION: int = FLEET_EMBEDDING_DIM`.
+
 - Update the module docstring's numbered resolution order to say the final fallback is now 768, and note that `BACKEND_DEFAULT_DIMS` now carries `openai` and `mock` keys matching Oneiric's `backend_name()` values.
 
 - [ ] **Step 4: Remove every hardcoded 384 from the MCP tool**
@@ -415,11 +442,12 @@ git commit --only <the same paths> -F /tmp/akosha-fleet-width.txt
 
 Commit message subject: `fix(embeddings): resolve the fleet width instead of hardcoding 384`
 
----
+______________________________________________________________________
 
 ### Task B4: Mahavishnu — 384 → 768, with the Postgres and DuckDB rebuilds
 
 **Files:**
+
 - Modify: `mahavishnu/mahavishnu/core/resilient_embeddings.py` — `STANDARD_EMBEDDING_DIMENSION`
 - Modify: `mahavishnu/mahavishnu/core/embeddings_oneiric.py` — the `384` in the `get_embeddings_with_oneiric` docstring example
 - Modify: `mahavishnu/mahavishnu/core/repositories/embeddings.py` — `embedding_dim` field default
@@ -432,8 +460,11 @@ Commit message subject: `fix(embeddings): resolve the fleet width instead of har
 - Test: `mahavishnu/tests/unit/test_backfill_document_embeddings_768.py` (create)
 
 **Interfaces:**
+
 - Consumes: nothing from earlier tasks. **Mahavishnu's DuckDB hot-store width is pinned explicitly to 768 here**, not inherited from the installed oneiric default — see *Prerequisites*.
+
 - Produces:
+
   - `mahavishnu.core.resilient_embeddings.STANDARD_EMBEDDING_DIMENSION: int = 768`
   - `mahavishnu/scripts/backfill_document_embeddings_768.py` exposing `async def backfill(batch_size: int = 100) -> dict[str, int]` returning `{"scanned": int, "embedded": int, "failed": int}`, and a `main()` that runs it against the configured database.
 
@@ -474,9 +505,13 @@ Expected: FAIL — `assert 384 == 768`.
 - [ ] **Step 3: Widen the Mahavishnu constants and the embedder wrappers**
 
 - `mahavishnu/core/resilient_embeddings.py`: `STANDARD_EMBEDDING_DIMENSION = 384` → `768`. Update the comment above it (it currently reads *"# Ecosystem standard embedding dimension"*) to record that 768 is the Oneiric-served fleet width.
+
 - `mahavishnu/core/embeddings_oneiric.py`: the `384` in the `get_embeddings_with_oneiric` docstring example → `768`.
+
 - `mahavishnu/core/repositories/embeddings.py`: `embedding_dim: int = Field(default=384, ge=128, le=1024, ...)` → `default=768`.
+
 - `mahavishnu/adapters/pgvector_adapter.py`: the `dimension=384` docstring example → `dimension=768`.
+
 - `mahavishnu/tests/unit/test_mahavishnu_config.py`: the `assert config.embedding_dimension == 384` assertion → `768` (the default is inherited from oneiric's observability settings, changed in B1 Step 5).
 
 **`mahavishnu/ingesters/otel_ingester.py` needs more than the constant.** Changing `self._embedding_dimension = 384` to 768 has **no effect**: `initialize()` overwrites it with the embedder's own dimension, and every embedder wrapper in the same file still reports 384. Widen all four wrapper dimension defaults to 768 (or construct them explicitly, e.g. `AkoshaEmbedder(akosha_url=..., dimension=768)` / `TextOnlyEmbedder(dimension=768)`), and add them to this task's Files block.
@@ -504,14 +539,23 @@ Leave `embedding_dim` alone in the migration — it is a separate `INT NOT NULL`
 Create `mahavishnu/scripts/backfill_document_embeddings_768.py`:
 
 - **Resolve the database through the same source the application uses.** `hybrid_search.py` never reads a Postgres DSN from settings — it receives an already-built `asyncpg.Pool` or `Database`. Resolve the URL via `mahavishnu.core.migrations.get_database_url()` (or the `Database` singleton `HybridSearchEngine` accepts), so the script and the application cannot target different databases.
+
 - Select rows from `search.document_embeddings` joined to `search.documents` where `embedding IS NULL`.
+
 - For each row, embed the document's content with the configured embedding service, then upsert.
+
 - **The exact DML.** Write these columns: `document_id` (unchanged), `model_name` = the new embedder's model id (`text-embedding-3-small`; the column is `NOT NULL` with no default), `embedding_dim` = `768`, `embedding` = the new vector, `created_at` = `now()`. **Do not** reference a `metadata` column — the versioned schema does not define one, even though the repository's own upsert mentions it.
+
 - Process in batches of 100, committing per batch.
+
 - Return `{"scanned": int, "embedded": int, "failed": int}`. `main()` prints those counts and exits non-zero if `failed > 0`.
+
 - **Must be idempotent** — a second run scans zero NULL rows and changes nothing.
+
 - **Index lifecycle:** the HNSW index was created in Step 5 against all-NULL rows. State the chosen lifecycle explicitly — either `REINDEX INDEX search.idx_document_embeddings_hnsw;` after the backfill completes, or a DELETE-and-INSERT strategy in the backfill instead of UPDATE. Verify the chosen approach against the installed pgvector version before committing to it.
+
 - Use timezone-aware datetimes (`DTZ001` is selected in mahavishnu).
+
 - Keep every function at 10 parameters or fewer (`max-args = 10` is enforced there).
 
 - [ ] **Step 7: Run the tests to verify they pass**
@@ -524,8 +568,11 @@ Expected: PASS.
 Add `mahavishnu/docs/runbooks/rebuild-vector-stores-768.md` recording, for operators:
 
 - The Postgres migration to apply, then the backfill command.
+
 - The DuckDB OTel hot-store rebuild: the file is `<platformdirs.user_data_path('mahavishnu')>/mahavishnu_otel.duckdb` **when `hot_store_path` resolves to a file**. Under the default configuration the hot store is **in-memory** (`:memory:`), so there is normally **no file to delete** — state that explicitly rather than sending an operator looking for one.
+
 - The order: **widen schema and embedder first, then re-embed.** A row written during the mixed-width window cannot bind either way.
+
 - The **publish order**: this plan's B1/B2 change oneiric, which is installed non-editably. The operator publishes oneiric and reinstalls the dependent venvs afterwards. Until then, Mahavishnu's hot store is pinned explicitly to 768 (Step 4) and does not depend on the published default.
 
 - [ ] **Step 9: Commit**
@@ -538,11 +585,12 @@ git commit --only <the same paths> -F /tmp/mahavishnu-fleet-width.txt
 
 Commit message subject: `feat(embeddings): migrate Mahavishnu to the 768 fleet width`
 
----
+______________________________________________________________________
 
 ### Task B5: Crackerjack — real embeddings at 768, and the `file_types` filter fix
 
 **Files:**
+
 - Create: `crackerjack/crackerjack/services/ai/dimensions.py` — the leaf constant module
 - Create: `crackerjack/crackerjack/services/ai/local_embedder.py`
 - Modify: `crackerjack/crackerjack/services/ai/embeddings.py` — real backend chain, import the constant from the leaf module
@@ -553,6 +601,7 @@ Commit message subject: `feat(embeddings): migrate Mahavishnu to the 768 fleet w
 - Test: `crackerjack/tests/fixers/test_semantic.py` — invert the two bug-pinning cases, add the semantic-quality regression
 
 **Interfaces:**
+
 - Consumes: nothing from earlier tasks (Crackerjack reaches the OpenAI-compatible endpoint directly over HTTP; it does not import Oneiric's service).
 - Produces:
   - `crackerjack.services.ai.dimensions.EMBEDDING_DIMENSION: int = 768` — **a leaf module.** `crackerjack/models/semantic_models.py` and `crackerjack/services/ai/embeddings.py` both import it. It imports nothing from `crackerjack.*`.
@@ -578,8 +627,11 @@ The **OpenAI path** is where true semantics live, and it is what the search path
 **The routing mechanism.** The fixer and the search path must not share one lazily-resolved chain — they need different backend policies. Make the backend a **per-service policy**:
 
 - `SemanticConfig.embedding_backend` gains real meanings: `"auto"` (the chain), `"openai"` (OpenAI legs only), `"local"` (local legs only).
+
 - `VectorStore.__init__` builds its `EmbeddingService` with that policy, so a caller can pin one.
+
 - `crackerjack/fixers/semantic.py` constructs a service pinned to the local legs.
+
 - The two services each expose their own `backend_name()`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -678,6 +730,7 @@ In `crackerjack/services/ai/embeddings.py`:
 - [ ] **Step 6: Widen `SemanticConfig` and every explicit call site**
 
 - In `crackerjack/models/semantic_models.py`, change `embedding_dimension: int = Field(default=384, ...)` to `default=EMBEDDING_DIMENSION` (import from `crackerjack.services.ai.dimensions`). The `ge=128, le=1024` bounds stay.
+
 - **The default alone is not enough.** Every real construction site passes `embedding_dimension=384` explicitly — **six** of them. Replace all six with `EMBEDDING_DIMENSION`, and update the three affected default-constructed test assertions from 384 to 768.
 
 - [ ] **Step 7: Fix the `file_types` filter**
@@ -695,6 +748,7 @@ The `embeddings` table has no width column, so a stale 384-wide BLOB is read as 
 Two existing classes deliberately pin the behaviour this task fixes. They must be **inverted, not regressed**:
 
 - `TestDiscoverSemanticPatternsFileTypeBug` — assert the row **IS** returned for `file_types=["py"]` and that `related_patterns` is **non-empty**. Rewrite the class docstring.
+
 - `TestFallbackEmbeddingIsNotSemantic::test_unrelated_snippets_score_high_similarity` — delete or invert it. **Keep** `test_identical_text_scores_perfect_similarity`, which still holds. Rewrite the class docstring to describe the new lexical backend.
 
 - [ ] **Step 10: Re-pin the four other affected test files**
@@ -727,16 +781,18 @@ git commit --only <the same paths> -F /tmp/crackerjack-real-embeddings.txt
 
 Commit message subject: `feat(embeddings): replace hash pseudo-vectors with real 768-wide embeddings`
 
----
+______________________________________________________________________
 
 ### Task B6: Fleet embedding width agreement
 
 **Files:**
+
 - Create: `mahavishnu/scripts/check_fleet_embedding_width.py`
 - Modify: `session-buddy/tests/unit/test_reflection_adapter_live_embedding_width.py` — add the Session-Buddy assertion
 - Test: `mahavishnu/tests/unit/test_check_fleet_embedding_width.py` (create)
 
 **Interfaces:**
+
 - Consumes: `FLEET_EMBEDDING_DIM` (Oneiric), `DEFAULT_EMBEDDING_DIM` (Session-Buddy), `FLEET_EMBEDDING_DIM` (Akosha), `STANDARD_EMBEDDING_DIMENSION` (Mahavishnu), `EMBEDDING_DIMENSION` (Crackerjack).
 - Produces: `mahavishnu/scripts/check_fleet_embedding_width.py` exposing `def check_fleet_embedding_width(repo_root: Path) -> list[str]` returning a list of human-readable mismatch strings (empty = consistent) and `def main() -> int` returning `0` when consistent, `1` otherwise.
 
@@ -776,17 +832,24 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'check_fleet_embedding_
 Create `mahavishnu/scripts/check_fleet_embedding_width.py`:
 
 - A table of five `(repo, relative_path, attribute_name)` entries:
+
   - `("oneiric", "oneiric/adapters/observability/embeddings.py", "FLEET_EMBEDDING_DIM")`
   - `("session-buddy", "session_buddy/memory/embedding_dim.py", "DEFAULT_EMBEDDING_DIM")`
   - `("akosha", "akosha/processing/embedding_dim.py", "FLEET_EMBEDDING_DIM")`
   - `("mahavishnu", "mahavishnu/core/resilient_embeddings.py", "STANDARD_EMBEDDING_DIMENSION")`
   - `("crackerjack", "crackerjack/services/ai/dimensions.py", "EMBEDDING_DIMENSION")`
+
 - For each, read the file, parse with `ast.parse`, and read the module-level integer assignment **by handling both node kinds**:
+
   - `ast.Assign` — check every target is an `ast.Name` matching the attribute name, and the value is an `ast.Constant` int.
   - `ast.AnnAssign` — the target is an `ast.Name` matching the attribute name, and the value is an `ast.Constant` int.
+
 - Compare all five to the first (Oneiric's) value. Return one string per mismatch: `"<repo>: declares <n>, fleet is <m>"`.
+
 - A missing repo directory or an unparsable file yields a mismatch string naming the problem — **not** a silent pass.
+
 - `main()` prints each mismatch to stderr and returns `1`; returns `0` and prints `fleet embedding width: 768` when consistent.
+
 - Resolve the fleet root with `resolve_projects_root()` from `scripts/bodai_paths.py`, accepting an explicit path override for the test.
 
 - [ ] **Step 4: Add the Session-Buddy assertion**
@@ -821,7 +884,7 @@ git commit --only tests/unit/test_reflection_adapter_live_embedding_width.py -F 
 
 Commit message subjects: `feat(checks): add the cross-repo fleet embedding width check` and `test(embeddings): pin the session-buddy fleet width at 768`.
 
----
+______________________________________________________________________
 
 ## Plan Self-Review
 

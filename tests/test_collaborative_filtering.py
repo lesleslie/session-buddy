@@ -316,18 +316,22 @@ class TestCollaborativeFilteringEngine:
 class TestConvenienceFunctions:
     """Test convenience functions."""
 
-    def test_get_collaborative_engine(self) -> None:
+    def test_get_collaborative_engine(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         """Test get_collaborative_engine convenience function."""
-        with TemporaryDirectory() as tmpdir:
-            import os
+        # ``tmp_path`` outlives the test, so the working directory stays valid
+        # for the rest of the session. A ``TemporaryDirectory`` would be
+        # deleted on exit while the process cwd was still inside it, and every
+        # later ``os.getcwd()`` would raise ``FileNotFoundError`` and abort
+        # the whole pytest session with an INTERNALERROR.
+        monkeypatch.chdir(tmp_path)
 
-            os.chdir(tmpdir)
+        # Should create default path
+        engine = get_collaborative_engine()
 
-            # Should create default path
-            engine = get_collaborative_engine()
-
-            assert isinstance(engine, CollaborativeFilteringEngine)
-            assert engine.db_path == Path.cwd() / ".session-buddy" / "skills.db"
+        assert isinstance(engine, CollaborativeFilteringEngine)
+        assert engine.db_path == Path.cwd() / ".session-buddy" / "skills.db"
 
     def test_get_collaborative_engine_with_path(self, test_db_with_interactions: Path) -> None:
         """Test get_collaborative_engine with custom path."""

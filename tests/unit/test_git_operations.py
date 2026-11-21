@@ -414,11 +414,13 @@ class TestWorktreeOperations:
     ) -> None:
         """get_worktree_info formats detached HEAD state correctly."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_repository",
+            git_worktrees,
+            "is_git_repository",
             lambda _directory: True,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_worktree",
+            git_worktrees,
+            "is_git_worktree",
             lambda _directory: True,
         )
 
@@ -475,18 +477,8 @@ class TestWorktreeOperations:
     ) -> None:
         """list_worktrees returns an empty list when git worktree list fails."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees._run_git_worktree_list",
-            lambda _directory: None,
-        )
-
-        assert list_worktrees(tmp_git_repo) == []
-
-    def test_list_worktrees_returns_empty_when_runner_fails(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_git_repo: Path
-    ) -> None:
-        """list_worktrees returns an empty list when git worktree list fails."""
-        monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees._run_git_worktree_list",
+            git_worktrees,
+            "_run_git_worktree_list",
             lambda _directory: None,
         )
 
@@ -1017,11 +1009,13 @@ class TestPruneDelayValidation:
     def test_check_for_changes_clean_and_dirty(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         """Change detection handles clean and dirty working trees."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.get_worktree_info",
+            git_worktrees,
+            "get_worktree_info",
             lambda _directory: None,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.get_git_status",
+            git_worktrees,
+            "get_git_status",
             lambda _directory: ([], []),
         )
         modified, untracked, output = _check_for_changes(tmp_path)
@@ -1030,7 +1024,8 @@ class TestPruneDelayValidation:
         assert any("clean" in line.lower() for line in output)
 
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.get_worktree_info",
+            git_worktrees,
+            "get_worktree_info",
             lambda _directory: WorktreeInfo(
                 path=tmp_path,
                 branch="feature",
@@ -1038,7 +1033,8 @@ class TestPruneDelayValidation:
             ),
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.get_git_status",
+            git_worktrees,
+            "get_git_status",
             lambda _directory: (["modified.txt"], ["new.txt"]),
         )
         modified, untracked, output = _check_for_changes(tmp_path)
@@ -1049,7 +1045,8 @@ class TestPruneDelayValidation:
     def test_check_for_changes_non_repo(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         """Change detection handles non-repo inputs."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_repository",
+            git_worktrees,
+            "is_git_repository",
             lambda _directory: False,
         )
         modified, untracked, output = _check_for_changes(tmp_path)
@@ -1092,7 +1089,8 @@ class TestPruneDelayValidation:
     ):
         """Optimization helper handles repo, busy, and non-repo branches."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_repository",
+            git_worktrees,
+            "is_git_repository",
             lambda _directory: False,
         )
         assert _optimize_git_repository(tmp_path) == [
@@ -1100,11 +1098,13 @@ class TestPruneDelayValidation:
         ]
 
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_repository",
+            git_worktrees,
+            "is_git_repository",
             lambda _directory: True,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_operation_in_progress",
+            git_worktrees,
+            "is_git_operation_in_progress",
             lambda _directory: True,
         )
         assert _optimize_git_repository(tmp_path) == [
@@ -1112,17 +1112,20 @@ class TestPruneDelayValidation:
         ]
 
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_operation_in_progress",
+            git_worktrees,
+            "is_git_operation_in_progress",
             lambda _directory: False,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.schedule_automatic_git_gc",
+            git_worktrees,
+            "schedule_automatic_git_gc",
             lambda **kwargs: (True, "scheduled"),
         )
         assert _optimize_git_repository(tmp_path) == ["scheduled"]
 
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.schedule_automatic_git_gc",
+            git_worktrees,
+            "schedule_automatic_git_gc",
             lambda **kwargs: (False, "failed"),
         )
         assert _optimize_git_repository(tmp_path) == ["❌ failed"]
@@ -1132,15 +1135,18 @@ class TestPruneDelayValidation:
     ):
         """Optimization helper handles scheduling exceptions."""
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_repository",
+            git_worktrees,
+            "is_git_repository",
             lambda _directory: True,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.is_git_operation_in_progress",
+            git_worktrees,
+            "is_git_operation_in_progress",
             lambda _directory: False,
         )
         monkeypatch.setattr(
-            "session_buddy.utils.git_worktrees.schedule_automatic_git_gc",
+            git_worktrees,
+            "schedule_automatic_git_gc",
             lambda **kwargs: (_ for _ in ()).throw(RuntimeError("boom")),
         )
         with pytest.raises(RuntimeError, match="boom"):

@@ -716,7 +716,7 @@ class TestCheckDependenciesHealth:
             assert "multi_project" in result.metadata["available"]
 
     @pytest.mark.asyncio
-    async def test_dependencies_health_multi_project_import_error(self) -> None:
+    async def test_dependencies_health_multi_project_import_error(self, monkeypatch) -> None:
         """Test that an ImportError from find_spec is treated as 'unavailable' rather than propagated.
 
         The health check is best-effort: a transient import-time failure for
@@ -727,6 +727,14 @@ class TestCheckDependenciesHealth:
                 raise ImportError("Module not found")
             return MagicMock()  # Return truthy MagicMock for other modules
 
+        # ``_module_available`` falls back to ``name in sys.modules`` when
+        # ``find_spec`` raises, so a module that an earlier test already
+        # imported reports as AVAILABLE. Drop it so the assertion is about
+        # the find_spec failure path and not about import history.
+        monkeypatch.delitem(
+            sys.modules, "session_buddy.multi_project_coordinator", raising=False
+        )
+
         with patch(
             "importlib.util.find_spec", side_effect=mock_find_spec
         ), patch.dict(sys.modules, {"session_buddy.utils.quality_utils_v2": None}):
@@ -736,7 +744,7 @@ class TestCheckDependenciesHealth:
             assert result.name == "dependencies"
 
     @pytest.mark.asyncio
-    async def test_dependencies_health_multi_project_generic_exception(self) -> None:
+    async def test_dependencies_health_multi_project_generic_exception(self, monkeypatch) -> None:
         """Test that a generic Exception from find_spec is treated as 'unavailable' rather than propagated.
 
         The health check is best-effort: any failure to probe multi_project
@@ -746,6 +754,12 @@ class TestCheckDependenciesHealth:
             if name == "session_buddy.multi_project_coordinator":
                 raise Exception("Unknown error")
             return MagicMock()  # Return truthy MagicMock for other modules
+
+        # See the sibling test: the sys.modules fallback has to see the
+        # module absent for this path to report it unavailable.
+        monkeypatch.delitem(
+            sys.modules, "session_buddy.multi_project_coordinator", raising=False
+        )
 
         with patch(
             "importlib.util.find_spec", side_effect=mock_find_spec

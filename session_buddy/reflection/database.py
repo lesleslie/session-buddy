@@ -131,6 +131,32 @@ class ReflectionDatabase:
         # Use thread-local storage for connections to avoid threading issues
         self.local = threading.local()
         self.lock = threading.RLock()  # Re-entrant for nested access in temp DB
+        # Shared connection for in-memory (temp) databases. ``None`` until
+        # ``initialize()`` creates it, and ``None`` again after ``close()``
+        # releases it -- so the "is there one yet?" test is ``is None``,
+        # not ``hasattr``.
+        self._shared_conn: duckdb.DuckDBPyConnection | None = None
+
+        # Every connection this instance opens, keyed by ``id()``.
+        #
+        # ``self.local`` is a ``threading.local``, so a connection opened
+        # on an executor thread is invisible from the event-loop thread.
+        # ``close()`` runs on the event-loop thread, so without this
+        # registry it could not reach -- let alone close -- a connection
+        # that a worker thread opened, and that connection leaked along
+        # with the DuckDB TaskScheduler threads it holds.
+        #
+        # The registry is deliberately thread-agnostic: it is the single
+        # place ``close()`` enumerates connections from.
+        self._live_conns: dict[int, duckdb.DuckDBPyConnection] = {}
+        # An RLock, not a Lock: the temp-DB path holds it while opening
+        # and binding a connection, and both of those take it again.
+        self._live_conns_lock = threading.RLock()
+        # Bumped by ``close()``. A thread-local connection whose recorded
+        # generation is stale was closed by a previous ``close()``, so
+        # ``_get_conn`` must open a fresh one instead of handing back a
+        # closed connection.
+        self._conn_generation = 0
 
         # Embedding system — HTTP providers are stateless, no initialization needed
         self.embedding_dim = DEFAULT_EMBEDDING_DIM  # provider vector width
@@ -177,6 +203,52 @@ class ReflectionDatabase:
     def __del__(self) -> None:
         """Cleanup connection on deletion."""
         self.close()
+
+    def _open_conn(self) -> duckdb.DuckDBPyConnection:
+        """Open a connection, register it, and bind it as this thread's.
+
+        Every connection this instance opens goes through here, so the
+        registry stays complete no matter which thread opened it. The
+        registry holds a strong reference, so the ``id()`` key cannot be
+        recycled while the connection is live.
+
+        The DuckDB open happens OUTSIDE the lock -- it is file I/O and
+        can be slow. Registering and binding happen INSIDE it, which is
+        what makes the pair atomic with respect to ``close()``:
+
+        - ``close()`` drains the registry and bumps the generation
+          under the same lock, so it cannot land between the register
+          and the bind and leave a closed connection cached under the
+          new generation.
+        - If ``close()`` runs first, the connection opened here is
+          registered and bound under the ALREADY-BUMPED generation, so
+          it is live and correctly tracked.
+
+        The lock is an RLock because the temp-DB path holds it while
+        calling this.
+        """
+        conn = open_healthy_duckdb(
+            self.db_path, config={"allow_unsigned_extensions": True}
+        )
+        with self._live_conns_lock:
+            self._live_conns[id(conn)] = conn
+            self.local.conn = conn
+            self.local.conn_gen = self._conn_generation
+        return conn
+
+    def _bind_local(self, conn: duckdb.DuckDBPyConnection) -> None:
+        """Remember ``conn`` as the calling thread's connection.
+
+        The generation is recorded alongside it so ``close()`` can mark
+        the cached connection stale for threads it cannot reach.
+
+        Binding takes the same lock ``close()`` takes, so a connection
+        cannot be bound with a generation that ``close()`` has already
+        invalidated -- which would cache a closed connection as live.
+        """
+        with self._live_conns_lock:
+            self.local.conn = conn
+            self.local.conn_gen = self._conn_generation
 
     def _raw_connect(self) -> duckdb.DuckDBPyConnection:
         """Open a DuckDB connection, converting lock conflicts to DatabaseLockedError."""
@@ -265,18 +337,21 @@ class ReflectionDatabase:
 
         # Create the connection for the current thread
         if self.is_temp_db:
-            # For temp DBs, create a shared connection
-            with self.lock:
-                self._shared_conn = open_healthy_duckdb(
-                    self.db_path, config={"allow_unsigned_extensions": True}
-                )
-                initialize_schema(self._shared_conn, self.embedding_dim)
-                self.local.conn = self._shared_conn
+            # For temp DBs, create a shared connection. The assignment
+            # to ``_shared_conn`` happens under the same lock
+            # ``close()`` takes, so a close that lands during
+            # initialization cannot leave this attribute pointing at a
+            # connection it already closed -- ``_get_conn`` reads this
+            # attribute to decide whether to reopen.
+            with self.lock, self._live_conns_lock:
+                shared = self._open_conn()
+                initialize_schema(shared, self.embedding_dim)
+                self._shared_conn = shared
         else:
             # For non-temporary DBs, create a connection in the local storage
-            self.local.conn = open_healthy_duckdb(
-                self.db_path, config={"allow_unsigned_extensions": True}
-            )
+            # ``_open_conn`` registers AND binds it, atomically with
+            # respect to ``close()``.
+            self._open_conn()
 
     async def _ensure_tables(self) -> None:
         """Ensure the reflection schema exists.
@@ -306,21 +381,29 @@ class ReflectionDatabase:
 
         # For test environments using in-memory DB, create a shared connection with locking
         if self.is_temp_db:
-            with self.lock:
-                if not hasattr(self, "_shared_conn"):
-                    self._shared_conn = open_healthy_duckdb(
-                        self.db_path, config={"allow_unsigned_extensions": True}
-                    )
-                    initialize_schema(self._shared_conn, self.embedding_dim)
-                self.local.conn = self._shared_conn
-            return self._shared_conn
+            # Both locks, in this order: ``self.lock`` serialises the
+            # shared connection itself, and ``_live_conns_lock`` keeps
+            # this binding atomic with respect to ``close()``.
+            with self.lock, self._live_conns_lock:
+                shared = self._shared_conn
+                if shared is None:
+                    shared = self._open_conn()
+                    initialize_schema(shared, self.embedding_dim)
+                    self._shared_conn = shared
+                self._bind_local(shared)
+            return shared
 
         # For normal environments, use thread-local storage
-        if not hasattr(self.local, "conn") or self.local.conn is None:
-            self.local.conn = open_healthy_duckdb(
-                self.db_path, config={"allow_unsigned_extensions": True}
-            )
-        return self.local.conn
+        local_conn = getattr(self.local, "conn", None)
+        local_gen = getattr(self.local, "conn_gen", None)
+        if local_conn is None or local_gen != self._conn_generation:
+            # Either this thread has no connection yet, or a previous
+            # ``close()`` closed the one it had -- the generation bump
+            # marks that, so a stale connection is never handed back.
+            # ``_open_conn`` registers AND binds, atomically with
+            # respect to ``close()``.
+            local_conn = self._open_conn()
+        return local_conn
 
     async def get_embedding(self, text: str) -> list[float]:
         """Get embedding for text using HTTP embedding provider.
@@ -607,9 +690,14 @@ class ReflectionDatabase:
             msg = "Database not initialized"
             raise RuntimeError(msg)
 
-        conn = self._get_conn()
-
         def _update() -> bool:
+            # Resolve the connection INSIDE the worker thread: a DuckDB
+            # connection is not thread-safe, and this object hands out one
+            # connection per thread (``_get_conn``). Resolving it on the
+            # calling thread and using it from the executor made
+            # concurrent updates share one connection, which the DuckDB
+            # client refuses ("connection is busy with another call").
+            conn = self._get_conn()
             # Check if reflection exists
             # DuckDB connection, not SQLAlchemy; the only interpolated
             # value is a module-level table-name constant.
@@ -671,9 +759,14 @@ class ReflectionDatabase:
             msg = "Database not initialized"
             raise RuntimeError(msg)
 
-        conn = self._get_conn()
-
         def _delete() -> bool:
+            # Resolve the connection INSIDE the worker thread: a DuckDB
+            # connection is not thread-safe, and this object hands out one
+            # connection per thread (``_get_conn``). Resolving it on the
+            # calling thread and using it from the executor made
+            # concurrent deletes share one connection, which the DuckDB
+            # client refuses ("connection is busy with another call").
+            conn = self._get_conn()
             # Check if reflection exists
             # DuckDB connection, not SQLAlchemy; the only interpolated
             # value is a module-level table-name constant.
@@ -752,27 +845,75 @@ class ReflectionDatabase:
         ``__del__`` during garbage collection, so it must not assume
         any specific state.
 
+        EVERY connection this instance opened is closed, whichever thread
+        opened it. ``self.local`` is a ``threading.local``, so a
+        connection opened on an executor thread is invisible from the
+        calling thread -- the thread-agnostic registry (``_live_conns``)
+        is what makes those reachable. The generation counter is bumped
+        afterwards so a thread-local connection cached on a thread this
+        call cannot reach is recognised as stale and reopened on next
+        use rather than handed back closed.
+
         Example:
             >>> db.close()
         """
         local = getattr(self, "local", None)
-        if local is None:
-            return
-        if hasattr(local, "conn") and local.conn is not None:
+        if local is not None:
             with suppress(Exception):
-                local.conn.close()
-            local.conn = None
+                local.conn = None
+
+        for conn in self._take_live_conns():
+            with suppress(Exception):
+                conn.close()
+
+    def _take_live_conns(self) -> list[Any]:
+        """Drain the connection registry, invalidate the generation.
+
+        Both happen under ``_live_conns_lock``, the same lock that
+        registers and binds a connection, so the drain cannot land
+        between a connection being registered and being bound -- which
+        would leave a closed connection cached under the new generation.
+
+        The registry is thread-agnostic, so this reaches connections
+        opened on executor threads as well as the calling thread's.
+        """
+        live = getattr(self, "_live_conns", None)
+        lock = getattr(self, "_live_conns_lock", None)
+        if live is None or lock is None:
+            return []
+        with lock:
+            conns = list(live.values())
+            live.clear()
+            # Mark every thread-local connection stale, including the
+            # ones cached on threads this call cannot reach.
+            self._conn_generation = getattr(self, "_conn_generation", 0) + 1
+            self._shared_conn = None
+        return conns
 
     async def aclose(self) -> None:
         """Async close database connection.
 
-        This is an async wrapper around close() for use in async contexts.
+        The connections are closed in an executor so the event loop is not
+        blocked. They are taken from the thread-agnostic registry, so a
+        connection opened on an executor thread is closed too -- the
+        snapshot does not depend on which thread calls this.
 
         Example:
             >>> await db.aclose()
         """
-        # Run sync close in executor to avoid blocking event loop
-        await asyncio.get_event_loop().run_in_executor(None, self.close)
+        local = getattr(self, "local", None)
+        if local is not None:
+            with suppress(Exception):
+                local.conn = None
+
+        conns = self._take_live_conns()
+
+        def _close_all() -> None:
+            for conn in conns:
+                with suppress(Exception):
+                    conn.close()
+
+        await asyncio.get_event_loop().run_in_executor(None, _close_all)
 
     async def get_stats(self) -> dict[str, Any]:
         """Get database statistics.

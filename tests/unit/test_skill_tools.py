@@ -67,7 +67,7 @@ def _install_state(state: SignerFeedState | None) -> None:
 
 def _build_app() -> Any:
     """Build a fresh FastMCP app with the skill tools registered."""
-    from fastmcp import FastMCP
+    from mcp_common.fastmcp import FastMCP
 
     app = FastMCP("session-buddy-test")
     register_skill_tools(app)

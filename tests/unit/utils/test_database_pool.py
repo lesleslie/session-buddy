@@ -13,12 +13,31 @@ Covers:
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from session_buddy.utils import database_pool as dbp
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _close_pools_after_test() -> Iterator[None]:
+    """Close every pool a test created.
+
+    The pools in this module are built with ``atexit.register`` stubbed
+    out, so the process-global atexit handler never closes them. Without
+    this fixture each test left an open DuckDB instance (and the worker
+    threads DuckDB spawns eagerly at connect time) behind.
+    """
+    yield
+    dbp.close_all_pools()
 
 
 # ---------------------------------------------------------------------------
@@ -77,17 +96,20 @@ class TestDatabaseConnectionPoolInit:
         dbp.DatabaseConnectionPool(str(nested / "x.duckdb"))
         assert nested.is_dir()
 
-    def test_init_registers_atexit_cleanup(
+    def test_init_does_not_register_per_instance_atexit_cleanup(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """The module-level ``close_all_pools`` already covers every pool.
+
+        A per-instance ``atexit.register(self.close_all)`` grew the
+        process-global atexit list once per pool for no benefit.
+        """
         captured = _stub_atexit(monkeypatch)
         pool = dbp.DatabaseConnectionPool(str(tmp_path / "p.duckdb"))
-        assert captured.called
-        # The first registered callable is the pool's close_all bound method.
-        registered = [call.args[0] for call in captured.call_args_list]
-        assert any(getattr(c, "__self__", None) is pool for c in registered)
+        assert not captured.called
+        pool.close_all()
 
     def test_init_default_max_connections(
         self,
@@ -468,17 +490,23 @@ class TestCloseAll:
         assert pool._pool == []
         assert pool._active_connections == {}
 
-    def test_close_all_shuts_down_executor(
+    def test_close_all_leaves_the_shared_executor_running(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """The executor is process-wide and outlives any single pool.
+
+        ``close_all_pools`` -- not ``pool.close_all`` -- shuts it down.
+        """
         pool = _make_pool(tmp_path, monkeypatch, max_connections=2)
-        # Force executor creation.
+        # The pool no longer owns an executor; it uses the shared one.
         executor = pool._get_executor()
-        assert pool._executor is executor
+        assert executor is dbp._get_shared_executor()
         pool.close_all()
         assert pool._executor is None
+        # The shared executor survives an individual pool's teardown.
+        assert dbp._get_shared_executor() is executor
 
 
 # ---------------------------------------------------------------------------
@@ -571,14 +599,15 @@ class TestGetDatabasePoolModule:
         # max_connections from the first call wins — the cache key is the
         # path alone.
         assert first.max_connections == 4
-        # Only one DatabaseConnectionPool was constructed, so atexit
-        # register should have fired once for it.
+        # Only one DatabaseConnectionPool was constructed, and it does not
+        # register itself with atexit -- the module-level
+        # ``close_all_pools`` covers every cached pool.
         registrations = [
             call.args[0]
             for call in captured.call_args_list
             if isinstance(getattr(call.args[0], "__self__", None), dbp.DatabaseConnectionPool)
         ]
-        assert len(registrations) == 1
+        assert registrations == []
         first.close_all()
 
     def test_get_database_pool_different_paths_yield_different_pools(
@@ -611,3 +640,93 @@ class TestGetDatabasePoolModule:
         assert dbp._connection_pools == {}
         assert a._closed is True
         assert b._closed is True
+
+    def test_pool_cache_evicts_the_oldest_idle_pool(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A pool with nothing checked out is evicted when the cap is hit."""
+        if not dbp.DUCKDB_AVAILABLE:
+            pytest.skip("duckdb is unavailable in this environment")
+        _stub_atexit(monkeypatch)
+        dbp._connection_pools.clear()
+        # Fill the cache to the cap.
+        for i in range(dbp._MAX_CACHED_POOLS):
+            dbp.get_database_pool(str(tmp_path / f"pool-{i}.duckdb"))
+        assert len(dbp._connection_pools) == dbp._MAX_CACHED_POOLS
+
+        oldest_path = str(tmp_path / "pool-0.duckdb")
+        oldest = dbp._connection_pools[oldest_path]
+        dbp.get_database_pool(str(tmp_path / "one-more.duckdb"))
+
+        assert oldest_path not in dbp._connection_pools
+        # The evicted pool is RELEASED, not closed: a caller may still
+        # hold it, and closing it would hand that caller a
+        # ``RuntimeError("Connection pool is closed")`` on its next
+        # checkout.
+        assert oldest._closed is False
+        assert len(dbp._connection_pools) == dbp._MAX_CACHED_POOLS
+
+    def test_evicted_pool_stays_usable_for_a_caller_that_still_holds_it(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Evicting a pool must not break a caller that holds it.
+
+        The window is real: a caller takes a pool from
+        ``get_database_pool`` and only then checks a connection out. If
+        eviction closed the pool, that caller would hit
+        ``RuntimeError("Connection pool is closed")`` on the checkout it
+        had not reached yet.
+        """
+        if not dbp.DUCKDB_AVAILABLE:
+            pytest.skip("duckdb is unavailable in this environment")
+        _stub_atexit(monkeypatch)
+        dbp._connection_pools.clear()
+        for i in range(dbp._MAX_CACHED_POOLS):
+            dbp.get_database_pool(str(tmp_path / f"pool-{i}.duckdb"))
+
+        held_path = str(tmp_path / "pool-0.duckdb")
+        held = dbp._connection_pools[held_path]
+
+        # Push the cache over the cap so the held pool is evicted.
+        dbp.get_database_pool(str(tmp_path / "one-more.duckdb"))
+        assert held_path not in dbp._connection_pools
+
+        # The holder can still check a connection out of it.
+        conn = held.get_connection()
+        assert conn is not None
+        held.return_connection(conn)
+
+    def test_pool_cache_does_not_evict_a_pool_with_a_live_connection(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A pool whose connection is checked out is never evicted.
+
+        ``release_if_idle()`` refuses to touch a pool with a connection
+        checked out -- closing a connection another thread is mid-query
+        on breaks that query -- so it reports False and the cap is
+        therefore soft: a busy pool is kept.
+        """
+        if not dbp.DUCKDB_AVAILABLE:
+            pytest.skip("duckdb is unavailable in this environment")
+        _stub_atexit(monkeypatch)
+        dbp._connection_pools.clear()
+        for i in range(dbp._MAX_CACHED_POOLS):
+            dbp.get_database_pool(str(tmp_path / f"pool-{i}.duckdb"))
+
+        busy_path = str(tmp_path / "pool-0.duckdb")
+        busy = dbp._connection_pools[busy_path]
+        conn = busy.get_connection()
+        assert busy.release_if_idle() is False
+
+        dbp.get_database_pool(str(tmp_path / "one-more.duckdb"))
+
+        # The busy pool survived, and its connection was not closed.
+        assert busy_path in dbp._connection_pools
+        assert busy._closed is False
+        busy.return_connection(conn)

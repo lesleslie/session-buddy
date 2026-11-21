@@ -36,6 +36,25 @@ except ImportError:
     DUCKDB_AVAILABLE = False
 
 
+def _is_missing_property_graph_grammar(message: str) -> bool:
+    """Whether a parser error means the property-graph grammar is absent.
+
+    The property-graph grammar is an optional part of the ``duckpgq``
+    extension: a DuckDB build can ship the extension without it, and
+    then ``CREATE PROPERTY GRAPH`` fails to PARSE. DuckDB reports that
+    specifically as a parse error at the word PROPERTY:
+
+        Parser Error: syntax error at or near "PROPERTY"
+
+    A syntax error in the statement itself reports a DIFFERENT token --
+    the name of whatever the parser choked on -- so matching the token
+    is what keeps a malformed ``CREATE PROPERTY GRAPH`` from being
+    mistaken for a missing feature and silently downgraded to the
+    non-DuckPGQ fallback.
+    """
+    return 'at or near "PROPERTY"' in message
+
+
 class KnowledgeGraphDatabase:
     """Manages knowledge graph using DuckDB + DuckPGQ extension.
 
@@ -145,7 +164,7 @@ class KnowledgeGraphDatabase:
         self.conn = duckdb.connect(self.db_path)
         assert self.conn is not None  # Type narrowing
 
-        # Install and load DuckPGQ extension
+        # Install and load the DuckPGQ extension (optional).
         try:
             self.conn.execute("INSTALL duckpgq FROM community")
             self.conn.execute("LOAD duckpgq")
@@ -244,8 +263,27 @@ class KnowledgeGraphDatabase:
                     )
                 """)
             except Exception as e:
-                if "already exists" not in str(e).lower():
-                    raise
+                message = str(e)
+                if "already exists" in message.lower():
+                    return
+                exc_name = type(e).__name__
+                if exc_name == "ParserException" and _is_missing_property_graph_grammar(
+                    message
+                ):
+                    # This DuckDB build ships the duckpgq extension without
+                    # the property-graph grammar, so CREATE PROPERTY GRAPH
+                    # does not parse. The module documents non-DuckPGQ mode as
+                    # the fallback for any DuckPGQ unavailability, so fall
+                    # back instead of letting the ParserException abort
+                    # schema creation. The warning names the cause, so the
+                    # fallback is never silent.
+                    self._duckpgq_installed = False
+                    logger.warning(
+                        f"DuckPGQ property graphs unavailable in this DuckDB "
+                        f"build (non-fatal, using non-DuckPGQ mode): {e}"
+                    )
+                    return
+                raise
 
     async def create_entity(
         self,

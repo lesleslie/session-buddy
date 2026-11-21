@@ -50,7 +50,7 @@ def main(profiles: list[str]) -> None:
         out_dir = FIXTURES / profile
         out_dir.mkdir(parents=True, exist_ok=True)
         names = _capture(profile)
-        (out_dir / "tool_names.json").write_text(json.dumps(names, indent=2))
+        (out_dir / "tool_names.json").write_text(json.dumps(names, indent=2) + "\n")
         print(f"{profile}: {len(names)} tools captured → {out_dir}/tool_names.json")
 
 

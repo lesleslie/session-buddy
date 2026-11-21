@@ -52,7 +52,7 @@ from session_buddy.mcp.skill_schema import SkillMetadata
 from session_buddy.skills_signer import canonical_payload_for_signing
 
 if TYPE_CHECKING:
-    from fastmcp import FastMCP
+    from mcp_common.fastmcp import FastMCP
 
 logger = logging.getLogger(__name__)
 

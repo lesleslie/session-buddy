@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import builtins
 import importlib.util
-import os
 import sys
 import types
 from typing import TYPE_CHECKING, Any
@@ -93,7 +92,9 @@ async def test_get_app_monitor_registers_singleton(
 
     # Monkeypatch HOME first, then reset and configure
     monkeypatch.setenv("HOME", str(tmp_path))
-    os.chdir(tmp_path)
+    # ``monkeypatch.chdir`` restores the working directory at teardown; a bare
+    # ``os.chdir`` would leak it into every later test in the session.
+    monkeypatch.chdir(tmp_path)
 
     # First call creates and registers the monitor
     monitor = await instance_managers.get_app_monitor()
