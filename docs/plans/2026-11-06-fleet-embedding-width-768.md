@@ -2,13 +2,48 @@
 status: draft
 role: implementation
 date: 2026-11-06
-last_reviewed: 2026-11-06
+last_reviewed: 2026-11-21
 superseded_by: null
 blocks_on: []
 topic: embeddings
 ---
 
 # Fleet Embedding Width 768 Implementation Plan
+
+> ⚠ **Revision note — 2026-11-20: the width and the mock rule have both
+> changed. See "Operator decisions" below before executing any task in this
+> plan.** This plan remains the best source for the *mechanics* of the
+> fleet embedding migration — the Oneiric OpenAI leg, the credential
+> wiring, the base-URL convention, the per-repo lint gates and the
+> cross-repo width check. Its **width** and its **mock** instruction are
+> superseded.
+>
+> **Current position:** `mahavishnu/docs/plans/2026-11-19-fleet-standardisation.md`.
+
+## Operator decisions — 2026-11-20
+
+| This plan says | Superseded by |
+|---|---|
+| **"Fleet embedding width: 768"**, source of truth `FLEET_EMBEDDING_DIM` | **1024** — a fixed fleet width, *independent of the model*. The rule is that a **model must be admissible at the fleet width** (natively, or by Matryoshka truncation), not that the width follows the model. 1024 is the only width that satisfies every hard constraint at once: it indexes as a plain `vector` with HNSW in pgvector, whose ceiling is **2000 dimensions** (3072 and 2048 both exceed it and would need a `halfvec` column plus a cast-expression index); it is admitted by **every** candidate model in the field, where 1536 is a legacy width that only OpenAI and the retired `embed-v4` still offer; and the quality difference among 1024 / 1536 / 3072 is far below what our corpus can measure. A fixed width also keeps the storage contract stable, so a model change costs one re-embed rather than a re-embed *plus* a schema migration — and the migration is the expensive half, because DuckDB cannot widen a fixed-size ARRAY and `CREATE TABLE IF NOT EXISTS` never alters. |
+| **Model: `text-embedding-3-small` with `dimensions=768`** (Matryoshka-shortened) | **`text-embedding-3-large`, and `dimensions` IS sent — always, as `1024`.** 3-large is natively 3072, so reaching the fleet width *requires* a truncation on every request. The client decides from a **declared capability on the leg** — including *how* the width is requested, because the field name is per-vendor (`dimensions` for OpenAI, `output_dimension` for Voyage and Cohere, `output_dimensionality` for Gemini) — never from the model's name. 3-large was chosen over `text-embedding-3-small` on retrieval quality (MTEB retrieval nDCG@10 **55.4** against **51.7**) at a price difference that is immaterial at fleet volume (10M tokens/month is $1.30 against $0.20). |
+| **"The `mock` fallback widens 384 → 768, so an offline deployment still writes fleet-width vectors"** | **The mock must not write at all.** In any tier that holds semantic vectors it is a **startup failure**, not a per-request fallback and not a widened one. A width-compatible mock is a silent corruption no dimension check can detect — and the mock's 384 is exactly what hid Akosha's original dimension defect, because it matched a stale `INT8[384]` column. |
+| Probe order `openai_gateway → openai_direct → llama_cpp → minimax → model2vec → mock` | The order stands, but **llama-server, `model2vec` and the `mock` leave the semantic chain** — the mock is a startup failure and the others are not width-eligible at 1024 — and `llama_embed`/EmbeddingGemma must leave too: a different model is a different vector space, not a failover. |
+
+**What is unchanged and still valid:** the OpenAI leg design and its reuse of
+Oneiric's existing `OpenAIEmbeddingAdapter`; the Bifrost virtual-key rule
+(`BIFROST_VIRTUAL_KEY`, never a provider key — the gateway returns a hard
+`401 virtual_key_required`); direct OpenAI via `OPENAI_API_KEY` read from the
+environment at call time; the base-URL convention (a base URL includes the
+API prefix; the endpoint is `{base}/embeddings`); the "wrong-width vectors
+are rejected, never coerced" invariant; the per-repo lint and test gate
+table; and the `FLEET_EMBEDDING_DIM` constant in
+`oneiric/adapters/observability/embeddings.py` as the source of truth.
+
+**One addition:** the compatibility check is on
+**`(model, dimensions, space_version)`**, not on width alone. A width check
+cannot distinguish two vector spaces — Session-Buddy's live chain currently
+marks `llama_embed` (EmbeddingGemma-300M, native 768) eligible alongside
+the two OpenAI legs at the fleet width.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
