@@ -81,7 +81,7 @@ class TestRegisterMultiProjectTools:
         register_multi_project_tools(mcp)
         for name, fn in mcp.tools.items():
             assert callable(fn), f"tool {name!r} is not callable"
-            assert asyncio_iscoroutinefunction(fn), (
+            assert _is_coroutine_function(fn), (
                 f"tool {name!r} is not an async coroutine function"
             )
 
@@ -123,16 +123,16 @@ class TestRegisterMultiProjectTools:
 # ---------------------------------------------------------------------------
 
 
-def asyncio_iscoroutinefunction(fn: Any) -> bool:
+def _is_coroutine_function(fn: Any) -> bool:
     """Return True if ``fn`` is an async coroutine function.
 
-    Wraps :func:`asyncio.iscoroutinefunction` with a portable import
+    Wraps :func:`inspect.iscoroutinefunction` with a local import
     so the test module can be collected even when ``asyncio_mode`` is
     not yet applied.
     """
-    import asyncio
+    import inspect
 
-    return asyncio.iscoroutinefunction(fn)
+    return inspect.iscoroutinefunction(fn)
 
 
 class TestMultiProjectToolsRoundTrip:

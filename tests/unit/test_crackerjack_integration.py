@@ -71,7 +71,7 @@ class TestCrackerjackIntegrationMethodExists:
         integration = CrackerjackIntegration()
 
         # Method should be async
-        assert asyncio.iscoroutinefunction(integration.execute_crackerjack_command), (
+        assert inspect.iscoroutinefunction(integration.execute_crackerjack_command), (
             "execute_crackerjack_command not async"
         )
 

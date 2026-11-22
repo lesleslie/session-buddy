@@ -64,9 +64,9 @@ def gate_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_module_exposes_checkpoint_async() -> None:
     """The wrapper exports a coroutine function ``checkpoint``."""
-    import asyncio
+    import inspect
 
-    assert asyncio.iscoroutinefunction(checkpoint_mod.checkpoint)
+    assert inspect.iscoroutinefunction(checkpoint_mod.checkpoint)
 
 
 # ---------------------------------------------------------------------------

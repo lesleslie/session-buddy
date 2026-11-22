@@ -6,6 +6,7 @@ from __future__ import annotations
 pytest_plugins = ["tests.helpers"]
 
 import asyncio
+import inspect
 import os
 import shutil
 import sys
@@ -1018,7 +1019,7 @@ def pytest_collection_modifyitems(config, items):
 
     # Add async marker to all async tests
     for item in items:
-        if asyncio.iscoroutinefunction(item.function):
+        if inspect.iscoroutinefunction(item.function):
             item.add_marker(pytest.mark.async_test)
 
         # Add markers based on test file location
@@ -1381,4 +1382,4 @@ async def kg_adapter(tmp_path: Path) -> AsyncGenerator:
 
 
 # Async test timeout configuration
-pytestmark = pytest.mark.asyncio(scope="function")
+pytestmark = pytest.mark.asyncio(loop_scope="function")

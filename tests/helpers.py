@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 import tempfile
 import time
@@ -538,7 +539,7 @@ class AsyncTestHelper:
         while time.time() < end_time:
             if (
                 await condition_func()
-                if asyncio.iscoroutinefunction(condition_func)
+                if inspect.iscoroutinefunction(condition_func)
                 else condition_func()
             ):
                 return True

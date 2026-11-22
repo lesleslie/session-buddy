@@ -16,6 +16,7 @@ from __future__ import annotations
 import uuid
 
 import asyncio
+import inspect
 import json
 import tempfile
 from pathlib import Path
@@ -135,7 +136,7 @@ class TestPhase6MCPTools:
 
         # Try to get tools (may be async)
         try:
-            tools = await mcp.get_tools() if asyncio.iscoroutinefunction(mcp.get_tools) else mcp.get_tools()
+            tools = await mcp.get_tools() if inspect.iscoroutinefunction(mcp.get_tools) else mcp.get_tools()
             assert tools is not None, "Should return tools list"
             assert len(tools) > 0, "Should have tools registered"
         except Exception:

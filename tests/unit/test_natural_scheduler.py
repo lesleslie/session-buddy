@@ -7,7 +7,7 @@ Comprehensive tests covering:
 - Error handling paths
 """
 
-import asyncio
+import inspect
 import json
 import sqlite3
 import threading
@@ -1211,7 +1211,7 @@ class TestRegisterSessionNotifications:
             mock_scheduler.register_notification_callback.assert_called_once()
             args = mock_scheduler.register_notification_callback.call_args
             assert args[0][0] == "session"
-            assert asyncio.iscoroutinefunction(args[0][1])
+            assert inspect.iscoroutinefunction(args[0][1])
 
 
 # ============================================================================

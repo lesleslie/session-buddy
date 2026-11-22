@@ -134,9 +134,7 @@ class TestAsyncMethodCompatibility:
         """Test that execute_crackerjack_command is properly async."""
         integration = CrackerjackIntegration()
 
-        import asyncio
-
-        assert asyncio.iscoroutinefunction(integration.execute_crackerjack_command), (
+        assert inspect.iscoroutinefunction(integration.execute_crackerjack_command), (
             "execute_crackerjack_command is not async"
         )
 

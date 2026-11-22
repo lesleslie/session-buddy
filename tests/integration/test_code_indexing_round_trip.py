@@ -30,7 +30,7 @@ from session_buddy.mcp.tools.code_analysis.tools import (
 )
 
 
-pytestmark = pytest.mark.asyncio(scope="function")
+pytestmark = pytest.mark.asyncio(loop_scope="function")
 
 
 class TestCodeIndexingRoundTrip:

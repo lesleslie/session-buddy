@@ -210,10 +210,11 @@ class TestModuleSurface:
 def asyncio_check(coro_factory: Any) -> dict[str, Any]:
     """Run an async function or factory and return its dict result."""
     import asyncio
+    import inspect
 
     async def run() -> Any:
         coro = coro_factory
-        if asyncio.iscoroutinefunction(coro):
+        if inspect.iscoroutinefunction(coro):
             coro = coro()
         return await coro
 

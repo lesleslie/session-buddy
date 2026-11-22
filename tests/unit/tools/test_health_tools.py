@@ -13,7 +13,7 @@ also assert the public surface still matches the consumer in
 
 from __future__ import annotations
 
-import asyncio
+import inspect
 from unittest.mock import patch
 
 import pytest
@@ -47,7 +47,7 @@ def test_get_health_status_is_coroutine_function() -> None:
     when the callable returns a coroutine. A regression that turns it
     into a sync function would break every consumer.
     """
-    assert asyncio.iscoroutinefunction(health_tools_mod.get_health_status)
+    assert inspect.iscoroutinefunction(health_tools_mod.get_health_status)
 
 
 # ---------------------------------------------------------------------------

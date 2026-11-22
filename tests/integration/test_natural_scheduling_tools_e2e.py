@@ -18,6 +18,7 @@ Pattern adapted from
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 from pathlib import Path
 from typing import Any
@@ -80,7 +81,7 @@ class TestRegisterNaturalSchedulingTools:
         register_natural_scheduling_tools(mcp)
         for name, fn in mcp.tools.items():
             assert callable(fn), f"tool {name!r} is not callable"
-            assert asyncio.iscoroutinefunction(fn), (
+            assert inspect.iscoroutinefunction(fn), (
                 f"tool {name!r} is not an async coroutine function"
             )
 

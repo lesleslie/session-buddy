@@ -6,7 +6,6 @@ Tests protocol definitions, method signatures, and mock implementations.
 
 from __future__ import annotations
 
-import asyncio
 import inspect
 from typing import Any, get_protocol_members
 from unittest.mock import AsyncMock, MagicMock
@@ -475,15 +474,13 @@ class TestReflectionDatabaseProtocol:
 
     def test_search_conversations_is_async_method(self) -> None:
         """Test that search_conversations is an async method."""
-        import asyncio
         method = ReflectionDatabaseProtocol.search_conversations
-        assert asyncio.iscoroutinefunction(method) or hasattr(method, "__call__")
+        assert inspect.iscoroutinefunction(method) or hasattr(method, "__call__")
 
     def test_store_conversation_is_async_method(self) -> None:
         """Test that store_conversation is an async method."""
-        import asyncio
         method = ReflectionDatabaseProtocol.store_conversation
-        assert asyncio.iscoroutinefunction(method) or hasattr(method, "__call__")
+        assert inspect.iscoroutinefunction(method) or hasattr(method, "__call__")
 
     def test_protocol_signature_compliance_mock(self) -> None:
         """Test that MockReflectionDatabase complies with protocol signature."""
@@ -565,9 +562,8 @@ class TestCrackerjackIntegrationProtocol:
 
     def test_execute_crackerjack_command_is_async(self) -> None:
         """Test that execute_crackerjack_command is an async method."""
-        import asyncio
         method = CrackerjackIntegrationProtocol.execute_crackerjack_command
-        assert asyncio.iscoroutinefunction(method) or hasattr(method, "__call__")
+        assert inspect.iscoroutinefunction(method) or hasattr(method, "__call__")
 
     def test_protocol_signature_compliance_mock(self) -> None:
         """Test that MockCrackerjackIntegration complies with protocol signature."""
@@ -575,8 +571,7 @@ class TestCrackerjackIntegrationProtocol:
         # Verify mock has the async method
         assert callable(mock.execute_crackerjack_command)
         # Verify it's an async method
-        import asyncio
-        assert asyncio.iscoroutinefunction(mock.execute_crackerjack_command) or asyncio.iscoroutinefunction(
+        assert inspect.iscoroutinefunction(mock.execute_crackerjack_command) or inspect.iscoroutinefunction(
             getattr(mock, "execute_crackerjack_command")
         )
 
