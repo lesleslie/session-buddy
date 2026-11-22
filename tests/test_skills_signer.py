@@ -656,6 +656,27 @@ class TestEndToEndFlow:
 # ---------------------------------------------------------------------------
 
 
+def _feed_state(manifest: PubkeyManifest) -> SignerFeedState:
+    """A ``SignerFeedState`` wired to a throwaway signer.
+
+    ``signer`` is a required field of the dataclass: the lifespan always
+    builds the state with both the manifest and the signer it loaded from
+    disk. A test that builds a state directly has to supply one too, or
+    the constructor raises ``TypeError`` before any assertion runs.
+
+    The signer's keypair is unrelated to the manifest's, exactly as in the
+    production path — ``is_ok()`` reads only the manifest, and
+    ``as_dict()`` never touches the signer.
+
+    req: REQ-GREENBASE-001 — the stale constructions that omitted
+    ``signer`` raised ``TypeError`` instead of failing an assertion.
+    """
+    return SignerFeedState(
+        manifest=manifest,
+        signer=SkillsSigner.from_keypair(generate_keypair()),
+    )
+
+
 class TestSignerFeedState:
     """The SignerFeedState is the lifespan's single source of truth for
     what the skills_signer feed reports to /health. It bundles the manifest
@@ -666,7 +687,7 @@ class TestSignerFeedState:
 
     def test_ok_true_when_manifest_has_entries(self) -> None:
         manifest = build_pubkey_manifest(generate_keypair())
-        state = SignerFeedState(manifest=manifest)
+        state = _feed_state(manifest)
         assert state.is_ok() is True
 
     def test_ok_false_when_manifest_is_empty(self) -> None:
@@ -675,7 +696,7 @@ class TestSignerFeedState:
         Fixes review R3-H2: ``ok`` is computed from manifest invariants,
         not hardcoded. An empty manifest is a degraded state.
         """
-        state = SignerFeedState(manifest=PubkeyManifest())
+        state = _feed_state(PubkeyManifest())
         assert state.is_ok() is False
 
     def test_as_dict_exposes_all_four_mandatory_signals(self) -> None:
@@ -687,7 +708,7 @@ class TestSignerFeedState:
         ``manifest.as_dict()`` exposed only ``key_count`` + ``pubkeys[]``.
         """
         manifest = build_pubkey_manifest(generate_keypair())
-        state = SignerFeedState(manifest=manifest)
+        state = _feed_state(manifest)
         payload = state.as_dict()
 
         assert "feed_entities_count" in payload
@@ -699,7 +720,7 @@ class TestSignerFeedState:
 
     def test_record_cycle_bumps_counter_and_timestamp(self) -> None:
         manifest = build_pubkey_manifest(generate_keypair())
-        state = SignerFeedState(manifest=manifest)
+        state = _feed_state(manifest)
 
         before_ts = state.last_updated_timestamp
         before_cycles = state.cycles_total
@@ -710,7 +731,7 @@ class TestSignerFeedState:
 
     def test_record_error_bumps_errors_total(self) -> None:
         manifest = build_pubkey_manifest(generate_keypair())
-        state = SignerFeedState(manifest=manifest)
+        state = _feed_state(manifest)
 
         state.record_error()
         state.record_error()
@@ -728,11 +749,8 @@ class TestSignerFeedState:
         """
         import time
 
-        from session_buddy.skills_signer import SkillsSigner
-
         manifest = build_pubkey_manifest(generate_keypair())
-        signer = SkillsSigner.from_keypair(generate_keypair())
-        state = SignerFeedState(manifest=manifest, signer=signer)
+        state = _feed_state(manifest)
         assert state.last_error_at is None
 
         before = time.time()
@@ -751,7 +769,7 @@ class TestSignerFeedState:
     def test_503_payload_shape(self) -> None:
         """The /health endpoint expects ``bool(c.get("ok"))`` — verify shape."""
         manifest = build_pubkey_manifest(generate_keypair())
-        state = SignerFeedState(manifest=manifest)
+        state = _feed_state(manifest)
         payload = state.as_dict()
         # The /health endpoint uses ``all(bool(c.get("ok")) for c in checks.values())``
         # so the dict must have a top-level ``ok`` key that's truthy/falsy.
@@ -759,6 +777,6 @@ class TestSignerFeedState:
         assert isinstance(payload["ok"], bool)
         assert payload["ok"] is True
 
-        empty_state = SignerFeedState(manifest=PubkeyManifest())
+        empty_state = _feed_state(PubkeyManifest())
         empty_payload = empty_state.as_dict()
         assert empty_payload["ok"] is False
