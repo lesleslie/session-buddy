@@ -199,6 +199,50 @@ ALTER TABLE reflections_v2 ADD COLUMN IF NOT EXISTS metadata JSON;
 ALTER TABLE reflections_v2 ADD COLUMN IF NOT EXISTS source_session_id TEXT;
 ALTER TABLE reflections_v2 ADD COLUMN IF NOT EXISTS source_artifact_uri TEXT;
 
+-- Multi-project coordination tables.
+--
+-- These three back the MultiProjectCoordinator: the groups that bundle
+-- repositories, the dependencies between them, and the links between
+-- sessions in different projects. They lived in the retired V1 reflection
+-- schema and were dropped along with it on 2026-10-04, which left every
+-- coordinator write failing with a DuckDB CatalogException ("Table with
+-- name project_groups does not exist"). They are restored here against
+-- the same database the coordinator already writes to.
+CREATE TABLE IF NOT EXISTS project_groups (
+    id VARCHAR PRIMARY KEY,
+    name VARCHAR NOT NULL,
+    description TEXT,
+    projects VARCHAR[] NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    metadata JSON
+);
+
+CREATE TABLE IF NOT EXISTS project_dependencies (
+    id VARCHAR PRIMARY KEY,
+    source_project VARCHAR NOT NULL,
+    target_project VARCHAR NOT NULL,
+    dependency_type VARCHAR NOT NULL,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    metadata JSON,
+    UNIQUE(source_project, target_project, dependency_type)
+);
+
+CREATE TABLE IF NOT EXISTS session_links (
+    id VARCHAR PRIMARY KEY,
+    source_session_id VARCHAR NOT NULL,
+    target_session_id VARCHAR NOT NULL,
+    link_type VARCHAR NOT NULL,
+    context TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    metadata JSON
+);
+
+-- ``context`` was added after the initial deployment, so databases that
+-- predate the column need an idempotent ADD COLUMN. DuckDB's CREATE TABLE
+-- IF NOT EXISTS does not retrofit new columns onto existing tables.
+ALTER TABLE session_links ADD COLUMN IF NOT EXISTS context TEXT DEFAULT '';
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_conversations_category ON conversations_v2(category, namespace);
 CREATE INDEX IF NOT EXISTS idx_conversations_tier ON conversations_v2(memory_tier, importance_score DESC);

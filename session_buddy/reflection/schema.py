@@ -1,10 +1,14 @@
 """Reflection database DDL — V2 only.
 
 The V1 reflection tables (conversations, reflections, reflection_tags,
-project_groups, project_dependencies, session_links, access_log_v2,
-code_graphs) have been retired as of 2026-10-04. The live
+access_log_v2, code_graphs) have been retired as of 2026-10-04. The live
 ``ReflectionDatabase`` class (in ``reflection/database.py``) now
 points at the V2 schema defined in ``memory/schema_v2.py``.
+
+The three multi-project tables (project_groups, project_dependencies,
+session_links) were retired with V1 as well, but the MultiProjectCoordinator
+still reads and writes them in this same database, so they are recreated
+by the V2 DDL rather than dropped.
 
 Public function names are preserved for compatibility but they now
 delegate to V2.
