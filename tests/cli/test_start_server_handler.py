@@ -89,21 +89,26 @@ def test_start_server_handler_calls_launch_with_lambda_mcp(
 
         start_server_handler()
 
-    # TWO asyncio.run calls, in this order: the Phase-3 component-boot
-    # hook's fire-and-forget push of runtime facts to Oneiric, then the
-    # launcher's run. The single-call assertion was written before the
-    # boot hook existed and outlived it.
-    assert mock_asyncio_run.call_count == 2
-    mock_launch.assert_called_once()
+        # TWO asyncio.run calls, in this order: the Phase-3 component-boot
+        # hook's fire-and-forget push of runtime facts to Oneiric, then the
+        # launcher's run. The single-call assertion was written before the
+        # boot hook existed and outlived it.
+        assert mock_asyncio_run.call_count == 2
+        mock_launch.assert_called_once()
 
-    # The single positional arg to asyncio.run is the coroutine from
-    # launch(...). Inspect what was passed to launch() directly.
-    kwargs = mock_launch.call_args.kwargs
-    assert kwargs["component_name"] == "session-buddy"
-    assert kwargs["host"] == "127.0.0.1"
-    assert kwargs["port"] == 8678
-    # build_server is a zero-arg callable (variadic per REQ-003).
-    assert kwargs["build_server"]() is fake_mcp
+        # The single positional arg to asyncio.run is the coroutine from
+        # launch(...). Inspect what was passed to launch() directly.
+        kwargs = mock_launch.call_args.kwargs
+        assert kwargs["component_name"] == "session-buddy"
+        assert kwargs["host"] == "127.0.0.1"
+        assert kwargs["port"] == 8678
+        # build_server is a zero-arg callable (variadic per REQ-003).
+        #
+        # It has to be CALLED while the patch is still in place: it returns
+        # the module-level ``mcp``, which the patch replaces. Calling it
+        # after the context exits reads the restored real FastMCP instance
+        # instead, which is what this assertion used to do.
+        assert kwargs["build_server"]() is fake_mcp
 
 
 def test_start_server_handler_passes_component_name_session_buddy(
