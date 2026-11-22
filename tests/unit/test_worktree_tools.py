@@ -582,7 +582,7 @@ class TestStderrSanitization:
         assert _sanitize_git_error("", "/anywhere") == ""
 
     def test_real_worktree_error_keeps_meaningful_message(self) -> None:
-        """Regression for bug session-buddy-mcp-remove-worktree-bugs.md.
+        r"""Regression for bug session-buddy-mcp-remove-worktree-bugs.md.
 
         Before the fix, the broader ``/[\w./_-]+`` regex matched the
         actual worktree path and replaced it with the literal text
