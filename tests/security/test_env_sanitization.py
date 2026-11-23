@@ -3,9 +3,42 @@
 Tests for sensitive environment variable removal in subprocess calls.
 """
 
+from __future__ import annotations
+
 import os
+from collections.abc import Iterator
+
 import pytest
+
 from session_buddy.utils.subprocess_executor import _get_safe_environment
+
+
+@pytest.fixture(autouse=True)
+def _restore_environment() -> Iterator[None]:
+    """Keep this module's environment edits from leaking into the suite.
+
+    Every test here writes to ``os.environ``. A write that is not undone
+    -- because the test failed before its cleanup, or because the
+    cleanup forgot a variable -- changes the environment for every test
+    that runs after it in the same process.
+
+    That happened. ``HOME=/home/user`` and a bare ``PATH`` leaked out of
+    ``test_environment_sanitization_preserves_safe_vars``, and every
+    later test that opened a DuckDB connection then resolved DuckDB's
+    extension directory under a path that does not exist on this host.
+    The ``vss`` extension could not be loaded, the HNSW index could not
+    be created, and the failures surfaced a long way from the cause --
+    as "Extension ... not found" in tests about embedding dimensions.
+
+    The snapshot is restored after each test in this module, so the
+    module cannot leak however the individual tests are written.
+    """
+    saved = dict(os.environ)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def test_environment_sanitization_removes_password():
@@ -103,15 +136,22 @@ def test_environment_sanitization_removes_api():
     del os.environ["OPENAI_API_KEY"]
 
 
-def test_environment_sanitization_preserves_safe_vars():
-    """Test safe environment variables are preserved."""
+def test_environment_sanitization_preserves_safe_vars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test safe environment variables are preserved.
+
+    ``monkeypatch`` restores each variable when the test ends. Writing
+    to ``os.environ`` directly leaked ``HOME`` and ``PATH`` into the
+    rest of the suite -- see ``_restore_environment`` above.
+    """
     # Set safe variables
-    os.environ["PATH"] = "/usr/bin:/bin"
-    os.environ["HOME"] = "/home/user"
-    os.environ["USER"] = "testuser"
-    os.environ["SHELL"] = "/bin/bash"
-    os.environ["LANG"] = "en_US.UTF-8"
-    os.environ["TERM"] = "xterm-256color"
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("HOME", "/home/user")
+    monkeypatch.setenv("USER", "testuser")
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setenv("TERM", "xterm-256color")
 
     safe_env = _get_safe_environment()
 
