@@ -350,10 +350,33 @@ class GCSStorageOneiric:
     def __init__(self, settings: StorageAdapterSettings | None = None) -> None:
         self.backend = "gcs"
         self.settings = settings or StorageAdapterSettings.from_settings()
-        self.buckets: dict[str, str] = self.settings.buckets
+        self.buckets: dict[str, str] = self._gcs_buckets(self.settings)
         self._adapters: dict[str, t.Any] = {}  # gcs_bucket_name -> GCSStorageAdapter
         self._initialized = False
         self._aclose_started = False
+
+    @staticmethod
+    def _gcs_buckets(settings: StorageAdapterSettings) -> dict[str, str]:
+        """The logical-name -> GCS-bucket map for this adapter.
+
+        ``settings.buckets`` maps logical names to LOCAL DIRECTORIES --
+        the file backend's layout. A GCS bucket name is not a path, and
+        the SDK rejects one: "Bucket names must start and end with a
+        number or letter". So the map has to name buckets, and the
+        configured ``gcs_bucket`` is that name.
+
+        With no GCS bucket configured there is no valid map, and the
+        adapter says so plainly -- "Bucket not configured: sessions" --
+        rather than handing the SDK a path and letting it fail with a
+        message about bucket-name syntax.
+
+        req: REQ-GREENBASE-009
+        """
+        configured = settings.gcs_bucket
+        if not configured:
+            return {}
+        names = settings.buckets or {"sessions": configured}
+        return {name: configured for name in names}
 
     @property
     def _settings(self) -> t.Any:
