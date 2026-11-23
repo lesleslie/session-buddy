@@ -32,6 +32,8 @@ def _restore_environment() -> Iterator[None]:
 
     The snapshot is restored after each test in this module, so the
     module cannot leak however the individual tests are written.
+
+    req: REQ-GREENBASE-007
     """
     saved = dict(os.environ)
     try:
