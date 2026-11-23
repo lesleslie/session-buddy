@@ -16,6 +16,23 @@ from session_buddy.config.feature_flags import FeatureFlags
 from session_buddy.utils.crackerjack.fallback import try_crackerjack_cli
 
 
+def _discard_awaitable(awaitable: object) -> None:
+    """Close an awaitable that a fake ``wait_for`` does not await.
+
+    ``asyncio.wait_for`` always awaits the awaitable it is handed (as a
+    task) and cancels it on timeout. A fake that returns a canned value
+    or raises instead leaves that coroutine un-awaited, and CPython
+    warns "coroutine ... was never awaited" when it is collected.
+
+    Closing a not-yet-started coroutine is a documented no-op that marks
+    it done without running it - exactly the state a cancelled awaitable
+    is left in - and it suppresses the warning.
+    """
+    close = getattr(awaitable, "close", None)
+    if close is not None:
+        close()
+
+
 def _enable_flag(monkeypatch, enable: bool = True):
     """Patch get_feature_flags to return a FeatureFlags with the requested value."""
     monkeypatch.setattr(
@@ -289,7 +306,10 @@ async def test_success_returns_requested_metrics(monkeypatch, tmp_path):
     parsed_result = (parsed_data, [])  # parse_output returns (parsed_data, insights)
     proc = _make_process_mock(returncode=0, stdout=b"{}", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"{}", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"{}", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
     monkeypatch.setattr(
@@ -324,7 +344,10 @@ async def test_partial_success_returns_subset(monkeypatch, tmp_path):
     parsed_result = (parsed_data, [])
     proc = _make_process_mock(returncode=0, stdout=b"{}", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"{}", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"{}", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
     monkeypatch.setattr(
@@ -358,7 +381,10 @@ async def test_empty_section_drops_metric_to_protect_against_antipattern(monkeyp
     parsed_result = (parsed_data, [])
     proc = _make_process_mock(returncode=0, stdout=b"{}", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"{}", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"{}", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
     monkeypatch.setattr(
@@ -388,7 +414,10 @@ async def test_no_relevant_metrics_returns_empty_dict(monkeypatch, tmp_path):
     parsed_result = (parsed_data, [])
     proc = _make_process_mock(returncode=0, stdout=b"{}", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"{}", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"{}", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
     monkeypatch.setattr(
@@ -410,6 +439,7 @@ async def test_cancelled_propagates(monkeypatch, tmp_path):
     proc = _make_process_mock(returncode=None, stdout=b"", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
     async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
         raise asyncio.CancelledError()
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
@@ -425,7 +455,10 @@ async def test_parse_error_returns_none(monkeypatch, tmp_path):
     _enable_flag(monkeypatch)
     proc = _make_process_mock(returncode=0, stdout=b"non-empty", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"non-empty", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"non-empty", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
 
@@ -447,7 +480,10 @@ async def test_empty_stdout_returns_none(monkeypatch, tmp_path):
     _enable_flag(monkeypatch)
     proc = _make_process_mock(returncode=0, stdout=b"", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
 
@@ -514,6 +550,7 @@ async def test_timeout_override_propagates(monkeypatch, tmp_path):
     captured_timeout: list = []
     async def fake_spawn(*args, **kwargs): return proc
     async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
         captured_timeout.append(timeout)
         return b"{}", b""
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
@@ -577,10 +614,12 @@ async def test_helper_emits_counter_for_every_outcome(monkeypatch, tmp_path, set
         _enable_flag(monkeypatch, enable=False)
     elif setup_failure == "timeout":
         async def fake_wait_for_timeout(awaitable, timeout):
+            _discard_awaitable(awaitable)
             raise asyncio.TimeoutError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wait_for_timeout)
     elif setup_failure == "cancelled":
         async def fake_wait_for_cancel(awaitable, timeout):
+            _discard_awaitable(awaitable)
             raise asyncio.CancelledError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wait_for_cancel)
     elif setup_failure == "nonzero_exit":
@@ -650,15 +689,22 @@ async def test_helper_logs_warning_for_actionable_failures(monkeypatch, tmp_path
 
     proc = _make_process_mock(returncode=0, stdout=b"non-empty", stderr=b"")
     async def fake_spawn(*args, **kwargs): return proc
-    async def fake_wait_for(awaitable, timeout): return b"non-empty", b""
+    async def fake_wait_for(awaitable, timeout):
+        _discard_awaitable(awaitable)
+        return b"non-empty", b""
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
     monkeypatch.setattr(asyncio, "wait_for", fake_wait_for)
 
     if outcome == "timeout":
-        async def fake_wf(*a, **k): raise asyncio.TimeoutError()
+        async def fake_wf(awaitable, timeout):
+            _discard_awaitable(awaitable)
+            raise asyncio.TimeoutError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wf)
     elif outcome == "cancelled":
-        async def fake_wf(*a, **k): raise asyncio.CancelledError()
+        async def fake_wf(awaitable, timeout):
+            _discard_awaitable(awaitable)
+            raise asyncio.CancelledError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wf)
     elif outcome == "nonzero_exit":
         proc.returncode = 1

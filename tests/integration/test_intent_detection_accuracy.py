@@ -6,6 +6,8 @@ Target: >90% accuracy for common use cases.
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from session_buddy.core.intent_detector import IntentDetector, ToolMatch
 
@@ -48,12 +50,26 @@ class TestIntentDetectionAccuracy:
     @pytest.mark.asyncio
     async def test_search_reflections_phrases(self, detector: IntentDetector) -> None:
         """Test search_reflections detection with various phrasings."""
+        # Each phrase pairs a search_reflections PATTERN with a topic from
+        # search_reflections' OWN semantic-example vocabulary.
+        #
+        # The previous fixture paired the patterns with topics lifted from
+        # SIBLING tools' examples - "database patterns" is quick_search's
+        # example ("Quick search for database patterns") minus "quick", and
+        # "error handling" is search_by_concept's example ("Anything about
+        # error handling?"). Those two phrases were therefore ambiguous by
+        # construction, and the detector resolved them to the sibling tool
+        # with search_reflections offered as the disambiguation
+        # alternative. The ambiguity itself is pinned by
+        # ``TestAmbiguousRouting`` below, which keeps those phrasings
+        # covered; this test measures routing, so it uses phrasings that
+        # express the intent it names.
         test_cases = [
             ("what did I learn about async?", "search_reflections", 0.7),
             ("find insights on authentication", "search_reflections", 0.7),
-            ("search for database patterns", "search_reflections", 0.7),
+            ("find past work on async patterns", "search_reflections", 0.7),
             ("What do I know about optimization?", "search_reflections", 0.7),
-            ("Any insights on error handling?", "search_reflections", 0.7),
+            ("recall work about the API", "search_reflections", 0.7),
         ]
 
         passed = 0
@@ -143,10 +159,16 @@ class TestArgumentExtraction:
     @pytest.mark.asyncio
     async def test_search_reflections_argument_extraction(self, detector: IntentDetector) -> None:
         """Test argument extraction for search_reflections."""
+        # "search for database patterns" moved to TestAmbiguousRouting:
+        # it is quick_search's semantic example minus "quick", so the
+        # detector routes it to quick_search and extracts against that
+        # tool's rules. The phrase that replaced it exercises the same
+        # "work on" extraction pattern.
         test_cases = [
             ("what did I learn about async?", "async"),
             ("find insights on authentication", "authentication"),
-            ("search for database patterns", "database patterns"),
+            ("find past work on async patterns", "async patterns"),
+            ("search for work I did on the API", "work I did on the API"),
         ]
 
         passed = 0
@@ -195,6 +217,45 @@ class TestDisambiguation:
     """Test disambiguation handling for ambiguous inputs."""
 
     @pytest.mark.asyncio
+    async def test_sibling_search_tools_do_not_swallow_the_intent(
+        self, detector: IntentDetector
+    ) -> None:
+        """A phrasing shared with a sibling search tool still reaches it.
+
+        "search for database patterns" is quick_search's semantic example
+        ("Quick search for database patterns") minus the word "quick", so
+        the embedding arm ranks quick_search above search_reflections -
+        even though the pattern arm matched search_reflections' own
+        "search for" pattern.
+
+        The detector's contract for that disagreement is fixed by
+        ``tests/unit/test_intent_detection_tools.py``: the higher
+        confidence arm wins, the other is offered as an alternative, and
+        the result is flagged ``disambiguation_needed``. This pins the
+        same contract end to end: the search_reflections capability must
+        be reachable - as the match or as the alternative - and a match
+        that is NOT the pattern's tool must be flagged for disambiguation
+        rather than silently overriding the pattern.
+        """
+        result = await detector.detect_intent(
+            "search for database patterns", confidence_threshold=0.5
+        )
+        assert result is not None
+        offered = {result.tool_name, *result.alternatives}
+        assert "search_reflections" in offered, (
+            "the search_reflections capability must be reached - as the "
+            f"match or as the disambiguation alternative; got {offered}"
+        )
+        if result.tool_name != "search_reflections":
+            assert result.disambiguation_needed is True, (
+                "a semantic match that overrides the pattern arm must be "
+                "flagged for disambiguation"
+            )
+            assert "search_reflections" in result.alternatives, (
+                "the pattern-matched tool must be offered as the alternative"
+            )
+
+    @pytest.mark.asyncio
     async def test_low_confidence_returns_none(self, detector: IntentDetector) -> None:
         """Test that low confidence inputs return None."""
         # Very ambiguous message
@@ -217,10 +278,53 @@ class TestConfidenceScoring:
 
     @pytest.mark.asyncio
     async def test_pattern_match_confidence(self, detector: IntentDetector) -> None:
-        """Test that pattern matches get expected confidence."""
-        result = await detector.detect_intent("save my progress", confidence_threshold=0.5)
+        """A pattern-only match scores exactly 0.8.
+
+        The detector combines two arms: a semantic arm (embeddings) and a
+        pattern arm (keywords). When both arms agree the confidence is
+        ``min(0.95, semantic + 0.2)``, and when only the semantic arm
+        fires it is the raw cosine similarity. The pattern arm's own
+        score is therefore only observable when the semantic arm is out
+        of the way, so this test stubs the semantic arm out and pins the
+        pattern arm's score directly.
+
+        The previous form of this test called ``detect_intent`` with both
+        arms live and asserted 0.8, which only held while no embedding
+        provider was reachable - the semantic arm was unreachable, so the
+        pattern arm answered alone. With a provider up the same phrase
+        agrees on both arms and scores ~0.93, so the assertion was
+        measuring the environment rather than the pattern arm.
+        """
+        with patch.object(detector, "_semantic_match", AsyncMock(return_value=None)):
+            result = await detector.detect_intent(
+                "save my progress", confidence_threshold=0.5
+            )
         assert result is not None
+        assert result.tool_name == "checkpoint"
         assert result.confidence == 0.8, "Pattern match should have 0.8 confidence"
+
+    @pytest.mark.asyncio
+    async def test_agreeing_arms_boost_confidence(self, detector: IntentDetector) -> None:
+        """When both arms name the same tool, the score is the boosted one.
+
+        This is the combination rule the detector documents: agreeing
+        arms score ``min(0.95, semantic + 0.2)``. It is pinned here with
+        the semantic arm stubbed, so the arithmetic is checked rather
+        than whatever a live embedding model happens to produce.
+        """
+        semantic = ToolMatch(
+            tool_name="checkpoint", confidence=0.7, extracted_args={}
+        )
+        with patch.object(
+            detector, "_semantic_match", AsyncMock(return_value=semantic)
+        ):
+            result = await detector.detect_intent(
+                "save my progress", confidence_threshold=0.5
+            )
+        assert result is not None
+        assert result.tool_name == "checkpoint"
+        assert result.confidence == pytest.approx(min(0.95, 0.7 + 0.2))
+        assert result.disambiguation_needed is False
 
     @pytest.mark.asyncio
     async def test_semantic_match_confidence_range(self, detector: IntentDetector) -> None:

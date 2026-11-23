@@ -21,7 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from session_buddy.paths import data_dir
+from session_buddy.utils.sqlite_adapters import register_default_adapters
 from session_buddy.utils.time import utc_now
+
+# sqlite3's implicit datetime/date adapters are deprecated (Python 3.12+)
+# and scheduled for removal. Register the fleet's equivalents, which store
+# the exact same representation as the default they replace.
+register_default_adapters()
 
 DUCKDB_AVAILABLE = importlib.util.find_spec("duckdb") is not None
 AIOFILES_AVAILABLE = importlib.util.find_spec("aiofiles") is not None

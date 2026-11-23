@@ -20,7 +20,13 @@ from pathlib import Path
 from typing import Any
 
 from session_buddy.paths import data_dir
+from session_buddy.utils.sqlite_adapters import register_default_adapters
 from session_buddy.utils.time import utc_now
+
+# sqlite3's implicit datetime/date adapters are deprecated (Python 3.12+)
+# and scheduled for removal. Register the fleet's equivalents, which store
+# the exact same representation as the default they replace.
+register_default_adapters()
 
 DATEUTIL_AVAILABLE = importlib.util.find_spec("dateutil") is not None
 CRONTAB_AVAILABLE = importlib.util.find_spec("python_crontab") is not None

@@ -87,13 +87,54 @@ class TestDefaultProviderIsMiniMax:
         assert "llama_server" in manager.list_providers()
 
     def test_minimax_config_base_url(self):
-        """Verify _build_chain passes the correct minimax base URL to LLMSettings."""
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings") as mock_fs:
+        """The minimax base URL follows the Bifrost router.
+
+        The minimax provider is OpenAI-compatible, so the fleet routes it
+        through the local Bifrost gateway (oneiric's ``BifrostLLMRouter``).
+        When the router resolves OPENAI, the provider is handed the
+        gateway URL; when the router returns ``None``, it falls back to
+        ``MINIMAX_BASE_URL``, or to the public ``api.minimax.io`` default.
+
+        All three branches are pinned here with the router patched, so the
+        assertion does not depend on whether a gateway happens to be
+        running on this machine. The previous form of this test asserted
+        ``"minimax.io" in base_url``, which only held on the fallback
+        branch and went red the moment the gateway was up.
+        """
+        with (
+            patch("session_buddy.llm_providers.get_router") as mock_router,
+            patch("session_buddy.llm_providers.FallbackChain.from_settings") as mock_fs,
+        ):
             mock_fs.return_value = _make_chain()
+            mock_router.return_value.resolve.return_value = "http://127.0.0.1:8471/v1"
             LLMManager()
             llm_settings_arg = mock_fs.call_args[0][0]
         minimax_raw = llm_settings_arg.providers.get("minimax", {})
-        assert "minimax.io" in minimax_raw.get("base_url", "")
+        assert minimax_raw.get("base_url") == "http://127.0.0.1:8471/v1"
+
+        with (
+            patch("session_buddy.llm_providers.get_router") as mock_router,
+            patch("session_buddy.llm_providers.FallbackChain.from_settings") as mock_fs,
+            patch.dict(os.environ, {"MINIMAX_BASE_URL": "https://example.test/v1"}),
+        ):
+            mock_fs.return_value = _make_chain()
+            mock_router.return_value.resolve.return_value = None
+            LLMManager()
+            llm_settings_arg = mock_fs.call_args[0][0]
+        minimax_raw = llm_settings_arg.providers.get("minimax", {})
+        assert minimax_raw.get("base_url") == "https://example.test/v1"
+
+        with (
+            patch("session_buddy.llm_providers.get_router") as mock_router,
+            patch("session_buddy.llm_providers.FallbackChain.from_settings") as mock_fs,
+            patch.dict(os.environ, {}, clear=True),
+        ):
+            mock_fs.return_value = _make_chain()
+            mock_router.return_value.resolve.return_value = None
+            LLMManager()
+            llm_settings_arg = mock_fs.call_args[0][0]
+        minimax_raw = llm_settings_arg.providers.get("minimax", {})
+        assert minimax_raw.get("base_url") == "https://api.minimax.io/v1"
 
     def test_llama_server_url_from_env(self):
         """LLAMA_SERVER_URL env var is picked up by _build_chain."""
