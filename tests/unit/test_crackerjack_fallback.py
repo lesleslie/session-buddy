@@ -27,6 +27,9 @@ def _discard_awaitable(awaitable: object) -> None:
     Closing a not-yet-started coroutine is a documented no-op that marks
     it done without running it - exactly the state a cancelled awaitable
     is left in - and it suppresses the warning.
+
+    # req: REQ-GREENBASE-003 — the "coroutine was never awaited" warning
+    # class is eliminated in every repo that emits it.
     """
     close = getattr(awaitable, "close", None)
     if close is not None:

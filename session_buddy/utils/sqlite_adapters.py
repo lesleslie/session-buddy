@@ -24,6 +24,10 @@ format and broken any reader that parses it with a fixed pattern.
 ``sqlite3.register_adapter`` is process-global, which is exactly the
 scope the deprecated default had - anything that relied on it keeps
 working.
+
+# req: REQ-GREENBASE-005 — easily-resolvable warning classes are
+# eliminated across the fleet; this removes sqlite3's default-adapter
+# DeprecationWarning at the source rather than filtering it.
 """
 
 from __future__ import annotations
