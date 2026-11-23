@@ -615,7 +615,7 @@ async def test_helper_emits_counter_for_every_outcome(monkeypatch, tmp_path, set
     elif setup_failure == "timeout":
         async def fake_wait_for_timeout(awaitable, timeout):
             _discard_awaitable(awaitable)
-            raise asyncio.TimeoutError()
+            raise TimeoutError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wait_for_timeout)
     elif setup_failure == "cancelled":
         async def fake_wait_for_cancel(awaitable, timeout):
@@ -699,7 +699,7 @@ async def test_helper_logs_warning_for_actionable_failures(monkeypatch, tmp_path
     if outcome == "timeout":
         async def fake_wf(awaitable, timeout):
             _discard_awaitable(awaitable)
-            raise asyncio.TimeoutError()
+            raise TimeoutError()
         monkeypatch.setattr(asyncio, "wait_for", fake_wf)
     elif outcome == "cancelled":
         async def fake_wf(awaitable, timeout):
