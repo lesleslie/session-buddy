@@ -19,7 +19,9 @@ logger = logging.getLogger(__name__)
 # key shorter than the SHA256 digest size (32 bytes) and raises
 # ``InsecureKeyLengthWarning``. The default dev secret is therefore at
 # least 32 bytes long.
-JWT_SECRET = os.getenv("SESSION_BUDDY_JWT_SECRET", "dev-secret-change-in-production-now")
+JWT_SECRET = os.getenv(
+    "SESSION_BUDDY_JWT_SECRET", "dev-secret-change-in-production-now"
+)
 
 # Get token expiry from environment (default: 1 hour)
 TOKEN_EXPIRY = int(os.getenv("SESSION_BUDDY_TOKEN_EXPIRY", "3600"))
