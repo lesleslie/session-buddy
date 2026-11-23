@@ -22,10 +22,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
-@pytest.mark.asyncio
 class TestSessionInitialization:
     """Test session initialization workflow."""
 
+    @pytest.mark.asyncio
     async def test_initialize_session_basic(self):
         """Test basic session initialization."""
         try:
@@ -43,6 +43,7 @@ class TestSessionInitialization:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_initialize_session_sets_current_project(self):
         """Test that initialization sets current project."""
         try:
@@ -59,6 +60,7 @@ class TestSessionInitialization:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_initialize_session_creates_claude_dir(self):
         """Test that initialization creates .claude directory."""
         try:
@@ -76,10 +78,10 @@ class TestSessionInitialization:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestProjectContextAnalysis:
     """Test project context analysis."""
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_empty_dir(self):
         """Test analyzing empty project directory."""
         try:
@@ -96,6 +98,7 @@ class TestProjectContextAnalysis:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_with_structure(self):
         """Test analyzing project with structure."""
         try:
@@ -118,6 +121,7 @@ class TestProjectContextAnalysis:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_python_files(self):
         """Test project context with Python files."""
         try:
@@ -136,10 +140,10 @@ class TestProjectContextAnalysis:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestQualityAssessment:
     """Test quality assessment functionality."""
 
+    @pytest.mark.asyncio
     async def test_calculate_quality_score(self):
         """Test quality score calculation."""
         try:
@@ -154,6 +158,7 @@ class TestQualityAssessment:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_perform_quality_assessment(self):
         """Test quality assessment workflow."""
         try:
@@ -172,10 +177,10 @@ class TestQualityAssessment:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestQualityHistoryTracking:
     """Test quality score history tracking."""
 
+    @pytest.mark.asyncio
     async def test_record_quality_score(self):
         """Test recording quality scores."""
         try:
@@ -191,6 +196,7 @@ class TestQualityHistoryTracking:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_record_multiple_scores(self):
         """Test recording multiple quality scores."""
         try:
@@ -207,6 +213,7 @@ class TestQualityHistoryTracking:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_get_previous_quality_score(self):
         """Test retrieving previous quality score."""
         try:
@@ -221,6 +228,7 @@ class TestQualityHistoryTracking:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_quality_history_limits_to_10(self):
         """Test that quality history is limited to last 10 scores."""
         try:
@@ -240,10 +248,10 @@ class TestQualityHistoryTracking:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestSessionCheckpoint:
     """Test session checkpointing functionality."""
 
+    @pytest.mark.asyncio
     async def test_checkpoint_session_basic(self):
         """Test basic session checkpoint."""
         try:
@@ -259,6 +267,7 @@ class TestSessionCheckpoint:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_checkpoint_session_returns_output(self):
         """Test that checkpoint returns formatted output."""
         try:
@@ -274,6 +283,7 @@ class TestSessionCheckpoint:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_checkpoint_records_quality_score(self):
         """Test that checkpoint records quality score."""
         try:
@@ -291,10 +301,10 @@ class TestSessionCheckpoint:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestSessionEnd:
     """Test session ending workflow."""
 
+    @pytest.mark.asyncio
     async def test_end_session_basic(self):
         """Test basic session ending."""
         try:
@@ -309,6 +319,7 @@ class TestSessionEnd:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_end_session_generates_handoff(self):
         """Test that session end generates handoff documentation."""
         try:
@@ -325,6 +336,7 @@ class TestSessionEnd:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_end_session_creates_handoff_file(self):
         """Test that handoff documentation file is created."""
         try:
@@ -342,10 +354,10 @@ class TestSessionEnd:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestSessionStatus:
     """Test session status retrieval."""
 
+    @pytest.mark.asyncio
     async def test_get_session_status_basic(self):
         """Test getting session status."""
         try:
@@ -362,6 +374,7 @@ class TestSessionStatus:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_get_session_status_includes_health(self):
         """Test that status includes system health checks."""
         try:
@@ -380,10 +393,10 @@ class TestSessionStatus:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestQualityFormatting:
     """Test quality results formatting."""
 
+    @pytest.mark.asyncio
     async def test_format_quality_results(self):
         """Test formatting quality results for display."""
         try:
@@ -403,6 +416,7 @@ class TestQualityFormatting:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_format_quality_results_high_score(self):
         """Test formatting output for high quality score."""
         try:
@@ -429,10 +443,10 @@ class TestQualityFormatting:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestSessionInfoDataclass:
     """Test SessionInfo dataclass."""
 
+    @pytest.mark.asyncio
     async def test_session_info_empty(self):
         """Test creating empty SessionInfo."""
         try:
@@ -444,6 +458,7 @@ class TestSessionInfoDataclass:
         except ImportError:
             pytest.skip("SessionInfo not available")
 
+    @pytest.mark.asyncio
     async def test_session_info_from_dict(self):
         """Test creating SessionInfo from dictionary."""
         try:
@@ -464,10 +479,10 @@ class TestSessionInfoDataclass:
             pytest.skip("SessionInfo not available")
 
 
-@pytest.mark.asyncio
 class TestConcurrentSessions:
     """Test concurrent session operations."""
 
+    @pytest.mark.asyncio
     async def test_multiple_managers_independent(self):
         """Test that multiple managers maintain independent state."""
         try:
@@ -484,6 +499,7 @@ class TestConcurrentSessions:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_concurrent_checkpoints(self):
         """Test concurrent checkpoint operations."""
         try:

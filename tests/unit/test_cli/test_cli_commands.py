@@ -15,7 +15,6 @@ from session_buddy.cli import create_session_buddy_cli
 runner = CliRunner()
 
 
-@pytest.mark.asyncio
 class TestCLICommands:
     """Test suite for CLI commands."""
 
@@ -57,7 +56,6 @@ class TestCLICommands:
         assert result.exit_code == 0 or "version" in result.stdout.lower()
 
 
-@pytest.mark.asyncio
 class TestCLIServerCommands:
     """Test suite for server lifecycle commands."""
 
@@ -117,7 +115,6 @@ class TestCLIServerCommands:
         )
 
 
-@pytest.mark.asyncio
 class TestCLISettings:
     """Test suite for CLI settings configuration."""
 
@@ -145,7 +142,6 @@ class TestCLISettings:
             assert settings.http_port == 8678  # Default value
 
 
-@pytest.mark.asyncio
 class TestCLIHelpers:
     """Test suite for CLI helper functions."""
 
@@ -221,7 +217,6 @@ class TestCLIHelpers:
         assert result.watchers_running is True
 
 
-@pytest.mark.asyncio
 class TestCLIIntegration:
     """Integration tests for CLI functionality."""
 
@@ -256,7 +251,6 @@ class TestCLIIntegration:
         assert result.exit_code == 0
 
 
-@pytest.mark.asyncio
 class TestCLIErrorHandling:
     """Test suite for CLI error handling."""
 
@@ -282,7 +276,6 @@ class TestCLIErrorHandling:
         assert result.exit_code != 0 or "error" in result.stdout.lower()
 
 
-@pytest.mark.asyncio
 class TestCLIServerLifecycle:
     """Test suite for server lifecycle management."""
 
@@ -319,7 +312,6 @@ class TestCLIServerLifecycle:
         assert settings.force_kill_timeout > 0
 
 
-@pytest.mark.asyncio
 class TestCLIOutput:
     """Test suite for CLI output formatting."""
 
@@ -368,7 +360,6 @@ class TestCLIMain:
         assert callable(main)
 
 
-@pytest.mark.asyncio
 class TestCLIProcessManagement:
     """Test suite for process management settings."""
 
@@ -388,7 +379,6 @@ class TestCLIProcessManagement:
 # Additional tests for edge cases and error scenarios
 
 
-@pytest.mark.asyncio
 class TestCLIScenarios:
     """Test suite for real-world CLI scenarios."""
 

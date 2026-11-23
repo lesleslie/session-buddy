@@ -24,8 +24,8 @@ from session_buddy.core.intent_detector import IntentDetector, ToolMatch
 # ============================================================================
 
 
-@pytest.mark.asyncio
 class TestInitializeLoadsFromRealYaml:
+    @pytest.mark.asyncio
     async def test_loads_real_patterns_yaml(self, tmp_path: Path) -> None:
         """Real patterns YAML is loaded successfully.
 
@@ -59,8 +59,8 @@ class TestInitializeLoadsFromRealYaml:
             assert "checkpoint" in detector.patterns
 
 
-@pytest.mark.asyncio
 class TestInitializeFallsBack:
+    @pytest.mark.asyncio
     async def test_falls_back_when_yaml_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -88,6 +88,7 @@ class TestInitializeFallsBack:
         assert "search_reflections" in detector.patterns
         assert "quality_monitor" in detector.patterns
 
+    @pytest.mark.asyncio
     async def test_logs_warning_when_yaml_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog
     ) -> None:
@@ -110,6 +111,7 @@ class TestInitializeFallsBack:
             for record in caplog.records
         )
 
+    @pytest.mark.asyncio
     async def test_swallows_yaml_load_exception(
         self, monkeypatch: pytest.MonkeyPatch, caplog
     ) -> None:

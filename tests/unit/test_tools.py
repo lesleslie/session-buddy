@@ -16,7 +16,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
-@pytest.mark.asyncio
 class TestSessionTools:
     """Test session management tools."""
 
@@ -29,6 +28,7 @@ class TestSessionTools:
         except ImportError as e:
             pytest.skip(f"session_tools import failed: {e}")
 
+    @pytest.mark.asyncio
     async def test_session_tools_start_function_exists(self):
         """Test that start session function is defined."""
         try:
@@ -42,6 +42,7 @@ class TestSessionTools:
         except (ImportError, AttributeError):
             pytest.skip("Start session function not found")
 
+    @pytest.mark.asyncio
     async def test_session_tools_checkpoint_exists(self):
         """Test that checkpoint function exists."""
         try:
@@ -52,6 +53,7 @@ class TestSessionTools:
         except ImportError:
             pytest.skip("session_tools not available")
 
+    @pytest.mark.asyncio
     async def test_session_tools_end_exists(self):
         """Test that end session function exists."""
         try:
@@ -63,7 +65,6 @@ class TestSessionTools:
             pytest.skip("session_tools not available")
 
 
-@pytest.mark.asyncio
 class TestMemoryTools:
     """Test memory and reflection tools."""
 
@@ -76,6 +77,7 @@ class TestMemoryTools:
         except ImportError as e:
             pytest.skip(f"memory_tools import failed: {e}")
 
+    @pytest.mark.asyncio
     async def test_store_reflection_available(self):
         """Test that store reflection function is available."""
         try:
@@ -85,6 +87,7 @@ class TestMemoryTools:
         except (ImportError, AttributeError):
             pytest.skip("store_reflection not available")
 
+    @pytest.mark.asyncio
     async def test_search_reflections_available(self):
         """Test that search reflections function is available."""
         try:
@@ -96,6 +99,7 @@ class TestMemoryTools:
         except (ImportError, AttributeError):
             pytest.skip("search_reflections not available")
 
+    @pytest.mark.asyncio
     async def test_reflection_stats_available(self):
         """Test that reflection statistics function is available."""
         try:
@@ -107,6 +111,7 @@ class TestMemoryTools:
         except (ImportError, AttributeError):
             pytest.skip("reflection_stats not available")
 
+    @pytest.mark.asyncio
     async def test_store_reflection_basic(self):
         """Test basic reflection storage."""
         try:
@@ -130,7 +135,6 @@ class TestMemoryTools:
             pytest.skip("store_reflection not fully available")
 
 
-@pytest.mark.asyncio
 class TestSearchTools:
     """Test search functionality tools."""
 
@@ -143,6 +147,7 @@ class TestSearchTools:
         except ImportError as e:
             pytest.skip(f"search_tools import failed: {e}")
 
+    @pytest.mark.asyncio
     async def test_search_functions_available(self):
         """Test that search functions are available."""
         try:
@@ -154,6 +159,7 @@ class TestSearchTools:
         except (ImportError, AttributeError):
             pytest.skip("quick_search not available")
 
+    @pytest.mark.asyncio
     async def test_search_by_concept_available(self):
         """Test that concept search function is available."""
         try:
@@ -165,6 +171,7 @@ class TestSearchTools:
         except (ImportError, AttributeError):
             pytest.skip("search_by_concept not available")
 
+    @pytest.mark.asyncio
     async def test_search_code_available(self):
         """Test that code search function is available."""
         try:
@@ -174,6 +181,7 @@ class TestSearchTools:
         except (ImportError, AttributeError):
             pytest.skip("search_code not available")
 
+    @pytest.mark.asyncio
     async def test_quick_search_basic(self):
         """Test basic quick search operation."""
         try:
@@ -188,10 +196,10 @@ class TestSearchTools:
             pytest.skip("quick_search not fully functional in test environment")
 
 
-@pytest.mark.asyncio
 class TestToolsErrorHandling:
     """Test error handling in tools."""
 
+    @pytest.mark.asyncio
     async def test_memory_tools_handle_empty_query(self):
         """Test memory tools handle empty queries gracefully."""
         try:
@@ -206,6 +214,7 @@ class TestToolsErrorHandling:
         except (ImportError, AttributeError, TypeError):
             pytest.skip("Memory tools not fully available")
 
+    @pytest.mark.asyncio
     async def test_search_tools_handle_invalid_query(self):
         """Test search tools handle unusual queries."""
         try:
@@ -219,10 +228,10 @@ class TestToolsErrorHandling:
             pytest.skip("Search tools not fully available")
 
 
-@pytest.mark.asyncio
 class TestToolsConcurrency:
     """Test concurrent tool operations."""
 
+    @pytest.mark.asyncio
     async def test_concurrent_searches(self):
         """Test multiple concurrent search operations."""
         try:
@@ -241,6 +250,7 @@ class TestToolsConcurrency:
         except (ImportError, AttributeError, TypeError):
             pytest.skip("Concurrent search testing not available")
 
+    @pytest.mark.asyncio
     async def test_concurrent_reflections(self):
         """Test multiple concurrent reflection operations."""
         try:
@@ -265,10 +275,10 @@ class TestToolsConcurrency:
             pytest.skip("Concurrent reflection testing not available")
 
 
-@pytest.mark.asyncio
 class TestToolsIntegration:
     """Test tools integration scenarios."""
 
+    @pytest.mark.asyncio
     async def test_session_workflow(self):
         """Test basic session workflow with tools."""
         try:
@@ -280,6 +290,7 @@ class TestToolsIntegration:
         except ImportError:
             pytest.skip("session_tools not available")
 
+    @pytest.mark.asyncio
     async def test_memory_workflow(self):
         """Test memory tools workflow."""
         try:
@@ -291,6 +302,7 @@ class TestToolsIntegration:
         except ImportError:
             pytest.skip("memory_tools not available")
 
+    @pytest.mark.asyncio
     async def test_search_workflow(self):
         """Test search tools workflow."""
         try:
@@ -303,10 +315,10 @@ class TestToolsIntegration:
             pytest.skip("search_tools not available")
 
 
-@pytest.mark.asyncio
 class TestToolsWithMocks:
     """Test tools with comprehensive mocking."""
 
+    @pytest.mark.asyncio
     async def test_search_with_mock_database(self):
         """Test search with mocked database."""
         try:
@@ -327,6 +339,7 @@ class TestToolsWithMocks:
         except (ImportError, AttributeError, TypeError):
             pytest.skip("Search with mocking not available")
 
+    @pytest.mark.asyncio
     async def test_memory_with_mock_database(self):
         """Test memory tools with mocked database."""
         try:

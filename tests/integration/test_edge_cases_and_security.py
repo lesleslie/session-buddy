@@ -20,10 +20,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
-@pytest.mark.asyncio
 class TestInvalidInputHandling:
     """Test handling of invalid inputs."""
 
+    @pytest.mark.asyncio
     async def test_initialize_session_empty_working_directory(self):
         """Test session initialization with empty working directory."""
         try:
@@ -38,6 +38,7 @@ class TestInvalidInputHandling:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_initialize_session_nonexistent_directory(self):
         """Test session initialization with non-existent directory."""
         try:
@@ -58,6 +59,7 @@ class TestInvalidInputHandling:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_quality_score_calculation_with_corrupted_project(self):
         """Test quality scoring with corrupted project files."""
         try:
@@ -85,6 +87,7 @@ class TestInvalidInputHandling:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_checkpoint_with_permission_denied(self):
         """Test checkpoint handling when directory is read-only."""
         try:
@@ -103,10 +106,10 @@ class TestInvalidInputHandling:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestResourceConstraints:
     """Test handling of resource constraints."""
 
+    @pytest.mark.asyncio
     async def test_quality_history_limit_enforcement(self):
         """Test that quality history respects maximum limits."""
         try:
@@ -125,6 +128,7 @@ class TestResourceConstraints:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_large_project_quality_assessment(self):
         """Test quality assessment on large project structure."""
         try:
@@ -153,10 +157,10 @@ class TestResourceConstraints:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestErrorRecoveryAndResilience:
     """Test error recovery and system resilience."""
 
+    @pytest.mark.asyncio
     async def test_session_recovery_after_error(self):
         """Test that session can recover after encountering errors."""
         try:
@@ -180,6 +184,7 @@ class TestErrorRecoveryAndResilience:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_multiple_sequential_checkpoints(self):
         """Test multiple checkpoints in rapid succession."""
         try:
@@ -198,10 +203,10 @@ class TestErrorRecoveryAndResilience:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestInputValidation:
     """Test input validation and sanitization."""
 
+    @pytest.mark.asyncio
     async def test_quality_score_with_extreme_values(self):
         """Test quality score handling with extreme values."""
         try:
@@ -222,6 +227,7 @@ class TestInputValidation:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_project_name_sanitization(self):
         """Test handling of special characters in project names."""
         try:
@@ -245,6 +251,7 @@ class TestInputValidation:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_quality_data_format_validation(self):
         """Test validation of quality data format."""
         try:
@@ -272,10 +279,10 @@ class TestInputValidation:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestSecurityConsiderations:
     """Test security-related aspects of session management."""
 
+    @pytest.mark.asyncio
     async def test_session_data_isolation(self):
         """Test that session data is properly isolated."""
         try:
@@ -301,6 +308,7 @@ class TestSecurityConsiderations:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_no_sensitive_data_in_output(self):
         """Test that output doesn't contain sensitive data."""
         try:
@@ -323,6 +331,7 @@ class TestSecurityConsiderations:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_path_traversal_prevention(self):
         """Test prevention of path traversal attacks."""
         try:
@@ -352,10 +361,10 @@ class TestSecurityConsiderations:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestDatabaseIntegrity:
     """Test database and data integrity."""
 
+    @pytest.mark.asyncio
     async def test_quality_history_consistency(self):
         """Test consistency of quality history data."""
         try:
@@ -379,6 +388,7 @@ class TestDatabaseIntegrity:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_concurrent_quality_updates(self):
         """Test concurrent updates to quality data."""
         try:
@@ -402,10 +412,10 @@ class TestDatabaseIntegrity:
             pytest.skip("SessionLifecycleManager not available")
 
 
-@pytest.mark.asyncio
 class TestBoundaryConditions:
     """Test boundary conditions and limits."""
 
+    @pytest.mark.asyncio
     async def test_empty_recommendations(self):
         """Test formatting with empty recommendations."""
         try:
@@ -429,6 +439,7 @@ class TestBoundaryConditions:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_missing_quality_data_fields(self):
         """Test formatting with missing quality data fields."""
         try:
@@ -449,6 +460,7 @@ class TestBoundaryConditions:
         except ImportError:
             pytest.skip("SessionLifecycleManager not available")
 
+    @pytest.mark.asyncio
     async def test_zero_quality_score(self):
         """Test handling of zero quality score."""
         try:

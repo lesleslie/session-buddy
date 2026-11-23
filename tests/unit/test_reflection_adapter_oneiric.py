@@ -110,10 +110,10 @@ async def in_memory_adapter() -> reflection_module.ReflectionDatabaseAdapterOnei
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestAdapterInitialization:
     """Test adapter initialization and setup."""
 
+    @pytest.mark.asyncio
     async def test_init_default_settings(self, tmp_path: Path):
         """Test initialization with default settings."""
         settings = ReflectionAdapterSettings(
@@ -124,6 +124,7 @@ class TestAdapterInitialization:
         assert adapter.collection_name == "default"
         assert adapter._initialized is False
 
+    @pytest.mark.asyncio
     async def test_init_custom_collection(self, tmp_path: Path):
         """Test initialization with custom collection name."""
         settings = ReflectionAdapterSettings(
@@ -135,6 +136,7 @@ class TestAdapterInitialization:
         )
         assert adapter.collection_name == "custom_collection"
 
+    @pytest.mark.asyncio
     async def test_init_invalid_collection_name(self, tmp_path: Path):
         """Test initialization with invalid collection name raises error."""
         settings = ReflectionAdapterSettings(
@@ -145,6 +147,7 @@ class TestAdapterInitialization:
                 settings=settings, collection_name="invalid;name"
             )
 
+    @pytest.mark.asyncio
     async def test_init_in_memory_database(self):
         """Test initialization with in-memory database."""
         settings = ReflectionAdapterSettings(
@@ -153,6 +156,7 @@ class TestAdapterInitialization:
         adapter = reflection_module.ReflectionDatabaseAdapterOneiric(settings=settings)
         assert adapter.db_path == ":memory:"
 
+    @pytest.mark.asyncio
     async def test_context_manager_sync_raises_error(self, tmp_path: Path):
         """Test that sync context manager raises error."""
         settings = ReflectionAdapterSettings(
@@ -164,6 +168,7 @@ class TestAdapterInitialization:
             with adapter:
                 pass
 
+    @pytest.mark.asyncio
     async def test_initialize_creates_connection(self, tmp_path: Path):
         """Test that initialize() creates database connection."""
         settings = ReflectionAdapterSettings(
@@ -178,6 +183,7 @@ class TestAdapterInitialization:
 
         await adapter.aclose()
 
+    @pytest.mark.asyncio
     async def test_initialize_twice_is_idempotent(self, tmp_path: Path):
         """Test that calling initialize() twice is safe."""
         settings = ReflectionAdapterSettings(
@@ -193,6 +199,7 @@ class TestAdapterInitialization:
 
         await adapter.aclose()
 
+    @pytest.mark.asyncio
     async def test_close_via_sync_context_manager(self, tmp_path: Path):
         """Test that close() works via sync context manager exit."""
         settings = ReflectionAdapterSettings(
@@ -216,10 +223,10 @@ class TestAdapterInitialization:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestHelperMethods:
     """Test adapter helper methods."""
 
+    @pytest.mark.asyncio
     async def test_table_returns_valid_table_name(self, adapter):
         """Test _table() helper returns valid table name.
 
@@ -238,18 +245,21 @@ class TestHelperMethods:
             == f"{adapter.collection_name}_custom_suffix"
         )
 
+    @pytest.mark.asyncio
     async def test_index_returns_valid_index_name(self, adapter):
         """Test _index() helper returns valid index name."""
         index_name = adapter._index("conv_created")
         assert index_name == f"idx_{adapter.collection_name}_conv_created"
         assert ";" not in index_name
 
+    @pytest.mark.asyncio
     async def test_validate_hnsw_ef_valid_values(self, adapter):
         """Test _validate_hnsw_ef() with valid values."""
         assert adapter._validate_hnsw_ef(100) == 100
         assert adapter._validate_hnsw_ef(1) == 1
         assert adapter._validate_hnsw_ef(500) == 500
 
+    @pytest.mark.asyncio
     async def test_validate_hnsw_ef_invalid_values(self, adapter):
         """Test _validate_hnsw_ef() with invalid values returns default."""
         assert adapter._validate_hnsw_ef(0) == 100  # Below minimum
@@ -257,6 +267,7 @@ class TestHelperMethods:
         assert adapter._validate_hnsw_ef("string") == 100  # Non-int
         assert adapter._validate_hnsw_ef(None) == 100  # None
 
+    @pytest.mark.asyncio
     async def test_generate_id_is_deterministic(self, adapter):
         """Test _generate_id() produces deterministic IDs."""
         id1 = adapter._generate_id("test content")
@@ -264,6 +275,7 @@ class TestHelperMethods:
         assert id1 == id2
         assert len(id1) == 16
 
+    @pytest.mark.asyncio
     async def test_generate_id_different_for_different_content(self, adapter):
         """Test _generate_id() produces different IDs for different content."""
         id1 = adapter._generate_id("content 1")
@@ -276,10 +288,10 @@ class TestHelperMethods:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestConversationStorage:
     """Test conversation storage operations."""
 
+    @pytest.mark.asyncio
     async def test_store_conversation_basic(self, adapter):
         """Test storing a basic conversation."""
         conv_id = await adapter.store_conversation(
@@ -289,11 +301,13 @@ class TestConversationStorage:
         assert conv_id is not None
         assert isinstance(conv_id, str)
 
+    @pytest.mark.asyncio
     async def test_store_conversation_without_metadata(self, adapter):
         """Test storing conversation without metadata."""
         conv_id = await adapter.store_conversation("No metadata conversation")
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_empty_metadata(self, adapter):
         """Test storing conversation with empty metadata dict."""
         conv_id = await adapter.store_conversation(
@@ -302,6 +316,7 @@ class TestConversationStorage:
         )
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_none_metadata(self, adapter):
         """Test storing conversation with None metadata."""
         conv_id = await adapter.store_conversation(
@@ -310,6 +325,7 @@ class TestConversationStorage:
         )
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_multiple_conversations_unique_ids(self, adapter):
         """Test that multiple conversations get unique IDs."""
         conv_ids = []
@@ -319,6 +335,7 @@ class TestConversationStorage:
 
         assert len(set(conv_ids)) == 5  # All unique
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_special_characters(self, adapter):
         """Test storing conversation with special characters."""
         special_content = "O'Reilly's \"test\" with <script> and 'quotes'"
@@ -332,6 +349,7 @@ class TestConversationStorage:
             f"Got ids: {[r['id'] for r in results]!r}"
         )
 
+    @pytest.mark.asyncio
     async def test_store_conversation_deduplicate_disabled(self, adapter):
         """Test storing duplicate content when deduplicate=False."""
         content = "Duplicate test content"
@@ -349,25 +367,28 @@ class TestConversationStorage:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestConversationSearch:
     """Test conversation search operations."""
 
+    @pytest.mark.asyncio
     async def test_search_empty_database(self, adapter):
         """Test searching empty database returns empty list."""
         results = await adapter.search_conversations("test")
         assert results == []
 
+    @pytest.mark.asyncio
     async def test_search_returns_results(self, adapter_with_data):
         """Test searching returns matching conversations."""
         results = await adapter_with_data.search_conversations("async")
         assert len(results) > 0
 
+    @pytest.mark.asyncio
     async def test_search_respects_limit(self, adapter_with_data):
         """Test search respects limit parameter."""
         results = await adapter_with_data.search_conversations("test", limit=1)
         assert len(results) <= 1
 
+    @pytest.mark.asyncio
     async def test_search_with_threshold(self, adapter):
         """Test search with similarity threshold."""
         await adapter.store_conversation("Test content about Python")
@@ -376,12 +397,14 @@ class TestConversationSearch:
         )
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_with_min_score(self, adapter):
         """Test search with min_score alias for threshold."""
         await adapter.store_conversation("Test content about Python")
         results = await adapter.search_conversations("Python", min_score=0.5)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_uses_text_fallback_when_no_embeddings(self, adapter):
         """Test text search fallback works.
 
@@ -395,6 +418,7 @@ class TestConversationSearch:
         assert len(results) >= 1
         assert results[0]["content"] == "specific unique content queryterm"
 
+    @pytest.mark.asyncio
     async def test_search_case_insensitive(self, adapter):
         """Test search handles different cases."""
         await adapter.store_conversation("PYTHON IS GREAT")
@@ -409,7 +433,6 @@ class TestConversationSearch:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestProjectScopedSearch:
     """Regression coverage for the search_conversations project filter.
 
@@ -421,6 +444,7 @@ class TestProjectScopedSearch:
     search_by_source pattern.
     """
 
+    @pytest.mark.asyncio
     async def test_text_search_filters_by_project(self, adapter):
         """search_conversations(project='A') must not return rows from project 'B'."""
         # The fixture's adapter has enable_embeddings=False + enable_vss=False,
@@ -446,6 +470,7 @@ class TestProjectScopedSearch:
         assert beta_results, "expected at least one match from the beta project"
         assert all(r.get("project") == "beta" for r in beta_results)
 
+    @pytest.mark.asyncio
     async def test_text_search_without_project_returns_all(self, adapter):
         """No project filter → all matching rows across projects."""
         await adapter.store_conversation(
@@ -464,6 +489,7 @@ class TestProjectScopedSearch:
             f"unfiltered search should see both projects, got {projects}"
         )
 
+    @pytest.mark.asyncio
     async def test_vector_search_filters_by_project(self, adapter_with_vss) -> None:
         """search_conversations(project='alpha') must not return beta rows
         via the vector-search path.
@@ -503,10 +529,10 @@ class TestProjectScopedSearch:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestReflectionStorage:
     """Test reflection storage operations."""
 
+    @pytest.mark.asyncio
     async def test_store_reflection_basic(self, adapter):
         """Test storing a basic reflection."""
         refl_id = await adapter.store_reflection(
@@ -516,37 +542,44 @@ class TestReflectionStorage:
         assert refl_id is not None
         assert isinstance(refl_id, str)
 
+    @pytest.mark.asyncio
     async def test_store_reflection_without_tags(self, adapter):
         """Test storing reflection without tags."""
         refl_id = await adapter.store_reflection("No tags reflection")
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_reflection_with_none_tags(self, adapter):
         """Test storing reflection with None tags."""
         refl_id = await adapter.store_reflection("None tags reflection", None)
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_reflection_empty_content_raises_error(self, adapter):
         """Test storing empty content raises ValueError."""
         with pytest.raises(ValueError, match="content cannot be empty"):
             await adapter.store_reflection("")
 
+    @pytest.mark.asyncio
     async def test_store_reflection_whitespace_content_raises_error(self, adapter):
         """Test storing whitespace-only content raises ValueError."""
         with pytest.raises(ValueError, match="content cannot be empty"):
             await adapter.store_reflection("   ")
 
+    @pytest.mark.asyncio
     async def test_store_reflection_none_content_raises_error(self, adapter):
         """Test storing None content raises TypeError."""
         with pytest.raises(TypeError, match="content cannot be None"):
             await adapter.store_reflection(None)
 
+    @pytest.mark.asyncio
     async def test_store_reflection_with_multiple_tags(self, adapter):
         """Test storing reflection with multiple tags."""
         tags = ["python", "async", "testing", "patterns"]
         refl_id = await adapter.store_reflection("Multi-tag reflection", tags)
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_multiple_reflections_unique_ids(self, adapter):
         """Test that multiple reflections get unique IDs."""
         refl_ids = []
@@ -562,20 +595,22 @@ class TestReflectionStorage:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestReflectionSearch:
     """Test reflection search operations."""
 
+    @pytest.mark.asyncio
     async def test_search_empty_database(self, adapter):
         """Test searching reflections in empty database."""
         results = await adapter.search_reflections("test")
         assert results == []
 
+    @pytest.mark.asyncio
     async def test_search_returns_results(self, adapter_with_data):
         """Test searching returns matching reflections."""
         results = await adapter_with_data.search_reflections("pytest")
         assert len(results) > 0
 
+    @pytest.mark.asyncio
     async def test_search_respects_limit(self, adapter_with_data):
         """Test search respects limit parameter."""
         results = await adapter_with_data.search_reflections(
@@ -583,6 +618,7 @@ class TestReflectionSearch:
         )
         assert len(results) <= 1
 
+    @pytest.mark.asyncio
     async def test_search_by_tag(self, adapter_with_data):
         """Test searching reflections by tag."""
         results = await adapter_with_data.search_reflections(
@@ -590,6 +626,7 @@ class TestReflectionSearch:
         )
         assert len(results) > 0
 
+    @pytest.mark.asyncio
     async def test_search_uses_text_fallback(self, adapter):
         """Test text search fallback when no embeddings.
 
@@ -611,10 +648,10 @@ class TestReflectionSearch:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestGetById:
     """Test retrieval by ID operations."""
 
+    @pytest.mark.asyncio
     async def test_get_reflection_by_id_exists(self, adapter_with_data):
         """Test getting existing reflection by ID."""
         # Get a reflection from search
@@ -630,6 +667,7 @@ class TestGetById:
         assert reflection["id"] == reflection_id
         assert "content" in reflection
 
+    @pytest.mark.asyncio
     async def test_get_reflection_by_id_not_found(self, adapter):
         """Test getting non-existent reflection returns None."""
         result = await adapter.get_reflection_by_id("nonexistent-id-12345")
@@ -641,10 +679,10 @@ class TestGetById:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestSimilaritySearch:
     """Test combined similarity search operations."""
 
+    @pytest.mark.asyncio
     async def test_similarity_search_combines_results(self, adapter_with_data):
         """Test that similarity search combines conversations and reflections."""
         results = await adapter_with_data.similarity_search("async")
@@ -655,11 +693,13 @@ class TestSimilaritySearch:
             assert "type" in result
             assert result["type"] in ("conversation", "reflection")
 
+    @pytest.mark.asyncio
     async def test_similarity_search_respects_limit(self, adapter_with_data):
         """Test similarity search respects limit."""
         results = await adapter_with_data.similarity_search("test", limit=2)
         assert len(results) <= 2
 
+    @pytest.mark.asyncio
     async def test_similarity_search_empty_database(self, adapter):
         """Test similarity search on empty database."""
         results = await adapter.similarity_search("test")
@@ -671,10 +711,10 @@ class TestSimilaritySearch:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestStats:
     """Test statistics operations."""
 
+    @pytest.mark.asyncio
     async def test_get_stats_empty_database(self, adapter):
         """Test stats on empty database."""
         stats = await adapter.get_stats()
@@ -682,12 +722,14 @@ class TestStats:
         assert stats["total_reflections"] == 0
         assert "database_path" in stats
 
+    @pytest.mark.asyncio
     async def test_get_stats_with_data(self, adapter_with_data):
         """Test stats with data."""
         stats = await adapter_with_data.get_stats()
         assert stats["total_conversations"] >= 3
         assert stats["total_reflections"] >= 3
 
+    @pytest.mark.asyncio
     async def test_get_stats_includes_cache_info(self, adapter):
         """Test stats include cache information."""
         # The embedding cache is now module-level (session_buddy.reflection.embeddings
@@ -702,15 +744,16 @@ class TestStats:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestHealthCheck:
     """Test health check operations."""
 
+    @pytest.mark.asyncio
     async def test_health_check_returns_true(self, adapter):
         """Test health check returns True when healthy."""
         result = await adapter.health_check()
         assert result is True
 
+    @pytest.mark.asyncio
     async def test_health_check_initializes_if_needed(self, tmp_path: Path):
         """Test health check initializes if not already initialized."""
         settings = ReflectionAdapterSettings(
@@ -730,10 +773,10 @@ class TestHealthCheck:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestResetDatabase:
     """Test database reset operations."""
 
+    @pytest.mark.asyncio
     async def test_reset_database_clears_data(self, adapter_with_data):
         """Test reset clears all data."""
         # Verify we have data
@@ -748,6 +791,7 @@ class TestResetDatabase:
         assert stats_after["total_conversations"] == 0
         assert stats_after["total_reflections"] == 0
 
+    @pytest.mark.asyncio
     async def test_reset_recreates_tables(self, adapter_with_data):
         """Test reset recreates tables."""
         await adapter_with_data.reset_database()
@@ -763,6 +807,7 @@ class TestResetDatabase:
 
 
 
+    @pytest.mark.asyncio
     async def test_search_reflections_returns_only_reflections(self, adapter):
         """Search must return reflections, never insights (insights table removed 2026-09-25)."""
         await adapter.store_reflection(
@@ -778,31 +823,35 @@ class TestResetDatabase:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestEdgeCases:
 
+    @pytest.mark.asyncio
     async def test_store_conversation_very_long_content(self, adapter):
         """Test storing very long conversation content."""
         long_content = "A" * 10000
         conv_id = await adapter.store_conversation(long_content)
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_search_with_empty_query(self, adapter):
         """Test searching with empty query doesn't crash."""
         results = await adapter.search_conversations("")
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_reflections_with_empty_query(self, adapter):
         """Test searching reflections with empty query doesn't crash."""
         results = await adapter.search_reflections("")
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_store_reflection_very_long_tags_list(self, adapter):
         """Test storing reflection with many tags."""
         many_tags = [f"tag{i}" for i in range(100)]
         refl_id = await adapter.store_reflection("Many tags reflection", many_tags)
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_unicode_content_handling(self, adapter):
         """Test handling of unicode content."""
         unicode_content = "Unicode: éèê 中文 \U0001f4a9"
@@ -818,10 +867,10 @@ class TestEdgeCases:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestAsyncContextManager:
     """Test async context manager operations."""
 
+    @pytest.mark.asyncio
     async def test_async_context_manager_initializes(self, tmp_path: Path):
         """Test async context manager properly initializes."""
         settings = ReflectionAdapterSettings(
@@ -834,6 +883,7 @@ class TestAsyncContextManager:
             assert adapter._initialized is True
             assert adapter.conn is not None
 
+    @pytest.mark.asyncio
     async def test_async_context_manager_closes(self, tmp_path: Path):
         """Test async context manager properly closes."""
         settings = ReflectionAdapterSettings(
@@ -855,10 +905,10 @@ class TestAsyncContextManager:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestDuplicateDetection:
     """Test duplicate detection functionality."""
 
+    @pytest.mark.asyncio
     async def test_check_for_duplicates_no_duplicates(self, adapter):
         """Test duplicate check finds no duplicates for unique content."""
         from session_buddy.utils.fingerprint import MinHashSignature
@@ -867,6 +917,7 @@ class TestDuplicateDetection:
         duplicates = adapter._check_for_duplicates(fingerprint, "conversation")
         assert duplicates == []
 
+    @pytest.mark.asyncio
     async def test_store_conversation_deduplicate_false_returns_new_id(
         self, adapter
     ):
@@ -884,10 +935,10 @@ class TestDuplicateDetection:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestCacheBehavior:
     """Test query cache behavior."""
 
+    @pytest.mark.asyncio
     async def test_search_populates_cache(self, adapter):
         """Test that search populates cache."""
         await adapter.store_conversation("Cache test content")
@@ -900,6 +951,7 @@ class TestCacheBehavior:
         results = await adapter.search_conversations("Cache", use_cache=True)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_cache_disabled(self, adapter):
         """Test that search works when cache is disabled."""
         await adapter.store_conversation("No cache test")
@@ -913,16 +965,17 @@ class TestCacheBehavior:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestCloseAndCleanup:
     """Test close and cleanup operations."""
 
+    @pytest.mark.asyncio
     async def test_aclose_clears_connections(self, adapter):
         """Test that aclose properly clears connections."""
         await adapter.aclose()
         assert adapter.conn is None
         assert adapter._initialized is False
 
+    @pytest.mark.asyncio
     async def test_aclose_clears_embedding_cache(self, adapter):
         """Test that aclose resets the adapter's cache counters.
 
@@ -938,6 +991,7 @@ class TestCloseAndCleanup:
         assert adapter._cache_hits == 0
         assert adapter._cache_misses == 0
 
+    @pytest.mark.asyncio
     async def test_close_in_running_loop(self, tmp_path: Path):
         """Test that close() works when event loop is running."""
         settings = ReflectionAdapterSettings(
@@ -960,10 +1014,10 @@ class TestCloseAndCleanup:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestIntegrationScenarios:
     """Test realistic integration scenarios."""
 
+    @pytest.mark.asyncio
     async def test_full_workflow(self, adapter):
         """Test full workflow: store, search, retrieve.
 
@@ -1016,6 +1070,7 @@ class TestIntegrationScenarios:
         # Health check
         assert await adapter.health_check() is True
 
+    @pytest.mark.asyncio
     async def test_reflection_lifecycle(self, adapter):
         """Test complete reflection lifecycle (insights removed 2026-09-25)."""
         reflection1 = await adapter.store_reflection("First reflection")
@@ -1033,10 +1088,10 @@ class TestIntegrationScenarios:
 # =============================================================================
 
 
-@pytest.mark.asyncio
 class TestLifecycleUncovered:
     """Cover lifecycle branches not exercised by the broader suites."""
 
+    @pytest.mark.asyncio
     async def test_get_conn_raises_before_initialize(self, tmp_path: Path) -> None:
         """_get_conn() must raise RuntimeError when called pre-initialize."""
         settings = ReflectionAdapterSettings(
@@ -1048,6 +1103,7 @@ class TestLifecycleUncovered:
         with pytest.raises(RuntimeError, match="before initialize"):
             adapter._get_conn()
 
+    @pytest.mark.asyncio
     async def test_log_access_silent_when_not_initialized(
         self, tmp_path: Path,
     ) -> None:
@@ -1061,6 +1117,7 @@ class TestLifecycleUncovered:
         # Sync method; must not raise and just silently drop.
         adapter._log_access(memory_id="abc", access_type="search")
 
+    @pytest.mark.asyncio
     async def test_log_access_swallows_exceptions(self, adapter) -> None:
         """_log_access() must not propagate SQL failures to the caller."""
         with patch.object(
@@ -1075,10 +1132,10 @@ class TestLifecycleUncovered:
             assert mock_logger.debug.called
 
 
-@pytest.mark.asyncio
 class TestQuantizationUncovered:
     """Cover quantization short-circuit branches."""
 
+    @pytest.mark.asyncio
     async def test_quantize_returns_none_when_disabled(
         self, tmp_path: Path,
     ) -> None:
@@ -1093,6 +1150,7 @@ class TestQuantizationUncovered:
         # Not initialized, but quantization check runs first.
         assert adapter._quantize_embedding([0.1] * DEFAULT_EMBEDDING_DIM) is None
 
+    @pytest.mark.asyncio
     async def test_dequantize_returns_none_when_disabled(
         self, tmp_path: Path,
     ) -> None:
@@ -1106,6 +1164,7 @@ class TestQuantizationUncovered:
         )
         assert adapter._dequantize_embedding([128] * DEFAULT_EMBEDDING_DIM) is None
 
+    @pytest.mark.asyncio
     async def test_update_calibration_empty_input_is_noop(
         self, tmp_path: Path,
     ) -> None:
@@ -1124,10 +1183,10 @@ class TestQuantizationUncovered:
         )
 
 
-@pytest.mark.asyncio
 class TestDedupAndResetUncovered:
     """Cover dedup-hit and reset-uninitialized branches."""
 
+    @pytest.mark.asyncio
     async def test_store_conversation_dedup_hit_returns_existing(
         self, adapter,
     ) -> None:
@@ -1137,6 +1196,7 @@ class TestDedupAndResetUncovered:
         second_id = await adapter.store_conversation(content, deduplicate=True)
         assert first_id == second_id
 
+    @pytest.mark.asyncio
     async def test_store_reflection_dedup_hit_returns_existing(
         self, adapter,
     ) -> None:
@@ -1146,6 +1206,7 @@ class TestDedupAndResetUncovered:
         second_id = await adapter.store_reflection(content, deduplicate=True)
         assert first_id == second_id
 
+    @pytest.mark.asyncio
     async def test_reset_database_initializes_when_uninitialized(
         self, tmp_path: Path,
     ) -> None:

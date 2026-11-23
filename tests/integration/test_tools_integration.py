@@ -20,10 +20,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
-@pytest.mark.asyncio
 class TestCrackerjackIntegration:
     """Test crackerjack quality integration tools."""
 
+    @pytest.mark.asyncio
     async def test_crackerjack_execution_basic(self):
         """Test basic crackerjack command execution."""
         try:
@@ -43,6 +43,7 @@ class TestCrackerjackIntegration:
         except ImportError:
             pytest.skip("Crackerjack tools not available")
 
+    @pytest.mark.asyncio
     async def test_quality_metrics_collection(self):
         """Test quality metrics collection from crackerjack."""
         try:
@@ -69,6 +70,7 @@ class TestCrackerjackIntegration:
         except ImportError:
             pytest.skip("Quality utils not available")
 
+    @pytest.mark.asyncio
     async def test_quality_score_recommendations(self):
         """Test recommendation generation from quality score."""
         try:
@@ -99,10 +101,10 @@ class TestCrackerjackIntegration:
             pytest.skip("Quality utils not available")
 
 
-@pytest.mark.asyncio
 class TestLLMProviderManagement:
     """Test LLM provider management tools."""
 
+    @pytest.mark.asyncio
     async def test_llm_provider_list(self):
         """Test listing available LLM providers."""
         try:
@@ -114,6 +116,7 @@ class TestLLMProviderManagement:
         except ImportError:
             pytest.skip("LLM tools not available")
 
+    @pytest.mark.asyncio
     async def test_llm_provider_configuration(self):
         """Test LLM provider configuration."""
         try:
@@ -127,6 +130,7 @@ class TestLLMProviderManagement:
         except ImportError:
             pytest.skip("LLM tools not available")
 
+    @pytest.mark.asyncio
     async def test_llm_generation_interface(self):
         """Test LLM generation interface."""
         try:
@@ -139,10 +143,10 @@ class TestLLMProviderManagement:
             pytest.skip("LLM tools not available")
 
 
-@pytest.mark.asyncio
 class TestMemoryAndReflection:
     """Test memory and reflection tools."""
 
+    @pytest.mark.asyncio
     async def test_reflection_storage(self):
         """Test storing reflections in memory system."""
         try:
@@ -161,6 +165,7 @@ class TestMemoryAndReflection:
         except ImportError:
             pytest.skip("Reflection database not available")
 
+    @pytest.mark.asyncio
     async def test_reflection_search(self):
         """Test searching reflections."""
         try:
@@ -173,6 +178,7 @@ class TestMemoryAndReflection:
         except ImportError:
             pytest.skip("Reflection database not available")
 
+    @pytest.mark.asyncio
     async def test_reflection_tagging(self):
         """Test reflection tagging system."""
         try:
@@ -185,6 +191,7 @@ class TestMemoryAndReflection:
         except ImportError:
             pytest.skip("Reflection database not available")
 
+    @pytest.mark.asyncio
     async def test_memory_statistics(self):
         """Test memory system statistics."""
         try:
@@ -198,10 +205,10 @@ class TestMemoryAndReflection:
             pytest.skip("Reflection database not available")
 
 
-@pytest.mark.asyncio
 class TestAdvancedSearch:
     """Test advanced search functionality."""
 
+    @pytest.mark.asyncio
     async def test_semantic_search_interface(self):
         """Test semantic search interface."""
         try:
@@ -214,6 +221,7 @@ class TestAdvancedSearch:
         except ImportError:
             pytest.skip("Semantic search not available")
 
+    @pytest.mark.asyncio
     async def test_faceted_search(self):
         """Test faceted search capabilities."""
         try:
@@ -228,6 +236,7 @@ class TestAdvancedSearch:
         except ImportError:
             pytest.skip("Advanced search not available")
 
+    @pytest.mark.asyncio
     async def test_temporal_search(self):
         """Test temporal search capabilities."""
         try:
@@ -241,10 +250,10 @@ class TestAdvancedSearch:
             pytest.skip("Temporal search not available")
 
 
-@pytest.mark.asyncio
 class TestToolIntegrationWorkflows:
     """Integration tests for complete tool workflows."""
 
+    @pytest.mark.asyncio
     async def test_quality_assessment_tool_workflow(self):
         """Test complete quality assessment workflow."""
         try:
@@ -281,6 +290,7 @@ class TestToolIntegrationWorkflows:
         except ImportError:
             pytest.skip("Quality assessment tools not available")
 
+    @pytest.mark.asyncio
     async def test_memory_reflection_workflow(self):
         """Test complete memory and reflection workflow."""
         try:
@@ -296,6 +306,7 @@ class TestToolIntegrationWorkflows:
         except ImportError:
             pytest.skip("Reflection workflow not available")
 
+    @pytest.mark.asyncio
     async def test_session_with_quality_tracking(self):
         """Test session workflow with quality tracking."""
         try:
@@ -323,10 +334,10 @@ class TestToolIntegrationWorkflows:
             pytest.skip("Session quality tracking not available")
 
 
-@pytest.mark.asyncio
 class TestToolErrorHandling:
     """Test error handling in tools."""
 
+    @pytest.mark.asyncio
     async def test_quality_assessment_empty_project(self):
         """Test quality assessment on empty project."""
         try:
@@ -347,6 +358,7 @@ class TestToolErrorHandling:
         except ImportError:
             pytest.skip("Quality assessment not available")
 
+    @pytest.mark.asyncio
     async def test_search_with_no_results(self):
         """Test search returns empty results gracefully."""
         try:
@@ -360,6 +372,7 @@ class TestToolErrorHandling:
         except ImportError:
             pytest.skip("Search not available")
 
+    @pytest.mark.asyncio
     async def test_quality_recommendations_with_low_score(self):
         """Test recommendations for low quality projects."""
         try:
@@ -381,10 +394,10 @@ class TestToolErrorHandling:
             pytest.skip("Recommendation engine not available")
 
 
-@pytest.mark.asyncio
 class TestToolDataConsistency:
     """Test data consistency across tools."""
 
+    @pytest.mark.asyncio
     async def test_quality_score_consistency(self):
         """Test quality score consistency across different assessment runs."""
         try:
@@ -407,6 +420,7 @@ class TestToolDataConsistency:
         except ImportError:
             pytest.skip("Quality assessment not available")
 
+    @pytest.mark.asyncio
     async def test_reflection_storage_retrieval(self):
         """Test reflection storage and retrieval consistency."""
         try:
@@ -421,10 +435,10 @@ class TestToolDataConsistency:
             pytest.skip("Reflection database not available")
 
 
-@pytest.mark.asyncio
 class TestToolConcurrency:
     """Test concurrent tool operations."""
 
+    @pytest.mark.asyncio
     async def test_concurrent_quality_assessments(self):
         """Test concurrent quality assessments."""
         try:
@@ -455,6 +469,7 @@ class TestToolConcurrency:
         except ImportError:
             pytest.skip("Quality assessment not available")
 
+    @pytest.mark.asyncio
     async def test_concurrent_reflection_operations(self):
         """Test concurrent reflection storage operations."""
         try:

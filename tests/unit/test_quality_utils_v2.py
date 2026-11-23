@@ -26,11 +26,11 @@ if t.TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.mark.asyncio
 class TestCalculateQualityScoreV2:
     """Test main quality score calculation function."""
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
+    @pytest.mark.asyncio
     async def test_calculate_quality_score_v2_with_perfect_metrics(
         self, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -107,6 +107,7 @@ class TestCalculateQualityScoreV2:
         assert isinstance(result.recommendations, list)
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
+    @pytest.mark.asyncio
     async def test_calculate_quality_score_v2_with_poor_metrics(
         self, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -132,6 +133,7 @@ class TestCalculateQualityScoreV2:
         assert len(result.recommendations) > 2
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
+    @pytest.mark.asyncio
     async def test_calculate_quality_score_v2_with_no_metrics(
         self, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -147,12 +149,12 @@ class TestCalculateQualityScoreV2:
         assert isinstance(result.recommendations, list)
 
 
-@pytest.mark.asyncio
 class TestCodeQualityCalculation:
     """Test code quality component (40 points max)."""
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
     @patch("session_buddy.utils.quality_utils_v2._get_type_coverage")
+    @pytest.mark.asyncio
     async def test_code_quality_with_perfect_scores(
         self, mock_type_coverage: AsyncMock, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -177,6 +179,7 @@ class TestCodeQualityCalculation:
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
     @patch("session_buddy.utils.quality_utils_v2._get_type_coverage")
+    @pytest.mark.asyncio
     async def test_code_quality_with_low_coverage(
         self, mock_type_coverage: AsyncMock, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -201,6 +204,7 @@ class TestCodeQualityCalculation:
 
     @patch("session_buddy.utils.quality_utils_v2._get_crackerjack_metrics")
     @patch("session_buddy.utils.quality_utils_v2._get_type_coverage")
+    @pytest.mark.asyncio
     async def test_code_quality_with_no_metrics(
         self, mock_type_coverage: AsyncMock, mock_metrics: AsyncMock, tmp_path: Path
     ):
@@ -220,10 +224,10 @@ class TestCodeQualityCalculation:
         assert result.total == 3.0
 
 
-@pytest.mark.asyncio
 class TestProjectHealthCalculation:
     """Test project health component (30 points max)."""
 
+    @pytest.mark.asyncio
     async def test_project_health_with_perfect_setup(self, tmp_path: Path):
         """Project health with all tooling returns high score."""
         from session_buddy.utils.quality_utils_v2 import _calculate_project_health
@@ -299,6 +303,7 @@ class TestProjectHealthCalculation:
         assert result.maturity_score >= 12.0  # Near max 15
         assert result.total >= 24.0  # Near max 30
 
+    @pytest.mark.asyncio
     async def test_project_health_with_minimal_setup(self, tmp_path: Path):
         """Project health with minimal setup returns low score."""
         from session_buddy.utils.quality_utils_v2 import _calculate_project_health
@@ -314,7 +319,6 @@ class TestProjectHealthCalculation:
         assert result.total <= 13.0
 
 
-@pytest.mark.asyncio
 class TestTrustScoreCalculation:
     """Test trust score calculation (separate 0-100 scale)."""
 
@@ -347,7 +351,6 @@ class TestTrustScoreCalculation:
         assert result.total == 5
 
 
-@pytest.mark.asyncio
 class TestRecommendationGeneration:
     """Test recommendation generation logic."""
 
@@ -417,10 +420,10 @@ class TestRecommendationGeneration:
         assert any("Critical" in rec or "attention" in rec for rec in recommendations)
 
 
-@pytest.mark.asyncio
 class TestTypeCoverageCalculation:
     """Test type coverage estimation."""
 
+    @pytest.mark.asyncio
     async def test_type_coverage_from_crackerjack_metrics(self, tmp_path: Path):
         """Type coverage uses Crackerjack data when available."""
         from session_buddy.utils.quality_utils_v2 import _get_type_coverage
@@ -432,6 +435,7 @@ class TestTypeCoverageCalculation:
         # Use Crackerjack value
         assert result == 87.5
 
+    @pytest.mark.asyncio
     async def test_type_coverage_with_pyright_config(self, tmp_path: Path):
         """Type coverage estimates 70% when pyright configured."""
         from session_buddy.utils.quality_utils_v2 import _get_type_coverage
@@ -443,6 +447,7 @@ class TestTypeCoverageCalculation:
         # Estimate for configured type checker
         assert result == 70.0
 
+    @pytest.mark.asyncio
     async def test_type_coverage_with_no_type_checker(self, tmp_path: Path):
         """Type coverage returns 30% default when no type checker."""
         from session_buddy.utils.quality_utils_v2 import _get_type_coverage

@@ -13,7 +13,6 @@ import pytest
 from session_buddy.reflection_tools import ReflectionDatabase
 
 
-@pytest.mark.asyncio
 class TestFullTextSearch:
     """Test full-text search functionality."""
 
@@ -35,16 +34,19 @@ class TestFullTextSearch:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_single_word(self, search_db):
         """Test searching for single word."""
         results = await search_db.search_conversations("python", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_multiple_words(self, search_db):
         """Test searching for multiple words."""
         results = await search_db.search_conversations("async patterns", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_case_insensitive(self, search_db):
         """Test case-insensitive search."""
         results_lower = await search_db.search_conversations("python", limit=10)
@@ -54,28 +56,31 @@ class TestFullTextSearch:
         assert isinstance(results_lower, list)
         assert isinstance(results_upper, list)
 
+    @pytest.mark.asyncio
     async def test_search_exact_phrase(self, search_db):
         """Test searching for exact phrase."""
         results = await search_db.search_conversations("async/await", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_with_special_characters(self, search_db):
         """Test search with special characters."""
         results = await search_db.search_conversations("testing pytest", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_empty_query(self, search_db):
         """Test search with empty query."""
         results = await search_db.search_conversations("", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_nonexistent_term(self, search_db):
         """Test searching for nonexistent term."""
         results = await search_db.search_conversations("xyzabc123notfound", limit=10)
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestSearchFiltering:
     """Test search filtering and result limiting."""
 
@@ -99,6 +104,7 @@ class TestSearchFiltering:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_with_limit(self, filtered_search_db):
         """Test search result limiting."""
         results_5 = await filtered_search_db.search_conversations("topic", limit=5)
@@ -107,24 +113,26 @@ class TestSearchFiltering:
         assert len(results_5) <= 5
         assert len(results_10) <= 10
 
+    @pytest.mark.asyncio
     async def test_search_limit_enforcement(self, filtered_search_db):
         """Test that limit is strictly enforced."""
         results = await filtered_search_db.search_conversations("", limit=3)
         assert len(results) <= 3
 
+    @pytest.mark.asyncio
     async def test_search_zero_limit(self, filtered_search_db):
         """Test search with zero limit."""
         results = await filtered_search_db.search_conversations("python", limit=0)
         # Should either return empty or handle gracefully
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_large_limit(self, filtered_search_db):
         """Test search with very large limit."""
         results = await filtered_search_db.search_conversations("topic", limit=1000)
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestSemanticSearch:
     """Test semantic search functionality."""
 
@@ -147,17 +155,20 @@ class TestSemanticSearch:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_semantic_search_similarity(self, semantic_db):
         """Test semantic similarity search."""
         # Even if embeddings fail, should fall back to text search
         results = await semantic_db.search_conversations("machine learning", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_semantic_search_synonyms(self, semantic_db):
         """Test semantic search with synonymous terms."""
         results = await semantic_db.search_conversations("neural nets", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_semantic_search_fallback(self, semantic_db):
         """Test that semantic search falls back to text search."""
         # Search should work regardless of embedding availability
@@ -165,7 +176,6 @@ class TestSemanticSearch:
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestTagSearch:
     """Test searching reflections by tags."""
 
@@ -189,16 +199,19 @@ class TestTagSearch:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_reflections_for_tag(self, tagged_db):
         """Test searching reflections that contain tag content."""
         results = await tagged_db.search_reflections("python", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_for_nonexistent_tag_content(self, tagged_db):
         """Test searching for nonexistent tag content."""
         results = await tagged_db.search_reflections("nonexistent", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_case_handling(self, tagged_db):
         """Test search case handling."""
         results_lower = await tagged_db.search_reflections("python", limit=10)
@@ -209,7 +222,6 @@ class TestTagSearch:
         assert isinstance(results_upper, list)
 
 
-@pytest.mark.asyncio
 class TestSearchPerformance:
     """Test search performance with larger datasets."""
 
@@ -228,16 +240,19 @@ class TestSearchPerformance:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_large_dataset(self, large_db):
         """Test search performance on larger dataset."""
         results = await large_db.search_conversations("conversation", limit=50)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_respects_limit_large_dataset(self, large_db):
         """Test that limit is respected on large dataset."""
         results = await large_db.search_conversations("", limit=10)
         assert len(results) <= 10
 
+    @pytest.mark.asyncio
     async def test_multiple_searches_large_dataset(self, large_db):
         """Test multiple searches on large dataset."""
         import asyncio
@@ -255,7 +270,6 @@ class TestSearchPerformance:
         assert all(isinstance(r, list) for r in results)
 
 
-@pytest.mark.asyncio
 class TestSearchErrorHandling:
     """Test error handling in search operations."""
 
@@ -270,12 +284,14 @@ class TestSearchErrorHandling:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_with_very_long_query(self, error_db):
         """Test search with very long query string."""
         long_query = "test " * 1000  # Create very long query
         results = await error_db.search_conversations(long_query, limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_with_special_sql_chars(self, error_db):
         """Test search with SQL special characters."""
         queries = ["'; DROP TABLE", "OR 1=1", "test%", "_test"]
@@ -283,6 +299,7 @@ class TestSearchErrorHandling:
             results = await error_db.search_conversations(query, limit=10)
             assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_with_unicode(self, error_db):
         """Test search with unicode characters."""
         queries = ["café", "naïve", "résumé", "日本語", "🚀"]
@@ -290,6 +307,7 @@ class TestSearchErrorHandling:
             results = await error_db.search_conversations(query, limit=10)
             assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_concurrent_queries(self, error_db):
         """Test concurrent search queries."""
         import asyncio

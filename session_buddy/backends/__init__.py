@@ -1,22 +1,19 @@
 """Storage backends for serverless session management.
 
-This package provides various storage backend implementations for session state:
-- RedisStorage: Redis-based storage with TTL support (deprecated)
-- S3Storage: S3-compatible object storage (deprecated)
-- LocalFileStorage: Local file system storage (development/testing, deprecated)
+This package provides the storage interface (``SessionStorage``) and the
+session state record (``SessionState``) that Session-Buddy's storage
+implementations share.
 
-All backends implement the SessionStorage abstract interface.
+The concrete backends live with their implementations:
+
+- ``session_buddy.adapters.serverless_storage_adapter.ServerlessStorageAdapter``
+  - the file, memory, s3, azure and gcs backends.
+- Oneiric's own storage for the redis backend.
 """
 
 from session_buddy.backends.base import SessionState, SessionStorage
-from session_buddy.backends.local_backend import LocalFileStorage
-from session_buddy.backends.redis_backend import RedisStorage
-from session_buddy.backends.s3_backend import S3Storage
 
 __all__ = [
-    "LocalFileStorage",
-    "RedisStorage",
-    "S3Storage",
     "SessionState",
     "SessionStorage",
 ]

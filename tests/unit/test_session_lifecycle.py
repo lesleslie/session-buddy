@@ -15,7 +15,6 @@ from session_buddy.core.session_manager import SessionLifecycleManager
 from tests.fixtures import mock_lifecycle_manager, tmp_git_repo
 
 
-@pytest.mark.asyncio
 class TestSessionLifecycleManagerInitialization:
     """Test SessionLifecycleManager initialization."""
 
@@ -36,7 +35,6 @@ class TestSessionLifecycleManagerInitialization:
         assert manager.templates is not None or manager.templates is None
 
 
-@pytest.mark.asyncio
 class TestSessionLifecycleDirectorySetup:
     """Test directory setup operations."""
 
@@ -83,10 +81,10 @@ class TestSessionLifecycleDirectorySetup:
             assert result.name == ".claude"
 
 
-@pytest.mark.asyncio
 class TestSessionProjectContextAnalysis:
     """Test project context analysis."""
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_with_basic_project(self, tmp_path: Path):
         """analyze_project_context detects basic project indicators."""
         manager = SessionLifecycleManager()
@@ -101,6 +99,7 @@ class TestSessionProjectContextAnalysis:
         assert context["has_pyproject_toml"] is True  # Correct key name
         assert isinstance(context, dict)
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_with_empty_directory(self, tmp_path: Path):
         """analyze_project_context handles empty directory."""
         manager = SessionLifecycleManager()
@@ -110,6 +109,7 @@ class TestSessionProjectContextAnalysis:
         assert context["has_readme"] is False
         assert context["has_pyproject_toml"] is False  # Correct key name
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_with_tests(self, tmp_path: Path):
         """analyze_project_context detects tests directory."""
         manager = SessionLifecycleManager()
@@ -123,6 +123,7 @@ class TestSessionProjectContextAnalysis:
 
         assert context["has_tests"] is True
 
+    @pytest.mark.asyncio
     async def test_analyze_project_context_with_docs(self, tmp_path: Path):
         """analyze_project_context detects documentation."""
         manager = SessionLifecycleManager()
@@ -137,11 +138,11 @@ class TestSessionProjectContextAnalysis:
         assert context["has_docs"] is True
 
 
-@pytest.mark.asyncio
 class TestSessionQualityScoring:
     """Test quality score calculation."""
 
     @patch("session_buddy.server.calculate_quality_score")
+    @pytest.mark.asyncio
     async def test_calculate_quality_score_delegates_to_server(
         self, mock_server_calc: AsyncMock, tmp_path: Path
     ):
@@ -162,12 +163,12 @@ class TestSessionQualityScoring:
         assert result["total_score"] == 85 or result["score"] == 85
 
 
-@pytest.mark.asyncio
 class TestSessionCheckpointOperations:
     """Test checkpoint session operations."""
 
     @patch("session_buddy.utils.git_operations.create_checkpoint_commit")
     @patch("session_buddy.server.calculate_quality_score")
+    @pytest.mark.asyncio
     async def test_checkpoint_session_creates_commit(
         self, mock_server_calc: AsyncMock, mock_commit: Mock, tmp_git_repo: Path
     ):
@@ -197,12 +198,12 @@ class TestSessionCheckpointOperations:
         mock_server_calc.assert_called()
 
 
-@pytest.mark.asyncio
 class TestSessionEndOperations:
     """Test session end and cleanup."""
 
     @patch("session_buddy.utils.git_operations.create_checkpoint_commit")
     @patch("session_buddy.server.calculate_quality_score")
+    @pytest.mark.asyncio
     async def test_end_session_performs_final_assessment(
         self, mock_server_calc: AsyncMock, mock_commit: Mock, tmp_git_repo: Path
     ):
@@ -232,10 +233,10 @@ class TestSessionEndOperations:
         mock_server_calc.assert_called()
 
 
-@pytest.mark.asyncio
 class TestSessionPreviousSessionInfo:
     """Test previous session information reading."""
 
+    @pytest.mark.asyncio
     async def test_get_previous_session_info_with_no_file(self, tmp_path: Path):
         """_get_previous_session_info returns None when no previous session."""
         manager = SessionLifecycleManager()
@@ -245,6 +246,7 @@ class TestSessionPreviousSessionInfo:
         # Method returns None when no previous session found
         assert info is None
 
+    @pytest.mark.asyncio
     async def test_read_previous_session_info_with_valid_file(self, tmp_path: Path):
         """_read_previous_session_info parses valid session file."""
         manager = SessionLifecycleManager()
@@ -273,10 +275,10 @@ class TestSessionPreviousSessionInfo:
         assert "Improve test coverage to ≥80%" in info["top_recommendation"]
 
 
-@pytest.mark.asyncio
 class TestSessionStatusQuery:
     """Test session status queries."""
 
+    @pytest.mark.asyncio
     async def test_get_session_status_with_active_project(self, tmp_path: Path):
         """get_session_status returns current session information."""
         manager = SessionLifecycleManager()

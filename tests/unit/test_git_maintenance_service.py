@@ -24,7 +24,6 @@ from session_buddy.services.git_maintenance import (
 from tests.fixtures import tmp_git_repo
 
 
-@pytest.mark.asyncio
 class TestGitProcessTracker:
     """Test process tracking and lifecycle management."""
 
@@ -108,7 +107,6 @@ class TestGitProcessTracker:
         mock_popen2.terminate.assert_called_once()
 
 
-@pytest.mark.asyncio
 class TestGitMaintenanceService:
     """Test git maintenance service functionality."""
 
@@ -189,6 +187,7 @@ class TestGitMaintenanceService:
         assert result["success"] is False
         assert "Invalid" in result["message"]
 
+    @pytest.mark.asyncio
     async def test_hook_registration(self):
         """GitMaintenanceService registers hooks correctly."""
         service = GitMaintenanceService()
@@ -209,6 +208,7 @@ class TestGitMaintenanceService:
         assert registered_hook.name == "git_maintenance_post_checkpoint"
         assert registered_hook.priority == 100
 
+    @pytest.mark.asyncio
     async def test_on_post_checkpoint_handler(self, tmp_git_repo: Path):
         """GitMaintenanceService handles post-checkpoint hooks."""
         config = GitMaintenanceConfig(enabled=True, min_gc_interval=0)
@@ -274,7 +274,6 @@ class TestGitMaintenanceService:
         assert service.process_tracker.get_active_count() == 0
 
 
-@pytest.mark.asyncio
 class TestTOCTOUPrevention:
     """Test TOCTOU race condition prevention."""
 
@@ -321,6 +320,7 @@ class TestTOCTOUPrevention:
                 assert result["success"] is False
                 assert gc_called is False  # GC should not execute
 
+    @pytest.mark.asyncio
     async def test_concurrent_gcs_prevented(self, tmp_git_repo: Path):
         """Multiple concurrent gc calls are serialized by locking."""
         config = GitMaintenanceConfig(max_concurrent_gc=1, min_gc_interval=0)  # Disable rate limiting
@@ -358,7 +358,6 @@ class TestTOCTOUPrevention:
             assert len(gc_calls) == 1
 
 
-@pytest.mark.asyncio
 class TestRateLimiting:
     """Test rate limiting functionality."""
 
@@ -395,7 +394,6 @@ class TestRateLimiting:
             assert result2["success"] is False  # Rate limited
 
 
-@pytest.mark.asyncio
 class TestErrorHandling:
     """Test error handling and graceful degradation."""
 

@@ -17,10 +17,10 @@ from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
 )
 
 
-@pytest.mark.asyncio
 class TestPhase3RelationshipInference:
     """Test enhanced relationship type inference (Phase 3)."""
 
+    @pytest.mark.asyncio
     async def test_infer_relationship_type_with_similarity(self, kg_adapter):
         """Test similarity-based relationship inference."""
         from_entity = {
@@ -57,6 +57,7 @@ class TestPhase3RelationshipInference:
         assert rel_type == "related_to"
         assert confidence == "low"
 
+    @pytest.mark.asyncio
     async def test_infer_relationship_type_with_patterns(self, kg_adapter):
         """Test pattern-based relationship inference."""
         from_entity = {
@@ -79,6 +80,7 @@ class TestPhase3RelationshipInference:
         assert rel_type == "uses"
         assert confidence == "high"
 
+    @pytest.mark.asyncio
     async def test_infer_relationship_type_type_based(self, kg_adapter):
         """Test type-based relationship inference."""
         from_entity = {
@@ -102,10 +104,10 @@ class TestPhase3RelationshipInference:
         assert confidence == "medium"
 
 
-@pytest.mark.asyncio
 class TestPhase3PatternExtraction:
     """Test pattern extraction from observations (Phase 3)."""
 
+    @pytest.mark.asyncio
     async def test_extract_pattern_from_text_uses(self, kg_adapter):
         """Test extraction of 'uses' pattern."""
         text = "session-buddy uses FastMCP for tool registration"
@@ -114,6 +116,7 @@ class TestPhase3PatternExtraction:
         pattern = kg_adapter._extract_pattern_from_text(text, target)
         assert pattern == "uses"
 
+    @pytest.mark.asyncio
     async def test_extract_pattern_from_text_extends(self, kg_adapter):
         """Test extraction of 'extends' pattern."""
         text = "UserAdmin extends Admin to add custom permissions"
@@ -122,6 +125,7 @@ class TestPhase3PatternExtraction:
         pattern = kg_adapter._extract_pattern_from_text(text, target)
         assert pattern == "extends"
 
+    @pytest.mark.asyncio
     async def test_extract_pattern_from_text_depends_on(self, kg_adapter):
         """Test extraction of 'depends_on' pattern."""
         text = "API service depends on database for persistence"
@@ -130,6 +134,7 @@ class TestPhase3PatternExtraction:
         pattern = kg_adapter._extract_pattern_from_text(text, target)
         assert pattern == "depends_on"
 
+    @pytest.mark.asyncio
     async def test_extract_relationships_from_observations(self, kg_adapter):
         """Test extraction of multiple relationships from observations."""
         entity_id = "e1"
@@ -157,10 +162,10 @@ class TestPhase3PatternExtraction:
         assert relationships[1]["to_name"] == "DuckDB"
 
 
-@pytest.mark.asyncio
 class TestPhase3TransitiveDiscovery:
     """Test transitive relationship discovery (Phase 3)."""
 
+    @pytest.mark.asyncio
     async def test_discover_transitive_relationships(self, kg_adapter):
         """Test discovery of transitive relationships."""
         # Create entities: A -> B -> C
@@ -196,6 +201,7 @@ class TestPhase3TransitiveDiscovery:
         assert result["created"] > 0
         assert result["total_examined"] > 0
 
+    @pytest.mark.asyncio
     async def test_discover_transitive_avoids_duplicates(self, kg_adapter):
         """Test that transitive discovery avoids creating duplicates."""
         # Create entities
@@ -238,10 +244,10 @@ class TestPhase3TransitiveDiscovery:
         assert result["duplicate"] > 0
 
 
-@pytest.mark.asyncio
 class TestPhase3EntityCreation:
     """Test enhanced entity creation with pattern extraction (Phase 3)."""
 
+    @pytest.mark.asyncio
     async def test_create_entity_with_patterns(self, kg_adapter):
         """Test entity creation with automatic pattern extraction."""
         # Create target entity first
@@ -270,10 +276,10 @@ class TestPhase3EntityCreation:
         assert relationships[0]["properties"]["discovery_method"] == "pattern"
 
 
-@pytest.mark.asyncio
 class TestPhase3ConfidenceScoring:
     """Test confidence scoring system (Phase 3)."""
 
+    @pytest.mark.asyncio
     async def test_create_relation_with_confidence(self, kg_adapter):
         """Test creating relationships with confidence scores."""
         entity_a = await kg_adapter.create_entity(
@@ -300,6 +306,7 @@ class TestPhase3ConfidenceScoring:
         assert relation["properties"]["similarity"] == 0.87
         assert relation["properties"]["discovery_method"] == "semantic"
 
+    @pytest.mark.asyncio
     async def test_auto_discovery_with_confidence(self, kg_adapter):
         """Test that auto-discovery creates relationships with confidence."""
         # Create entities

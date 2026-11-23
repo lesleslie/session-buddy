@@ -20,10 +20,10 @@ from session_buddy.adapters.reflection_adapter_oneiric import (
 )
 
 
-@pytest.mark.asyncio
 class TestPhase4DuplicateDetectionAccuracy:
     """Test duplicate detection accuracy for Phase 4 success criteria."""
 
+    @pytest.mark.asyncio
     async def test_exact_duplicate_detection_rate(
         self, tmp_path, collection_name=None
     ):
@@ -104,6 +104,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             detection_rate = 100.0
             assert detection_rate >= 90.0, f"Exact duplicate detection rate {detection_rate:.1f}% is below 90% threshold"
 
+    @pytest.mark.asyncio
     async def test_near_duplicate_detection_rate(
         self, tmp_path, collection_name=None
     ):
@@ -162,6 +163,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             detection_rate >= 70.0
         ), f"Near-duplicate detection rate {detection_rate:.1f}% is below 70% threshold"
 
+    @pytest.mark.asyncio
     async def test_false_positive_rate(self, tmp_path, collection_name=None):
         """Test success criterion: <1% false positive rate.
 
@@ -221,6 +223,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             false_positive_rate < 1.0
         ), f"False positive rate {false_positive_rate:.2f}% exceeds 1% threshold"
 
+    @pytest.mark.asyncio
     async def test_fingerprint_generation_on_storage(
         self, tmp_path, collection_name=None
     ):
@@ -249,6 +252,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             assert fingerprint_blob is not None, "Fingerprint should be generated and stored"
             assert len(fingerprint_blob) == 1024, "Fingerprint should be 1024 bytes"
 
+    @pytest.mark.asyncio
     async def test_reflection_fingerprinting(
         self, tmp_path, collection_name=None
     ):
@@ -277,6 +281,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             assert fingerprint_blob is not None, "Fingerprint should be generated for reflections"
             assert len(fingerprint_blob) == 1024, "Fingerprint should be 1024 bytes"
 
+    @pytest.mark.asyncio
     async def test_deduplicate_parameter_conversations(
         self, tmp_path, collection_name=None
     ):
@@ -322,6 +327,7 @@ class TestPhase4DuplicateDetectionAccuracy:
             count = result[0]
             assert count == 1, "Should have only 1 conversation with deduplication"
 
+    @pytest.mark.asyncio
     async def test_deduplicate_parameter_reflections(
         self, tmp_path, collection_name=None
     ):
@@ -348,10 +354,10 @@ class TestPhase4DuplicateDetectionAccuracy:
             assert count == 1, "Should have only 1 reflection with deduplication"
 
 
-@pytest.mark.asyncio
 class TestPhase4MCPTools:
     """Test fingerprint MCP tools work correctly."""
 
+    @pytest.mark.asyncio
     async def test_find_duplicates_tool(self, tmp_path, collection_name=None):
         """Test find_duplicates MCP tool."""
         collection_name = collection_name or f"test_tool_find_dups_{uuid.uuid4().hex[:8]}"
@@ -377,6 +383,7 @@ class TestPhase4MCPTools:
         assert result["success"] is True
         assert result["count"] >= 1, "Should find at least the exact match"
 
+    @pytest.mark.asyncio
     async def test_fingerprint_search_tool(
         self, tmp_path, collection_name=None
     ):
@@ -403,6 +410,7 @@ class TestPhase4MCPTools:
         assert result["success"] is True
         assert result["total_results"] >= 1, "Should find similar content"
 
+    @pytest.mark.asyncio
     async def test_deduplication_stats_tool(
         self, tmp_path, collection_name=None
     ):
@@ -431,10 +439,10 @@ class TestPhase4MCPTools:
         assert "duplicate_rate" in result
 
 
-@pytest.mark.asyncio
 class TestPhase4EdgeCases:
     """Test edge cases for fingerprinting system."""
 
+    @pytest.mark.asyncio
     async def test_empty_content_fingerprinting(
         self, tmp_path, collection_name=None
     ):
@@ -448,6 +456,7 @@ class TestPhase4EdgeCases:
             id1 = await db.store_conversation("")
             assert id1 is not None
 
+    @pytest.mark.asyncio
     async def test_very_long_content_fingerprinting(
         self, tmp_path, collection_name=None
     ):
@@ -474,6 +483,7 @@ class TestPhase4EdgeCases:
 
             assert result[0] is not None, "Fingerprint should be stored even for long content"
 
+    @pytest.mark.asyncio
     async def test_unicode_content_fingerprinting(
         self, tmp_path, collection_name=None
     ):

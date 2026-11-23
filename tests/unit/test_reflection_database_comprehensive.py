@@ -16,10 +16,10 @@ import pytest
 from session_buddy.reflection_tools import ReflectionDatabase
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseInitialization:
     """Test database initialization and connection management."""
 
+    @pytest.mark.asyncio
     async def test_initialize_creates_connection(self):
         """Test that initialize() creates a valid database connection."""
         import os
@@ -35,6 +35,7 @@ class TestReflectionDatabaseInitialization:
             assert db.conn is not None
             db.close()
 
+    @pytest.mark.asyncio
     async def test_initialize_creates_tables(self):
         """Test that initialize() creates required database tables."""
         import os
@@ -55,6 +56,7 @@ class TestReflectionDatabaseInitialization:
             assert len(table_names) > 0
             db.close()
 
+    @pytest.mark.asyncio
     async def test_close_connection(self):
         """Test that close() properly closes the connection."""
         import os
@@ -69,12 +71,14 @@ class TestReflectionDatabaseInitialization:
             db.close()
             assert db.conn is None
 
+    @pytest.mark.asyncio
     async def test_get_conn_raises_error_when_not_initialized(self):
         """Test that _get_conn() raises error when not initialized."""
         db = ReflectionDatabase(":memory:")
         with pytest.raises(RuntimeError, match="Database connection not initialized"):
             db._get_conn()
 
+    @pytest.mark.asyncio
     async def test_close_reaches_a_connection_opened_on_an_executor_thread(self):
         """close() must close connections opened off the calling thread.
 
@@ -113,6 +117,7 @@ class TestReflectionDatabaseInitialization:
             with pytest.raises(Exception, match="[Cc]onnection.*closed"):
                 worker_conn.execute("SELECT 1")
 
+    @pytest.mark.asyncio
     async def test_get_conn_after_close_opens_a_fresh_connection(self):
         """A connection cached before close() is not handed back closed.
 
@@ -144,7 +149,6 @@ class TestReflectionDatabaseInitialization:
             db.close()
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseStorage:
     """Test data storage operations."""
 
@@ -156,6 +160,7 @@ class TestReflectionDatabaseStorage:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_store_conversation(self, initialized_db):
         """Test storing a conversation."""
         content = "How do I use async/await in Python?"
@@ -166,6 +171,7 @@ class TestReflectionDatabaseStorage:
         assert conv_id is not None
         assert isinstance(conv_id, str)
 
+    @pytest.mark.asyncio
     async def test_store_conversation_without_metadata(self, initialized_db):
         """Test storing conversation with empty metadata."""
         content = "Test conversation"
@@ -174,6 +180,7 @@ class TestReflectionDatabaseStorage:
 
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_reflection(self, initialized_db):
         """Test storing a reflection."""
         content = "Important lesson about async patterns"
@@ -184,6 +191,7 @@ class TestReflectionDatabaseStorage:
         assert refl_id is not None
         assert isinstance(refl_id, str)
 
+    @pytest.mark.asyncio
     async def test_store_reflection_without_tags(self, initialized_db):
         """Test storing reflection without tags."""
         content = "General reflection"
@@ -192,6 +200,7 @@ class TestReflectionDatabaseStorage:
 
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_multiple_conversations(self, initialized_db):
         """Test storing multiple conversations."""
         conversations = [
@@ -209,7 +218,6 @@ class TestReflectionDatabaseStorage:
         assert len(set(conv_ids)) == 3  # All IDs should be unique
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseRetrieval:
     """Test data retrieval operations."""
 
@@ -229,6 +237,7 @@ class TestReflectionDatabaseRetrieval:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_conversations_empty_database(self):
         """Test searching conversations from empty database."""
         db = ReflectionDatabase(":memory:")
@@ -239,11 +248,13 @@ class TestReflectionDatabaseRetrieval:
 
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_reflections_with_data(self, db_with_data):
         """Test searching reflections with existing data."""
         reflections = await db_with_data.search_reflections("patterns", limit=10)
         assert isinstance(reflections, list)
 
+    @pytest.mark.asyncio
     async def test_get_stats(self, db_with_data):
         """Test getting database statistics."""
         stats = await db_with_data.get_stats()
@@ -251,7 +262,6 @@ class TestReflectionDatabaseRetrieval:
         assert "conversation_count" in stats or len(stats) > 0
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseSearch:
     """Test search functionality."""
 
@@ -275,16 +285,19 @@ class TestReflectionDatabaseSearch:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_search_conversations_by_text(self, searchable_db):
         """Test text-based search of conversations."""
         results = await searchable_db.search_conversations("async", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_conversations_with_limit(self, searchable_db):
         """Test search with result limit."""
         results = await searchable_db.search_conversations("", limit=2)
         assert len(results) <= 2
 
+    @pytest.mark.asyncio
     async def test_search_reflections_by_content(self, searchable_db):
         """Test searching reflections by content."""
         # Add a reflection with specific content
@@ -295,6 +308,7 @@ class TestReflectionDatabaseSearch:
         results = await searchable_db.search_reflections("async", limit=10)
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_semantic_search_fallback(self, searchable_db):
         """Test that search works even without embeddings."""
         # Search should work using text fallback
@@ -302,7 +316,6 @@ class TestReflectionDatabaseSearch:
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseErrorHandling:
     """Test error handling and edge cases."""
 
@@ -314,29 +327,34 @@ class TestReflectionDatabaseErrorHandling:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_store_empty_conversation(self, initialized_db):
         """Test storing conversation with empty content."""
         conv_id = await initialized_db.store_conversation("", {})
         assert conv_id is not None  # Should still create record
 
+    @pytest.mark.asyncio
     async def test_store_very_long_conversation(self, initialized_db):
         """Test storing conversation with very long content."""
         long_content = "x" * 10000  # 10KB of text
         conv_id = await initialized_db.store_conversation(long_content, {})
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_special_characters(self, initialized_db):
         """Test storing content with special characters."""
         special_content = "Testing with émojis 🚀 and spëcial çharacters!"
         conv_id = await initialized_db.store_conversation(special_content, {})
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_reflection_with_many_tags(self, initialized_db):
         """Test storing reflection with many tags."""
         tags = [f"tag{i}" for i in range(50)]
         refl_id = await initialized_db.store_reflection("Test reflection", tags)
         assert refl_id is not None
 
+    @pytest.mark.asyncio
     async def test_search_no_results_conversation(self, initialized_db):
         """Test searching for conversations with no results."""
         # Search for something unlikely to exist
@@ -344,6 +362,7 @@ class TestReflectionDatabaseErrorHandling:
         assert isinstance(results, list)
         # May be empty or have results depending on what's in DB
 
+    @pytest.mark.asyncio
     async def test_search_no_results_reflection(self, initialized_db):
         """Test searching for reflections with no results."""
         # Search for something unlikely to exist
@@ -351,7 +370,6 @@ class TestReflectionDatabaseErrorHandling:
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseConcurrency:
     """Test concurrent operations."""
 
@@ -363,6 +381,7 @@ class TestReflectionDatabaseConcurrency:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_concurrent_conversations(self, concurrent_db):
         """Test concurrent conversation storage."""
         import asyncio
@@ -379,7 +398,6 @@ class TestReflectionDatabaseConcurrency:
         assert len(set(conv_ids)) == 10  # All unique
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseMetadata:
     """Test metadata handling."""
 
@@ -391,6 +409,7 @@ class TestReflectionDatabaseMetadata:
         yield db
         db.close()
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_complex_metadata(self, metadata_db):
         """Test storing conversation with complex metadata."""
         metadata = {
@@ -404,11 +423,13 @@ class TestReflectionDatabaseMetadata:
         conv_id = await metadata_db.store_conversation("Test content", metadata)
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_store_conversation_with_empty_metadata(self, metadata_db):
         """Test storing conversation with empty metadata dict."""
         conv_id = await metadata_db.store_conversation("Test content", {})
         assert conv_id is not None
 
+    @pytest.mark.asyncio
     async def test_conversation_with_metadata(self, metadata_db):
         """Test that conversations can be stored with metadata."""
         metadata = {"project": "important_project", "user": "alice"}

@@ -28,10 +28,10 @@ from session_buddy.mcp.tools.memory.memory_tools import (
 from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
 
 
-@pytest.mark.asyncio
 class TestReflectionStorageTools:
     """Test suite for reflection storage tools."""
 
+    @pytest.mark.asyncio
     async def test_store_reflection_success(self, reflection_db_with_data):
         """Test successful reflection storage."""
         content = "Test reflection content"
@@ -42,11 +42,13 @@ class TestReflectionStorageTools:
         assert result is not None
         assert isinstance(result, str) or isinstance(result, int)
 
+    @pytest.mark.asyncio
     async def test_store_reflection_empty_content(self, reflection_db):
         """Test storing reflection with empty content."""
         with pytest.raises(Exception):
             await reflection_db.store_reflection("", ["test"])
 
+    @pytest.mark.asyncio
     async def test_store_reflection_with_tags(self, reflection_db):
         """Test storing reflection with multiple tags."""
         content = "Important insight about testing"
@@ -57,10 +59,10 @@ class TestReflectionStorageTools:
         assert result is not None
 
 
-@pytest.mark.asyncio
 class TestSearchTools:
     """Test suite for search tools."""
 
+    @pytest.mark.asyncio
     async def test_quick_search_with_results(self, reflection_db_with_data):
         """Test quick search returning results."""
         results = await reflection_db_with_data.search_conversations(
@@ -72,6 +74,7 @@ class TestSearchTools:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_quick_search_no_results(self, reflection_db):
         """Test quick search with no matching results."""
         results = await reflection_db.search_conversations(
@@ -83,6 +86,7 @@ class TestSearchTools:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_summary(self, reflection_db_with_data):
         """Test search summary functionality."""
         results = await reflection_db_with_data.search_conversations(
@@ -94,6 +98,7 @@ class TestSearchTools:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_by_file(self, reflection_db_with_data):
         """Test searching conversations about a specific file."""
         # First store a conversation about a file
@@ -109,6 +114,7 @@ class TestSearchTools:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_search_by_concept(self, reflection_db_with_data):
         """Test searching by concept."""
         results = await reflection_db_with_data.search_conversations(
@@ -119,10 +125,10 @@ class TestSearchTools:
         assert isinstance(results, list)
 
 
-@pytest.mark.asyncio
 class TestReflectionStats:
     """Test suite for reflection statistics tools."""
 
+    @pytest.mark.asyncio
     async def test_get_stats(self, reflection_db_with_data):
         """Test getting database statistics."""
         stats = await reflection_db_with_data.get_stats()
@@ -130,6 +136,7 @@ class TestReflectionStats:
         assert isinstance(stats, dict)
         assert "conversations_count" in stats or "total_reflections" in stats
 
+    @pytest.mark.asyncio
     async def test_get_stats_empty_database(self, reflection_db):
         """Test stats on empty database."""
         stats = await reflection_db.get_stats()
@@ -205,10 +212,10 @@ class TestMemoryToolHelpers:
         assert result is False
 
 
-@pytest.mark.asyncio
 class TestReflectionDatabaseReset:
     """Test suite for database reset functionality."""
 
+    @pytest.mark.asyncio
     async def test_reset_database_connection(self):
         """Test resetting database connection."""
         # This test verifies the reset logic without actually closing connections
@@ -241,7 +248,6 @@ class TestMemoryToolRegistration:
         assert mock_mcp_server.tool.call_count >= 7
 
 
-@pytest.mark.asyncio
 class TestMemoryToolImplementation:
     """Test suite for tool implementation functions."""
 
@@ -249,6 +255,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_store_reflection_impl_success(self, mock_available, reflection_db):
         """Test store_reflection implementation."""
         content = "Test implementation"
@@ -266,6 +273,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=False,
     )
+    @pytest.mark.asyncio
     async def test_store_reflection_impl_unavailable(self, mock_available):
         """Test store_reflection when tools unavailable."""
         result = await _store_reflection_impl("Test", ["test"])
@@ -276,6 +284,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_quick_search_impl(self, mock_available, reflection_db_with_data):
         """Test quick_search implementation."""
         with patch(
@@ -291,6 +300,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_search_summary_impl(self, mock_available, reflection_db_with_data):
         """Test search_summary implementation."""
         with patch(
@@ -306,6 +316,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_search_by_file_impl(self, mock_available, reflection_db_with_data):
         """Test search_by_file implementation."""
         with patch(
@@ -320,6 +331,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_search_by_concept_impl(self, mock_available, reflection_db_with_data):
         """Test search_by_concept implementation."""
         with patch(
@@ -334,6 +346,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=True,
     )
+    @pytest.mark.asyncio
     async def test_reflection_stats_impl(self, mock_available, reflection_db_with_data):
         """Test reflection_stats implementation."""
         with patch(
@@ -349,6 +362,7 @@ class TestMemoryToolImplementation:
         "session_buddy.mcp.tools.memory.memory_tools._check_reflection_tools_available",
         return_value=False,
     )
+    @pytest.mark.asyncio
     async def test_tools_unavailable_message(self, mock_available):
         """Test unavailable message is shown when tools not available."""
         result = await _reflection_stats_impl()
@@ -356,10 +370,10 @@ class TestMemoryToolImplementation:
         assert "not available" in result.lower()
 
 
-@pytest.mark.asyncio
 class TestMemoryToolIntegration:
     """Integration tests for memory tools."""
 
+    @pytest.mark.asyncio
     async def test_store_and_search_workflow(self, reflection_db):
         """Test complete workflow: store -> search."""
         # Store a reflection
@@ -376,6 +390,7 @@ class TestMemoryToolIntegration:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_multiple_reflections_search(self, reflection_db):
         """Test storing and searching multiple reflections."""
         reflections = [
@@ -396,6 +411,7 @@ class TestMemoryToolIntegration:
 
         assert isinstance(results, list)
 
+    @pytest.mark.asyncio
     async def test_stats_after_operations(self, reflection_db):
         """Test stats reflect database operations."""
         # Get initial stats
@@ -411,6 +427,7 @@ class TestMemoryToolIntegration:
         # Verify counts changed
         assert isinstance(final_stats, dict)
 
+    @pytest.mark.asyncio
     async def test_database_persistence_simulation(self, reflection_db):
         """Test simulating database persistence across operations."""
         # Store data

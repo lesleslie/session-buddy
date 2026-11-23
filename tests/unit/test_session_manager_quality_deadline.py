@@ -33,10 +33,10 @@ async def _slow_assessment(*args, **kwargs) -> tuple[int, dict]:
     return 99, {"total_score": 99, "recommendations": [], "breakdown": {}}
 
 
-@pytest.mark.asyncio
 class TestQualityAssessmentDeadline:
     """The assessment must never block its caller past the deadline."""
 
+    @pytest.mark.asyncio
     async def test_fast_assessment_passes_through_untouched(self):
         """A quick assessment returns its real score and data."""
         manager = SessionLifecycleManager()
@@ -49,6 +49,7 @@ class TestQualityAssessmentDeadline:
         assert score == 88
         assert data["total_score"] == 88
 
+    @pytest.mark.asyncio
     async def test_slow_assessment_degrades_instead_of_raising(self):
         """An overrunning assessment yields a degraded score, not an error."""
         manager = SessionLifecycleManager()
@@ -60,6 +61,7 @@ class TestQualityAssessmentDeadline:
         assert score == 75
         assert data["total_score"] == 75
 
+    @pytest.mark.asyncio
     async def test_degraded_result_keeps_the_handoff_writer_shape(self):
         """The handoff writer reads these keys with ``.get()`` -- they must exist."""
         manager = SessionLifecycleManager()
@@ -71,6 +73,7 @@ class TestQualityAssessmentDeadline:
         assert isinstance(data.get("recommendations"), list)
         assert isinstance(data.get("breakdown"), dict)
 
+    @pytest.mark.asyncio
     async def test_end_session_still_writes_the_handoff_when_slow(self):
         """The regression this guard exists for: a slow score must not
         cost the handoff file."""

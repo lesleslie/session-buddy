@@ -395,10 +395,10 @@ class TestShouldSuggestCompact:
 # ==============================================================================
 
 
-@pytest.mark.asyncio
 class TestExecuteAutoCompact:
     """Tests for _execute_auto_compact function."""
 
+    @pytest.mark.asyncio
     async def test_returns_success_message(self) -> None:
         """Should return success message on successful execution."""
         from session_buddy.server_optimized import _execute_auto_compact
@@ -406,6 +406,7 @@ class TestExecuteAutoCompact:
         result = await _execute_auto_compact()
         assert "✅" in result or "automatically optimized" in result
 
+    @pytest.mark.asyncio
     async def test_handles_exception(self) -> None:
         """Should return error message on exception."""
         with patch(
@@ -423,10 +424,10 @@ class TestExecuteAutoCompact:
 # ==============================================================================
 
 
-@pytest.mark.asyncio
 class TestSessionWelcomeTool:
     """Tests for session_welcome tool."""
 
+    @pytest.mark.asyncio
     async def test_returns_message_when_no_connection_info(self) -> None:
         """Should return appropriate message when no connection info is set."""
         import session_buddy.server_optimized as so
@@ -437,6 +438,7 @@ class TestSessionWelcomeTool:
         result = await so.session_buddy_session_welcome()
         assert "Session information not available" in result
 
+    @pytest.mark.asyncio
     async def test_returns_full_connection_info(self) -> None:
         """Should return full connection info when available."""
         import session_buddy.server_optimized as so
@@ -463,6 +465,7 @@ class TestSessionWelcomeTool:
         finally:
             so._connection_info = None
 
+    @pytest.mark.asyncio
     async def test_clears_connection_info_after_display(self) -> None:
         """Should clear connection info after displaying."""
         import session_buddy.server_optimized as so
@@ -479,10 +482,10 @@ class TestSessionWelcomeTool:
         assert so._connection_info is None
 
 
-@pytest.mark.asyncio
 class TestPermissionsTool:
     """Tests for permissions tool."""
 
+    @pytest.mark.asyncio
     async def test_status_with_trusted_operations(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -504,6 +507,7 @@ class TestPermissionsTool:
         result = await so.session_buddy_permissions(action="status")
         assert "2 trusted operations" in result or "uv_package_management" in result
 
+    @pytest.mark.asyncio
     async def test_status_with_no_operations(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -522,6 +526,7 @@ class TestPermissionsTool:
         result = await so.session_buddy_permissions(action="status")
         assert "No operations are currently trusted" in result or "⚠️" in result
 
+    @pytest.mark.asyncio
     async def test_trust_operation_requires_operation_param(self) -> None:
         """Should return error when operation param is missing for trust action."""
         import session_buddy.server_optimized as so
@@ -529,6 +534,7 @@ class TestPermissionsTool:
         result = await so.session_buddy_permissions(action="trust", operation=None)
         assert "Error" in result or "required" in result
 
+    @pytest.mark.asyncio
     async def test_trust_operation_adds_to_trusted(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Should add operation to trusted operations."""
         import session_buddy.server_optimized as so
@@ -545,6 +551,7 @@ class TestPermissionsTool:
         result = await so.session_buddy_permissions(action="trust", operation="test_operation")
         assert "✅" in result or "added" in result.lower()
 
+    @pytest.mark.asyncio
     async def test_revoke_all_clears_operations(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -567,6 +574,7 @@ class TestPermissionsTool:
         assert "revoked" in result.lower() or "🗑️" in result
         mock_set.clear.assert_called_once()
 
+    @pytest.mark.asyncio
     async def test_unknown_action_returns_error(self) -> None:
         """Should return error for unknown action."""
         import session_buddy.server_optimized as so
@@ -575,10 +583,10 @@ class TestPermissionsTool:
         assert "Unknown action" in result or "❌" in result
 
 
-@pytest.mark.asyncio
 class TestAutoCompactTool:
     """Tests for auto_compact tool."""
 
+    @pytest.mark.asyncio
     async def test_auto_compact_analyzes_project(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Should analyze project and return analysis."""
         import session_buddy.server_optimized as so
@@ -591,6 +599,7 @@ class TestAutoCompactTool:
         assert "Test reason" in result
         assert "✅" in result or "not needed" in result
 
+    @pytest.mark.asyncio
     async def test_auto_compact_executes_when_needed(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -607,10 +616,10 @@ class TestAutoCompactTool:
         assert "Executing automatic compaction" in result
 
 
-@pytest.mark.asyncio
 class TestQualityMonitorTool:
     """Tests for quality_monitor tool."""
 
+    @pytest.mark.asyncio
     async def test_quality_monitor_returns_info(self) -> None:
         """Should return quality monitoring information."""
         import session_buddy.server_optimized as so
@@ -808,10 +817,10 @@ class TestMCPServerSetup:
 # ==============================================================================
 
 
-@pytest.mark.asyncio
 class TestHealthEndpoints:
     """Tests for HTTP health check endpoints."""
 
+    @pytest.mark.asyncio
     async def test_health_check_returns_json(self) -> None:
         """Should return JSON response for /health endpoint."""
         import session_buddy.server_optimized as so
@@ -822,6 +831,7 @@ class TestHealthEndpoints:
         # Result should be a JSONResponse-like object
         assert hasattr(result, "body") or hasattr(result, "content")
 
+    @pytest.mark.asyncio
     async def test_healthz_check_returns_ok(self) -> None:
         """Should return status ok for /healthz endpoint."""
         import session_buddy.server_optimized as so
@@ -830,6 +840,7 @@ class TestHealthEndpoints:
         result = await so.healthz_check(mock_request)
         assert hasattr(result, "body") or hasattr(result, "content")
 
+    @pytest.mark.asyncio
     async def test_metrics_check_returns_prometheus_format(self) -> None:
         """Should return Prometheus metrics format for /metrics endpoint."""
         import session_buddy.server_optimized as so
@@ -846,10 +857,10 @@ class TestHealthEndpoints:
 # ==============================================================================
 
 
-@pytest.mark.asyncio
 class TestSessionLifecycleContextManager:
     """Tests for session_lifecycle context manager."""
 
+    @pytest.mark.asyncio
     async def test_yields_control(self) -> None:
         """Should yield control to allow server to run."""
         import session_buddy.server_optimized as so
@@ -860,6 +871,7 @@ class TestSessionLifecycleContextManager:
         async with so.session_lifecycle(mock_app):
             pass  # Just verify it doesn't raise
 
+    @pytest.mark.asyncio
     async def test_handles_non_git_directory(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -875,6 +887,7 @@ class TestSessionLifecycleContextManager:
         async with so.session_lifecycle(mock_app):
             pass  # Should complete without error
 
+    @pytest.mark.asyncio
     async def test_auto_initializes_for_git_repo(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -948,6 +961,7 @@ class TestSessionLifecycleContextManager:
 
         assert mock_manager.initialize_session.called
 
+    @pytest.mark.asyncio
     async def test_publisher_pre_warm_credits_init_cycle(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1013,6 +1027,7 @@ class TestSessionLifecycleContextManager:
             f"successful init; got {publisher.cycles_total}"
         )
 
+    @pytest.mark.asyncio
     async def test_handles_init_failure_gracefully(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1044,10 +1059,10 @@ class TestSessionLifecycleContextManager:
 # ==============================================================================
 
 
-@pytest.mark.asyncio
 class TestServerIntegration:
     """Integration tests for server_optimized module."""
 
+    @pytest.mark.asyncio
     async def test_full_auto_compact_workflow(self, tmp_path: Path) -> None:
         """Test the complete auto-compact workflow."""
         import session_buddy.server_optimized as so
@@ -1064,6 +1079,7 @@ class TestServerIntegration:
             result = await so.session_buddy_auto_compact()
             assert "Auto-Compaction Feature" in result
 
+    @pytest.mark.asyncio
     async def test_permissions_workflow(self, tmp_path: Path) -> None:
         """Test the permissions management workflow."""
         import session_buddy.server_optimized as so

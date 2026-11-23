@@ -81,10 +81,10 @@ async def store_reflection(content: str, tags: list[str] | None = None) -> str:
 
 
 @pytest.mark.integration
-@pytest.mark.asyncio
 class TestSessionLifecycleIntegration:
     """Comprehensive session lifecycle integration tests."""
 
+    @pytest.mark.asyncio
     async def test_complete_session_workflow(
         self,
         session_permissions,

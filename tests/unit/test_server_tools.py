@@ -16,7 +16,6 @@ if t.TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.mark.asyncio
 class TestMCPToolRegistration:
     """Test MCP tool registration mechanics."""
 
@@ -101,7 +100,6 @@ class TestMCPToolRegistration:
         assert mock_fastmcp_server.tool.call_count >= 20  # Minimum expected tools
 
 
-@pytest.mark.asyncio
 class TestMCPServerInitialization:
     """Test MCP server initialization and configuration."""
 
@@ -162,11 +160,11 @@ class TestMCPServerInitialization:
             pytest.skip("Rate limiting not available")
 
 
-@pytest.mark.asyncio
 class TestToolParameterValidation:
     """Test tool parameter validation and type checking."""
 
     @patch("session_buddy.tools.session_tools._start_impl")
+    @pytest.mark.asyncio
     async def test_start_tool_accepts_valid_directory(
         self, mock_start: AsyncMock, tmp_path: Path
     ):
@@ -203,6 +201,7 @@ class TestToolParameterValidation:
         mock_start.assert_called_once_with(str(tmp_path))
 
     @patch("session_buddy.tools.session_tools._checkpoint_impl")
+    @pytest.mark.asyncio
     async def test_checkpoint_tool_accepts_none_directory(
         self, mock_checkpoint: AsyncMock
     ):
@@ -239,11 +238,11 @@ class TestToolParameterValidation:
         mock_checkpoint.assert_called_once_with(None)
 
 
-@pytest.mark.asyncio
 class TestToolErrorHandling:
     """Test tool error handling and response formatting."""
 
     @patch("session_buddy.tools.session_tools._start_impl")
+    @pytest.mark.asyncio
     async def test_start_tool_handles_implementation_errors(
         self, mock_start: AsyncMock
     ):
@@ -278,7 +277,6 @@ class TestToolErrorHandling:
             await start_tool(working_directory="/tmp/test")
 
 
-@pytest.mark.asyncio
 class TestTokenOptimizerFallbacks:
     """Test token optimizer fallback implementations."""
 
@@ -289,6 +287,7 @@ class TestTokenOptimizerFallbacks:
         # Flag should be boolean
         assert isinstance(TOKEN_OPTIMIZER_AVAILABLE, bool)
 
+    @pytest.mark.asyncio
     async def test_optimize_search_response_fallback(self):
         """optimize_search_response has fallback implementation."""
         from session_buddy.server import optimize_search_response
@@ -301,6 +300,7 @@ class TestTokenOptimizerFallbacks:
         assert optimized == results
         assert isinstance(metadata, dict)
 
+    @pytest.mark.asyncio
     async def test_track_token_usage_fallback(self):
         """track_token_usage has fallback implementation."""
         from session_buddy.server import track_token_usage
@@ -311,6 +311,7 @@ class TestTokenOptimizerFallbacks:
         # Fallback returns None
         assert result is None
 
+    @pytest.mark.asyncio
     async def test_get_cached_chunk_fallback(self):
         """get_cached_chunk has fallback implementation."""
         from session_buddy.server import get_cached_chunk
@@ -321,6 +322,7 @@ class TestTokenOptimizerFallbacks:
         # Fallback returns None (no cached chunk)
         assert result is None
 
+    @pytest.mark.asyncio
     async def test_get_token_usage_stats_fallback(self):
         """get_token_usage_stats has fallback implementation."""
         from session_buddy.server import (
@@ -338,6 +340,7 @@ class TestTokenOptimizerFallbacks:
         if not TOKEN_OPTIMIZER_AVAILABLE:
             assert "status" in result or "unavailable" in str(result).lower()
 
+    @pytest.mark.asyncio
     async def test_optimize_memory_usage_fallback(self):
         """optimize_memory_usage has fallback implementation."""
         try:
@@ -353,11 +356,11 @@ class TestTokenOptimizerFallbacks:
             pytest.skip("optimize_memory_usage not available in current configuration")
 
 
-@pytest.mark.asyncio
 class TestReflectOnPastFunction:
     """Test reflect_on_past search function."""
 
     @patch("session_buddy.reflection_tools.ReflectionDatabase")
+    @pytest.mark.asyncio
     async def test_reflect_on_past_with_valid_params(self, mock_db_class: Mock):
         """reflect_on_past accepts valid parameters and calls database."""
         from session_buddy.server import REFLECTION_TOOLS_AVAILABLE, reflect_on_past
@@ -380,6 +383,7 @@ class TestReflectOnPastFunction:
         # Should return formatted results (string or dict)
         assert isinstance(result, (str, dict))
 
+    @pytest.mark.asyncio
     async def test_reflect_on_past_handles_unavailable_tools(self):
         """reflect_on_past handles unavailable reflection tools gracefully."""
         from session_buddy.server import REFLECTION_TOOLS_AVAILABLE, reflect_on_past

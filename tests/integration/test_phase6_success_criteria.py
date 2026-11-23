@@ -35,15 +35,16 @@ from session_buddy.di.container import ServiceContainer
 from session_buddy.server import mcp
 
 
-@pytest.mark.asyncio
 class TestPhase6CoreRuntime:
     """Test Phase 6 core runtime parity after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_server_starts_without_errors(self):
         """Test success criterion: Server starts without errors."""
         assert mcp is not None, "FastMCP server should be initialized"
         assert hasattr(mcp, "name"), "Server should be FastMCP instance"
 
+    @pytest.mark.asyncio
     async def test_config_load_via_mcp_base_settings(self):
         """Test success criterion: Settings resolved via MCPBaseSettings."""
         from session_buddy.settings import SessionBuddySettings
@@ -70,6 +71,7 @@ class TestPhase6CoreRuntime:
             "Should have mcp_transport.enable_websockets"
         )
 
+    @pytest.mark.asyncio
     async def test_no_acb_dependencies_import(self):
         """Test success criterion: No ACB imports in runtime."""
         import sys
@@ -77,6 +79,7 @@ class TestPhase6CoreRuntime:
         acb_modules = [m for m in sys.modules.keys() if m.startswith("acb")]
         assert len(acb_modules) == 0, f"ACB should not be imported, found: {acb_modules}"
 
+    @pytest.mark.asyncio
     async def test_oneiric_service_container_works(self):
         """Test success criterion: Oneiric DI system functions properly."""
         from oneiric.core.resolution import Resolver
@@ -92,10 +95,10 @@ class TestPhase6CoreRuntime:
         assert result == {"test": "data"}, "Should retrieve stored service"
 
 
-@pytest.mark.asyncio
 class TestPhase6MCPCLI:
     """Test Phase 6 MCP CLI parity after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_cli_settings_loaded(self):
         """Test success criterion: CLI settings load correctly."""
         settings = CLILaunchSettings()
@@ -105,6 +108,7 @@ class TestPhase6MCPCLI:
         assert settings.http_port == 8678, "Should have http_port"
         assert settings.websocket_port == 8677, "Should have websocket_port"
 
+    @pytest.mark.asyncio
     async def test_oneiric_cache_health_snapshot_exists(self):
         """Test success criterion: .oneiric_cache/runtime_health.json exists."""
         settings = CLILaunchSettings()
@@ -113,6 +117,7 @@ class TestPhase6MCPCLI:
         assert health_path is not None, "Health snapshot path should be configured"
         assert health_path.name == "runtime_health.json"
 
+    @pytest.mark.asyncio
     async def test_oneiric_cache_permissions(self):
         """Test success criterion: .oneiric_cache/ configured correctly."""
         settings = CLILaunchSettings()
@@ -122,10 +127,10 @@ class TestPhase6MCPCLI:
         assert "oneiric_cache" in str(cache_dir), "Should contain oneiric_cache"
 
 
-@pytest.mark.asyncio
 class TestPhase6MCPTools:
     """Test Phase 6 MCP tools parity after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_server_has_tools(self):
         """Test success criterion: Server has tools registered.
 
@@ -143,16 +148,17 @@ class TestPhase6MCPTools:
             # If get_tools fails, just verify the method exists
             pass  # Already checked hasattr above
 
+    @pytest.mark.asyncio
     async def test_server_name_configured(self):
         """Test success criterion: Server name is configured."""
         assert hasattr(mcp, "name"), "Server should have name"
         assert mcp.name is not None, "Server name should not be None"
 
 
-@pytest.mark.asyncio
 class TestPhase6MemoryAdapters:
     """Test Phase 6 memory adapter parity after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_reflection_adapter_init_and_health(self, tmp_path):
         """Test success criterion: Reflection adapter lifecycle works.
 
@@ -180,6 +186,7 @@ class TestPhase6MemoryAdapters:
         finally:
             await db.aclose()
 
+    @pytest.mark.asyncio
     async def test_knowledge_graph_adapter_init_and_operations(self):
         """Test success criterion: Knowledge graph adapter lifecycle works."""
         kg = KnowledgeGraphDatabaseAdapterOneiric(collection_name="test_phase6_kg_simple")
@@ -198,6 +205,7 @@ class TestPhase6MemoryAdapters:
         finally:
             await kg.aclose()
 
+    @pytest.mark.asyncio
     async def test_reflection_adapter_uses_native_duckdb(self, tmp_path):
         """Test success criterion: Reflection adapter uses native DuckDB."""
         from session_buddy.adapters.settings import ReflectionAdapterSettings
@@ -218,6 +226,7 @@ class TestPhase6MemoryAdapters:
         finally:
             await db.aclose()
 
+    @pytest.mark.asyncio
     async def test_knowledge_graph_adapter_hybrid_pattern(self):
         """Test success criterion: Knowledge graph uses hybrid sync/async pattern."""
         import time
@@ -240,10 +249,10 @@ class TestPhase6MemoryAdapters:
             await kg.aclose()
 
 
-@pytest.mark.asyncio
 class TestPhase6ServerlessStorage:
     """Test Phase 6 serverless storage parity after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_file_storage_backend(self):
         """Test success criterion: File storage backend works."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -265,6 +274,7 @@ class TestPhase6ServerlessStorage:
             assert retrieved is not None, "Should retrieve data"
             assert json.loads(retrieved.decode())["session_id"] == "test123"
 
+    @pytest.mark.asyncio
     async def test_memory_storage_backend(self):
         """Test success criterion: Memory storage backend works."""
         from session_buddy.adapters.settings import StorageAdapterSettings
@@ -280,6 +290,7 @@ class TestPhase6ServerlessStorage:
         assert retrieved is not None, "Should retrieve data"
         assert json.loads(retrieved.decode())["session_id"] == "test456"
 
+    @pytest.mark.asyncio
     async def test_storage_backends_are_oneiric(self):
         """Test success criterion: Storage backends use Oneiric implementations.
 
@@ -303,10 +314,10 @@ class TestPhase6ServerlessStorage:
         assert isinstance(memory_storage, MemoryStorageOneiric), "Should be MemoryStorageOneiric"
 
 
-@pytest.mark.asyncio
 class TestPhase6Integration:
     """Test Phase 6 end-to-end integration after Oneiric-only cutover."""
 
+    @pytest.mark.asyncio
     async def test_reflection_and_storage_integration(self, tmp_path):
         """Test success criterion: Reflection adapter and storage work together."""
         from session_buddy.adapters.settings import (
@@ -344,6 +355,7 @@ class TestPhase6Integration:
         retrieved = await storage.download("sessions", "integration_test.json")
         assert json.loads(retrieved.decode())["conversation_id"] == conv_id
 
+    @pytest.mark.asyncio
     async def test_di_container_integration(self, tmp_path):
         """Test success criterion: DI container integrates services."""
         from session_buddy.adapters.settings import ReflectionAdapterSettings
