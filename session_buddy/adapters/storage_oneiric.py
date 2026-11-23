@@ -504,7 +504,14 @@ class StorageRegistryOneiric:
 
         # Return cached adapter if exists and not forcing re-registration
         if not force and backend in self._adapters:
-            return self._adapters[backend]
+            adapter = self._adapters[backend]
+            # Overrides still apply to a cached adapter. The caller asked
+            # for a configuration; dropping it silently is how a later
+            # caller ends up holding an adapter built from someone
+            # else's settings -- and then asserts on the wrong bucket
+            # map.
+            self._apply_config_overrides(adapter, config_overrides)
+            return adapter
 
         # Ensure settings are initialized
         if self._settings is None:

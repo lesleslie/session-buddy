@@ -55,12 +55,22 @@ class SessionStorageAdapter:
 
     """
 
-    def __init__(self, backend: str = "file", bucket: str = DEFAULT_SESSION_BUCKET):
+    def __init__(
+        self,
+        backend: str = "file",
+        bucket: str = DEFAULT_SESSION_BUCKET,
+        config_overrides: dict[str, t.Any] | None = None,
+    ):
         """Initialize session storage adapter.
 
         Args:
             backend: Storage backend type (s3, file, azure, gcs, memory)
             bucket: Bucket name for session storage (default: "sessions")
+            config_overrides: Storage settings overrides applied to the
+                adapter this instance resolves. The registry caches one
+                adapter per backend, so an instance that asks for a
+                particular configuration has to say so here -- otherwise
+                it silently inherits whatever the first caller registered.
 
         Raises:
             ValueError: If backend is not supported
@@ -68,6 +78,7 @@ class SessionStorageAdapter:
         """
         self.backend = backend
         self.bucket = bucket
+        self._config_overrides = dict(config_overrides or {})
         self._adapter: StorageBaseOneiric | GCSStorageOneiric | None = None
         self._initialized = False
 
@@ -86,9 +97,21 @@ class SessionStorageAdapter:
         # store; the local is just for the type checker's benefit.
         adapter = self._adapter
         if adapter is None:
-            from session_buddy.adapters.storage_oneiric import get_storage_adapter
+            from session_buddy.adapters.storage_oneiric import (
+                get_storage_adapter,
+                register_storage_adapter,
+            )
 
-            adapter = get_storage_adapter(self.backend)
+            if self._config_overrides:
+                # The registry caches one adapter per backend, so an
+                # instance that asks for a particular configuration
+                # registers it with those overrides -- otherwise it
+                # silently inherits whatever the first caller set up.
+                adapter = register_storage_adapter(
+                    self.backend, config_overrides=self._config_overrides
+                )
+            else:
+                adapter = get_storage_adapter(self.backend)
             self._adapter = adapter
 
         if not self._initialized:

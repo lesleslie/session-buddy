@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -85,9 +86,22 @@ class StorageAdapterSettings:
     @classmethod
     def from_settings(cls) -> StorageAdapterSettings:
         data_dir = _resolve_data_dir()
+        buckets = default_session_buckets(data_dir)
+        # The GCS backend is configured from the environment. A GCS
+        # deployment names real buckets, not local directories, so the
+        # bucket map is rewritten when one is configured. Without this
+        # the GCS adapter is handed a local path where a bucket name
+        # belongs, every upload goes nowhere, and the adapter reports
+        # itself unavailable.
+        gcs_bucket = os.environ.get("GCS_BUCKET") or None
+        if gcs_bucket:
+            buckets = {name: gcs_bucket for name in buckets}
         return cls(
-            buckets=default_session_buckets(data_dir),
+            buckets=buckets,
             local_path=data_dir,
+            gcs_bucket=gcs_bucket,
+            gcs_endpoint_url=os.environ.get("GCS_ENDPOINT") or None,
+            gcs_project=os.environ.get("GCS_PROJECT") or None,
         )
 
 

@@ -81,9 +81,35 @@ class ServerlessStorageAdapter(SessionStorage):
         """
         super().__init__(config or {})
         self.backend = backend
+        self._config = dict(config or {})
         self._storage: SessionStorageAdapter | None = None
         self._session_metadata: dict[str, dict[str, t.Any]] = {}
         self.logger = logging.getLogger(f"serverless.storage.{backend}")
+
+    def _storage_overrides(self) -> dict[str, t.Any]:
+        """Translate the legacy config dict into storage settings overrides.
+
+        The config dict predates the Oneiric storage settings and uses
+        its own key names. Ignoring it meant a caller that configured a
+        GCS bucket and endpoint got the local file layout instead: the
+        adapter was handed a directory path where a bucket name belongs
+        and reported itself unavailable, so a GCS deployment silently
+        wrote to local disk.
+
+        req: REQ-GREENBASE-009
+        """
+        overrides: dict[str, t.Any] = {}
+        bucket_name = self._config.get("bucket_name")
+        endpoint_url = self._config.get("endpoint_url")
+        project = self._config.get("project")
+        if bucket_name:
+            overrides["gcs_bucket"] = bucket_name
+            overrides["buckets"] = {"sessions": bucket_name}
+        if endpoint_url:
+            overrides["gcs_endpoint_url"] = endpoint_url
+        if project:
+            overrides["gcs_project"] = project
+        return overrides
 
     async def _ensure_storage(self) -> SessionStorageAdapter:
         """Ensure storage adapter is initialized.
@@ -97,7 +123,14 @@ class ServerlessStorageAdapter(SessionStorage):
                 SessionStorageAdapter,
             )
 
-            self._storage = SessionStorageAdapter(backend=self.backend)
+            overrides = self._storage_overrides()
+            if overrides:
+                self._storage = SessionStorageAdapter(
+                    backend=self.backend,
+                    config_overrides=overrides,
+                )
+            else:
+                self._storage = SessionStorageAdapter(backend=self.backend)
 
         return self._storage
 
