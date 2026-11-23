@@ -237,6 +237,46 @@ def _commit_at(path: Path, msg: str, epoch: int) -> str:
 
 
 @pytest.mark.asyncio
+async def test_empty_repository_is_no_work_not_a_failure(tmp_path: Path) -> None:
+    """A sibling repository with no commits is not a failure.
+
+    ``git log`` exits 128 -- git's fatal code -- in a repository with
+    no commits, and 128 is also the fatal code for every other way git
+    can fail. The distinction matters: an empty repository has no work
+    to capture, and retrying cannot change that. Treating it as
+    transient spent a second of backoff per empty sibling repo per
+    checkpoint and then recorded the repo as a FAILURE, which is how a
+    repository with nothing in it looked like a broken one.
+
+    The repository is still reported -- with an empty list -- so the
+    accountant writes its row and the caller can see that the repo was
+    visited and had nothing.
+    """
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    _git_init(workdir)
+    sib = tmp_path / "sib"
+    sib.mkdir()
+    _git_init(sib)  # deliberately no commits
+    manifest = _write_manifest(
+        tmp_path, [{"name": "sib", "path": str(sib), "role": "x"}]
+    )
+    puller = AmbientPuller(manifest_path=manifest)
+
+    grouped, failures = await _capture(
+        puller,
+        working_directory=workdir,
+        conversation_id="01a205bc115b7075b5894656599b269b",
+        session_window_start=datetime.now(tz=timezone.utc) - timedelta(hours=1),
+        session_window_end=datetime.now(tz=timezone.utc) + timedelta(hours=1),
+    )
+    assert failures == [], f"an empty repository must not be a failure: {failures!r}"
+    assert grouped.get("sib") == [], (
+        f"an empty repository must be reported with no work: {grouped!r}"
+    )
+
+
+@pytest.mark.asyncio
 async def test_window_bounds_decide_what_is_captured(tmp_path: Path) -> None:
     """The window -- not the row count -- decides what the puller captures.
 
