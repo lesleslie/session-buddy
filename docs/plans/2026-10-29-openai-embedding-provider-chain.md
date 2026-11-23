@@ -11,6 +11,17 @@ title: "OpenAI Embedding Provider Chain — Width-Aware Fallback and the 4096→
 
 # OpenAI Embedding Provider Chain — 2026-10-29
 
+> ⚠ **Revision note — 2026-11-23: the model named in this plan is
+> superseded.** It provisions `text-embedding-3-small`; the fleet
+> standard is now **`text-embedding-3-large`**, and the width is a fixed
+> fleet width independent of the model. The *mechanics* — the
+> width-aware chain, the probe order, the single source of truth in
+> `session_buddy/memory/embedding_dim.py` — still hold.
+>
+> **Current position:** `mahavishnu/docs/plans/2026-11-19-fleet-standardisation.md`
+> and the revision note on
+> `session_buddy/docs/plans/2026-11-06-fleet-embedding-width-768.md`.
+
 **Goal:** Give session-buddy a real embedding provider with a fallback
 chain, and move the canonical width from 4096 to 768 so that a cloud
 provider can serve it.

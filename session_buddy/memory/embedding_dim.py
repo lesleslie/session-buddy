@@ -21,7 +21,7 @@ ARRAY, not because a mismatch corrupts the instance.
 
 Historically this was 384 (all-MiniLM-L6-v2), then 4096 (the llama-server's
 Qwen3-8B). It is now **768**, the width both current providers serve:
-OpenAI's ``text-embedding-3-small`` (shortened via its ``dimensions``
+OpenAI's ``text-embedding-3-large`` (shortened via its ``dimensions``
 parameter) and Google's EmbeddingGemma-300M (native).
 """
 

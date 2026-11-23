@@ -8,6 +8,18 @@ topic: memory-architecture
 
 # Conversation Transcript Ingestion — Design
 
+> ⚠ **Revision note — 2026-11-23: this spec's embedding model and width
+> statements are superseded.** It names `text-embedding-3-small` and
+> `dimensions=768`; the fleet standard is now
+> **`text-embedding-3-large`**, and the width is a fixed fleet width
+> rather than a consequence of the model. The *mechanics* below — the
+> width-aware chain, the probe order, the single source of truth in
+> `session_buddy/memory/embedding_dim.py` — still hold.
+>
+> **Current position:** `mahavishnu/docs/plans/2026-11-19-fleet-standardisation.md`
+> and the revision note on
+> `session_buddy/docs/plans/2026-11-06-fleet-embedding-width-768.md`.
+
 *Draft v2 — revised after builder check and fleet storage surveys.*
 
 **Scope:** Session-Buddy (`session_buddy`), with fleet-wide dependencies on

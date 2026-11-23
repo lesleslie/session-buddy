@@ -6,15 +6,15 @@ width matches the canonical dimension is eligible. The chain tries the
 eligible legs in order and returns the first vector that comes back.
 
 Width matters because the DuckDB embedding columns are fixed-size ARRAY
-columns (``FLOAT[1536]``). A vector of the wrong width cannot be bound
+columns (``FLOAT[768]``). A vector of the wrong width cannot be bound
 into one, and the width cannot be negotiated at runtime -- DuckDB
 refuses to widen an existing column ("Cannot cast array of size 4096 to
-array of size 1536").
+array of size 768").
 
 The legs, in order:
 
 1. ``openai_gateway`` -- the local Bifrost gateway, an OpenAI-compatible
-   endpoint on loopback, serving ``text-embedding-3-small`` shortened to
+   endpoint on loopback, serving ``text-embedding-3-large`` shortened to
    the canonical width via its ``dimensions`` parameter.
 2. ``openai_direct``  -- api.openai.com, same model, when a key exists.
 3. ``llama_embed``    -- a dedicated local llama.cpp server running
@@ -74,7 +74,7 @@ LLAMA_SERVER_EMBEDDING_DIM = int(
     os.environ.get("LLAMA_SERVER_EMBEDDING_DIM", "4096") or "4096"
 )
 
-#: Width of the vectors served by OpenAI's ``text-embedding-3-small``.
+#: Width of the vectors served by OpenAI's ``text-embedding-3-large``.
 #: The model is Matryoshka-trained, so its ``dimensions`` parameter
 #: shortens it to any width -- which is what lets the cloud leg match the
 #: column whatever width the column happens to use.
@@ -98,20 +98,20 @@ _LLAMA_SERVER_BASE = os.environ.get(
 _LLAMA_EMBED_BASE = os.environ.get("LLAMA_EMBED_SERVER_URL", "http://localhost:8082/v1")
 
 #: The local Bifrost gateway. It is an OpenAI-compatible endpoint and it
-#: already serves ``text-embedding-3-small`` -- its own semantic-cache
+#: already serves ``text-embedding-3-large`` -- its own semantic-cache
 #: plugin is configured for that model at that dimension -- so no new
 #: credential is needed to reach a cloud embedding provider through it.
 _BIFROST_BASE = os.environ.get("BIFROST_BASE_URL", "http://127.0.0.1:8471/v1")
 
 #: The model the gateway is asked for.
 _BIFROST_EMBEDDING_MODEL = os.environ.get(
-    "BIFROST_EMBEDDING_MODEL", "text-embedding-3-small"
+    "BIFROST_EMBEDDING_MODEL", "text-embedding-3-large"
 )
 
 #: The direct OpenAI endpoint, used when a key is present.
 _OPENAI_BASE = "https://api.openai.com/v1"
 _OPENAI_EMBEDDING_MODEL = os.environ.get(
-    "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"
+    "OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"
 )
 
 #: An assignment in the operator credential store.
