@@ -32,9 +32,6 @@ async def test_checkpoint_session_invokes_accountant(
     sib = tmp_path / "sib"
     sib.mkdir()
     _git_init(sib)
-    subprocess.check_call(  # noqa: ASYNC221 — sync setup helper, not an async test body
-        ["git", "-C", str(sib), "commit", "--allow-empty", "-m", "x"]
-    )
 
     manifest = tmp_path / "ecosystem.yaml"
     manifest.write_text(f"ecosystem:\n  sib:\n    path: {sib}\n    role: x\n")
@@ -96,6 +93,27 @@ async def test_checkpoint_session_invokes_accountant(
     conv_id = init_envelope.get("conversation_id")
     assert conv_id is not None, (
         f"initialize_session returned no conversation_id: {init_envelope}"
+    )
+
+    # The sibling's commit must land INSIDE the session window.
+    #
+    # ``AmbientPuller._git_log`` selects work with
+    # ``git log --since={int(session_window_start)}``, and the window
+    # opens at ``session_windows.started_at``, which
+    # ``initialize_session`` just minted. A commit made BEFORE the
+    # session opened therefore falls outside the window and is
+    # correctly excluded — the puller would find no work and the
+    # accountant would write no rows, which is right: there was no
+    # cross-repo work during the session.
+    #
+    # The property under test is "a checkpoint captures sibling work
+    # into cross_repo_work_v2 for this conversation", so the fixture
+    # has to produce sibling work that the session actually covers.
+    # Committing after the session opens puts it in the window; the
+    # ``--since`` truncation to whole seconds can only widen the
+    # window, never narrow it past a commit made after it opened.
+    subprocess.check_call(  # noqa: ASYNC221 — sync setup helper, not an async test body
+        ["git", "-C", str(sib), "commit", "--allow-empty", "-m", "x"]
     )
 
     result = await mgr.checkpoint_session(working_directory=str(workdir))

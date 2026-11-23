@@ -64,7 +64,7 @@ async def test_per_repo_grouping_from_start(tmp_path: Path) -> None:
     grouped, failures = await _capture(
         puller,
         working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=start,
         session_window_end=end,
     )
@@ -88,7 +88,7 @@ async def test_non_local_filter_skips_working_directory(tmp_path: Path) -> None:
     puller = AmbientPuller(manifest_path=manifest)
     grouped, _ = await _capture(
         puller, working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=timezone.utc) - timedelta(hours=1),
         session_window_end=datetime.now(tz=timezone.utc) + timedelta(hours=1),
     )
@@ -100,7 +100,7 @@ async def test_missing_manifest_no_raise(tmp_path: Path) -> None:
     puller = AmbientPuller(manifest_path=tmp_path / "missing.yaml")
     grouped, failures = await _capture(
         puller, working_directory=tmp_path / "work",
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=timezone.utc),
         session_window_end=datetime.now(tz=timezone.utc),
     )
@@ -129,7 +129,7 @@ async def test_per_repo_timeout_kills_hung_git(tmp_path: Path) -> None:
     end = start + timedelta(hours=1)
     # Should return within ~15s, not 60s
     grouped, failures = await asyncio.wait_for(
-        _capture(puller, working_directory=workdir, conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXXXX",
+        _capture(puller, working_directory=workdir, conversation_id="01a205bc115b7075b5894656599b269b",
                   session_window_start=start, session_window_end=end),
         timeout=15,
     )
@@ -159,7 +159,7 @@ async def test_git_log_retry_on_transient_failure(tmp_path: Path) -> None:
     puller = AmbientPuller(manifest_path=manifest, git_bin=fail_bin / "git")
     grouped, failures = await _capture(
         puller, working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=timezone.utc) - timedelta(hours=1),
         session_window_end=datetime.now(tz=timezone.utc) + timedelta(hours=1),
     )

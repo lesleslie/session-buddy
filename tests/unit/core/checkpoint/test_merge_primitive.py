@@ -25,7 +25,7 @@ def _row(
     now = _now()
     return CrossRepoWorkRowCreate(
         id=f"id_{sha}{id_suffix}",
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         repo_name="mahavishnu",
         repo_path="/Users/les/Projects/mahavishnu",
         repo_role="orchestrator",

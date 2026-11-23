@@ -19,10 +19,29 @@ RepoNameStr = Annotated[
     StringConstraints(min_length=1, max_length=64, strip_whitespace=True),
 ]
 
-UlidStr = Annotated[
+Uuid7HexStr = Annotated[
     str,
-    StringConstraints(min_length=26, max_length=26, strip_whitespace=True),
+    StringConstraints(
+        min_length=32,
+        max_length=32,
+        pattern=r"^[0-9a-f]{32}$",
+    ),
 ]
+"""A UUID7 in its 32-char lowercase hex form (RFC 9562 section 5.7).
+
+This is the canonical identifier form across the fleet. ``uuid7().hex``
+produces it, and the ``ulid_to_uuid7`` migration UDF
+(``session_buddy/migrations/udf.py``) produces it from the legacy
+26-char ULIDs.
+
+It was previously a 26-char ULID constraint, which was stale: the
+conversation id is the join key against ``session_windows``, and
+``SessionLifecycleManager`` mints it as ``uuid7().hex`` — 32 hex chars.
+Under the ULID constraint every write raised a ``ValidationError``
+("String should have at most 26 characters"), so the cross-repo
+accounting path could never write a row for any session. The G6
+sentinel swallowed it into a ``cross_repo_capture_failed`` warning.
+"""
 
 AuthorStr = Annotated[
     str,
@@ -70,8 +89,8 @@ class CrossRepoWorkRowCreate(BaseModel):
     CrossRepoPusher before INSERT. No DB-generated timestamps."""
 
     model_config = ConfigDict(extra="forbid")
-    id: str  # ULID; orchestrator generates
-    conversation_id: UlidStr
+    id: str  # UUID7 hex; orchestrator generates
+    conversation_id: Uuid7HexStr
     repo_name: RepoNameStr
     repo_path: str
     repo_role: str | None = None
@@ -86,7 +105,7 @@ class CrossRepoWorkRowRead(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     id: str
-    conversation_id: UlidStr
+    conversation_id: Uuid7HexStr
     repo_name: RepoNameStr
     repo_path: str
     repo_role: str | None = None

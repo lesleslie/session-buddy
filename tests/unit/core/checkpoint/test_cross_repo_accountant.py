@@ -77,7 +77,7 @@ async def test_capture_multi_repo_writes_per_repo_rows(tmp_path: Path) -> None:
     )
     summary: CrossRepoCaptureSummary = await accountant.capture(
         working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=UTC) - timedelta(hours=1),
         session_window_end=datetime.now(tz=UTC) + timedelta(hours=1),
     )
@@ -86,7 +86,7 @@ async def test_capture_multi_repo_writes_per_repo_rows(tmp_path: Path) -> None:
     # Verify TWO rows written, not one
     count = conn.execute(
         "SELECT COUNT(*) FROM cross_repo_work_v2 WHERE conversation_id = ?",
-        ["01HXXXXXXXXXXXXXXXXXXXXXXX"],
+        ["01a205bc115b7075b5894656599b269b"],
     ).fetchone()[0]
     assert count == 2
 
@@ -103,7 +103,7 @@ async def test_capture_never_raises_on_ambient_failure(tmp_path: Path) -> None:
     )
     summary = await accountant.capture(
         working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=UTC),
         session_window_end=datetime.now(tz=UTC),
     )
@@ -158,7 +158,7 @@ async def test_capture_never_raises_when_rollback_itself_fails(
     # The test PASSES if capture() returns a summary instead of raising.
     summary: CrossRepoCaptureSummary = await accountant.capture(
         working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=UTC),
         session_window_end=datetime.now(tz=UTC),
     )
@@ -218,7 +218,7 @@ async def test_capture_never_raises_on_manifest_read_oserror(
     # Should still return a summary rather than propagate.
     summary: CrossRepoCaptureSummary = await accountant.capture(
         working_directory=workdir,
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         session_window_start=datetime.now(tz=UTC),
         session_window_end=datetime.now(tz=UTC),
     )
@@ -228,7 +228,7 @@ async def test_capture_never_raises_on_manifest_read_oserror(
     # Row written, repo_path defaulted to "" (ecosystem couldn't be parsed)
     row = conn.execute(
         "SELECT repo_path FROM cross_repo_work_v2 WHERE conversation_id = ?",
-        ["01HXXXXXXXXXXXXXXXXXXXXXXX"],
+        ["01a205bc115b7075b5894656599b269b"],
     ).fetchone()
     assert row is not None
     assert row[0] == ""

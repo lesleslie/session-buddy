@@ -110,6 +110,33 @@ class TestDoctorHelpers:
 # ---------------------------------------------------------------------------
 # Aggregator tests (async, with mocked checks)
 # ---------------------------------------------------------------------------
+DOCTOR_CHECK_NAMES = (
+    "check_python_env",
+    "check_file_system",
+    "check_database",
+    "check_dependencies",
+    "check_code_graph_adapter",
+    "check_code_index_round_trip",
+    "check_auto_capture_recent",
+    "check_claude_hooks_config",
+    "check_server_port_bound",
+)
+"""The checks ``run_all_doctor_checks`` runs, in order.
+
+This tuple is the single source of truth for the check count. The patch
+helper below patches exactly these names, and every count assertion
+derives from ``len(DOCTOR_CHECK_NAMES)``, so the tests cannot pin a
+stale number: adding or removing a check in ``session_buddy/doctor.py``
+makes the result count disagree with this tuple and the test fails
+loudly instead of silently drifting.
+
+``check_v2_migration`` used to be in this list. It checked the state of
+the retired V1 reflection schema and was removed with it in commit
+``cebc6a79`` ("promote schema v2, retire v1"), which is why the count
+went from 10 to 9.
+"""
+
+
 def _patch_healthy_checks() -> list:
     """Return a list of ``patch`` context managers that swap each doctor
     check for an AsyncMock returning a HEALTHY result.
@@ -124,18 +151,7 @@ def _patch_healthy_checks() -> list:
     )
     mock = AsyncMock(return_value=healthy)
     return [
-        patch(f"session_buddy.doctor.{name}", mock)
-        for name in (
-            "check_python_env",
-            "check_file_system",
-            "check_database",
-            "check_dependencies",
-            "check_code_graph_adapter",
-            "check_code_index_round_trip",
-            "check_auto_capture_recent",
-            "check_claude_hooks_config",
-            "check_server_port_bound",
-        )
+        patch(f"session_buddy.doctor.{name}", mock) for name in DOCTOR_CHECK_NAMES
     ]
 
 
@@ -151,7 +167,7 @@ class TestRunAllDoctorChecks:
             for m in mocks:
                 m.stop()
 
-        # The 10 distinct checks defined in run_all_doctor_checks.
+        # One result per check in DOCTOR_CHECK_NAMES.
         # When the original functions are patched, the ``coro`` variable
         # in run_all_doctor_checks still holds the original function's
         # ``__name__`` from the coroutine — except it's actually the
@@ -160,7 +176,7 @@ class TestRunAllDoctorChecks:
         # which uses the mock's auto-generated name. We accept either
         # the original function name or the mock's name to keep this
         # test stable across Python/mock versions.
-        assert len(results) == 10
+        assert len(results) == len(DOCTOR_CHECK_NAMES)
         for r in results:
             assert r.status == HealthStatus.HEALTHY
             assert r.message == "ok"
@@ -190,19 +206,19 @@ class TestRunAllDoctorChecks:
         failed = [r for r in results if r.status == HealthStatus.UNHEALTHY]
         assert len(failed) == 1, f"Expected 1 failed check, got {failed}"
         assert "boom" in failed[0].message
-        # All 9 other checks should have completed.
-        assert len(results) == 10
+        # Every other check should have completed.
+        assert len(results) == len(DOCTOR_CHECK_NAMES)
 
     async def test_db_path_centralized_for_db_using_checks(self) -> None:
         """``run_all_doctor_checks`` must resolve the DB path ONCE and
         pass it to every DB-using check.
 
-        Three checks need the database path:
+        Two checks need the database path:
             - ``check_database``
             - ``check_auto_capture_recent``
 
         The aggregator should call ``get_database_path`` exactly once
-        and pass the same ``Path`` to all three. This proves the path
+        and pass the same ``Path`` to both. This proves the path
         is centralized — individual checks no longer need to know how
         to look up the canonical path on their own.
         """
@@ -301,8 +317,8 @@ class TestRunAllDoctorChecks:
                     f"{name} unexpectedly received db_path={received.get(name)!r}"
                 )
 
-        # Sanity: 10 results came back.
-        assert len(results) == 10
+        # Sanity: one result per check came back.
+        assert len(results) == len(DOCTOR_CHECK_NAMES)
 
     async def test_duckdb_connect_call_count_under_db_check_count(self) -> None:
         """End-to-end proof of centralization: count raw ``duckdb.connect``
@@ -457,8 +473,8 @@ class TestRunAllDoctorChecks:
                 f"DB-using checks did not all receive the same centralised "
                 f"path. seen_paths={seen_paths}, expected={db_file}"
             )
-            # Aggregator produced 10 results.
-            assert len(results) == 10
+            # Aggregator produced one result per check.
+            assert len(results) == len(DOCTOR_CHECK_NAMES)
         finally:
             with suppress(Exception):
                 _Path(tmp.name).unlink()

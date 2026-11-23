@@ -50,7 +50,7 @@ def _setup(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     )
     conn.execute(
         "INSERT INTO session_windows (id, working_directory) VALUES (?, ?)",
-        ["01HXXXXXXXXXXXXXXXXXXXXXXX", "/tmp"],
+        ["01a205bc115b7075b5894656599b269b", "/tmp"],
     )
     return conn
 
@@ -69,7 +69,10 @@ async def test_rejects_unknown_conversation_id(tmp_path: Path) -> None:
     conn = _setup(tmp_path)
     manifest = _write_manifest(tmp_path, [{"name": "mahavishnu", "path": "/m", "role": "x"}])
     bad_req = StoreCrossRepoWorkRequest(
-        conversation_id="01HNOTEXISTXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b9999",
+        # A well-formed UUID7 hex that is NOT in session_windows: the
+        # rejection under test is the G7 existence check, not the format
+        # check, so the id has to be format-valid to reach it.
         repos=[RepoWorkEntry(repo_name="mahavishnu",
                               work_entries=[CommitEntry(kind="commit", sha="a", provenance="explicit")])],
     )
@@ -89,7 +92,7 @@ async def test_rejects_unknown_repo_with_partial_status(tmp_path: Path) -> None:
     conn = _setup(tmp_path)
     manifest = _write_manifest(tmp_path, [{"name": "mahavishnu", "path": "/m", "role": "x"}])
     request = StoreCrossRepoWorkRequest(
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         repos=[
             RepoWorkEntry(repo_name="mahavishnu",
                           work_entries=[CommitEntry(kind="commit", sha="a", provenance="explicit")]),
@@ -125,7 +128,7 @@ async def test_multi_repo_atomic_rollback(tmp_path: Path) -> None:
         {"name": "b", "path": "/b", "role": "x"},
     ])
     request = StoreCrossRepoWorkRequest(
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",
+        conversation_id="01a205bc115b7075b5894656599b269b",
         repos=[
             RepoWorkEntry(repo_name="a",
                           work_entries=[CommitEntry(kind="commit", sha="a1", provenance="explicit")]),
@@ -153,6 +156,6 @@ async def test_multi_repo_atomic_rollback(tmp_path: Path) -> None:
     assert result.status == "failed"
     count = conn.execute(
         "SELECT COUNT(*) FROM cross_repo_work_v2 WHERE conversation_id = ?",
-        ["01HXXXXXXXXXXXXXXXXXXXXXXX"],
+        ["01a205bc115b7075b5894656599b269b"],
     ).fetchone()[0]
     assert count == 0  # atomic rollback — neither row landed

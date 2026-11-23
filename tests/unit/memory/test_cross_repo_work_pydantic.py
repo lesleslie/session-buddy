@@ -54,7 +54,7 @@ def test_create_and_read_row_models_have_distinct_fields() -> None:
     now = datetime.now(tz=timezone.utc)
     create = CrossRepoWorkRowCreate(
         id="01HXX",
-        conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",  # 26 chars: UlidStr constraint
+        conversation_id="01a205bc115b7075b5894656599b269b",  # 32-char UUID7 hex: Uuid7HexStr constraint
         repo_name="mahavishnu",
         repo_path="/Users/les/Projects/mahavishnu",
         repo_role="orchestrator",
@@ -80,7 +80,7 @@ def test_create_and_read_row_models_have_distinct_fields() -> None:
     with pytest.raises(ValidationError):
         CrossRepoWorkRowCreate(
             id="01HXX",
-            conversation_id="01HXXXXXXXXXXXXXXXXXXXXXXX",  # 26 chars: UlidStr constraint
+            conversation_id="01a205bc115b7075b5894656599b269b",  # 32-char UUID7 hex: Uuid7HexStr constraint
             repo_name="mahavishnu",
             repo_path="/Users/les/Projects/mahavishnu",
             repo_role="orchestrator",

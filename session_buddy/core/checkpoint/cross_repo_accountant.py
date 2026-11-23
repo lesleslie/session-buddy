@@ -22,7 +22,7 @@ from session_buddy.core.checkpoint.manifest_resolver import resolve_manifest_pat
 from session_buddy.core.checkpoint.merge_primitive import MergePrimitive
 from session_buddy.memory.cross_repo_work import (
     CrossRepoWorkRowCreate,
-    UlidStr,
+    Uuid7HexStr,
     WorkEntry,
 )
 
@@ -53,7 +53,7 @@ class CheckpointCrossRepoAccountant:
         self,
         *,
         working_directory: Path,
-        conversation_id: UlidStr,
+        conversation_id: Uuid7HexStr,
         session_window_start: datetime,
         session_window_end: datetime,
     ) -> CrossRepoCaptureSummary:

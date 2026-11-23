@@ -296,7 +296,24 @@ CREATE TABLE conversations_new (
     searchable_content  TEXT,
     reasoning           TEXT,
     metadata            VARCHAR,
-    source_type         TEXT CHECK (source_type IN ('conversation', 'reflection', 'code_graph', 'session_window', 'memory_access', 'imported')),
+    -- Mirrors the CHECK constraint on ``conversations_v2.source_type`` in
+    -- schema_v2.py:76-80, which is the schema this table is rebuilt to
+    -- match (see the schema reference in the header above).
+    --
+    -- This constraint previously listed a different vocabulary --
+    -- ('conversation', 'reflection', 'code_graph', 'session_window',
+    -- 'memory_access', 'imported') -- which is disjoint from the one
+    -- schema_v2.py declares. Rows this bundle itself writes carry
+    -- 'migration' (001, line 259) and rows carried over from
+    -- ``conversations_v2`` carry the values the live adapter writes
+    -- ('claude_code', 'crackerjack', 'mahavishnu_workflow', 'manual'),
+    -- so the copy into ``conversations_new`` failed with a DuckDB
+    -- ConstraintError on every database that had any such row.
+    source_type         TEXT CHECK (
+        source_type IS NULL OR source_type IN (
+            'claude_code', 'crackerjack', 'mahavishnu_workflow', 'manual', 'migration'
+        )
+    ),
     turn_parent_id      TEXT,
     causal_parent_id    TEXT
 );

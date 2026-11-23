@@ -1,8 +1,9 @@
 """MCP tool: store_cross_repo_work.
 
 Receiver for cross-repo work entries pushed by other Bodai repos. The
-caller supplies the conversation_id ULID (join key with session_windows)
-and a list of repos with their work entries. Server-side path resolution
+caller supplies the conversation_id — a UUID7 in 32-char lowercase hex,
+the join key with session_windows — and a list of repos with their work
+entries. Server-side path resolution
 from ecosystem.yaml (path authority — wire shape has no repo_path).
 
 Auth: @require_auth(optional=False) (session-buddy local — composed in
@@ -23,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from session_buddy.core.checkpoint.merge_primitive import MergePrimitive
 from session_buddy.memory.cross_repo_work import (
     CrossRepoWorkRowCreate,
-    UlidStr,
+    Uuid7HexStr,
     WorkEntry,
 )
 
@@ -47,7 +48,7 @@ class RepoWorkEntry(BaseModel):
 
 class StoreCrossRepoWorkRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    conversation_id: UlidStr
+    conversation_id: Uuid7HexStr
     repos: Annotated[list[RepoWorkEntry], Field(min_length=1, max_length=26)]
 
 

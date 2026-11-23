@@ -131,13 +131,29 @@ class TestHealthAggregatorHealthy:
 
     async def test_health_includes_four_mandatory_wire_fields(self) -> None:
         """Per mcp-backend-wiring-discipline.md: every feed must expose
-        ``feed_entities_count``, ``feed_last_updated_timestamp``,
-        ``cycles_total``, ``errors_total``."""
+        ``entities_count``, ``last_updated_timestamp``,
+        ``cycles_total``, ``errors_total``.
+
+        These are the canonical plan-§6.5 wire names. The owner of the
+        contract is ``mcp_common.health.aggregator.FeedSnapshot``, whose
+        docstring states that the four fields are "copied verbatim from
+        the input HealthFeedState so the aggregator output is the
+        canonical wire shape for /health consumers across the 3 Bodai
+        components". The ``/health`` endpoint builds
+        ``mcp_common.health.feed.HealthFeedState`` objects and hands them
+        to ``aggregate_feed_states``, which copies the dataclass
+        attributes — it never reads a component's ``as_dict()``. So the
+        names on the wire are the bare attribute names.
+
+        The ``feed_``-prefixed spellings were the pre-rename shape
+        (commit 3aa33070 renamed them onto the canonical contract) and
+        are what this file used to pin.
+        """
         response = await so.health_check(None)
         body = _json_body(response)
         feed = body["checks"]["skills_signer"]
-        assert "feed_entities_count" in feed
-        assert "feed_last_updated_timestamp" in feed
+        assert "entities_count" in feed
+        assert "last_updated_timestamp" in feed
         assert "cycles_total" in feed
         assert "errors_total" in feed
 
@@ -228,7 +244,7 @@ class TestHealthAggregatorWarmingUp:
         # The aggregator's reason code surfaces the empty-feed state.
         assert ReasonCode.WARMING_UP_EMPTY_FEED.value in feed["reason_codes"]
         # Empty manifest → 0 entities, but ingester_running=True.
-        assert feed["feed_entities_count"] == 0
+        assert feed["entities_count"] == 0
         aggregate = body["checks"]["_aggregate"]
         assert aggregate["status"] == "warming_up"
 
@@ -292,8 +308,8 @@ class TestHealthAggregatorBodaiEventsDegraded:
         assert bodai_feed["ok"] is False
         assert bodai_feed["status"] == "failed"
         # The four-feed data the wire carries so operators can investigate.
-        assert "feed_entities_count" in bodai_feed
-        assert "feed_last_updated_timestamp" in bodai_feed
+        assert "entities_count" in bodai_feed
+        assert "last_updated_timestamp" in bodai_feed
         assert "cycles_total" in bodai_feed
         assert "errors_total" in bodai_feed
         assert bodai_feed["errors_total"] == 5
@@ -346,7 +362,7 @@ class TestHealthAggregatorBodaiEventsHealthy:
         bodai_feed = body["checks"]["bodai_events"]
         assert bodai_feed["ok"] is True
         assert bodai_feed["status"] == "healthy"
-        assert bodai_feed["feed_entities_count"] == 3
+        assert bodai_feed["entities_count"] == 3
         assert bodai_feed["cycles_total"] == 1
 
 
@@ -378,4 +394,4 @@ class TestHealthAggregatorBodaiEventsAbsent:
         bodai_feed = body["checks"]["bodai_events"]
         assert bodai_feed["ok"] is False
         assert bodai_feed["status"] == "failed"
-        assert bodai_feed["feed_entities_count"] == 0
+        assert bodai_feed["entities_count"] == 0

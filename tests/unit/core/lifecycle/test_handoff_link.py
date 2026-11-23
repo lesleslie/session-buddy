@@ -7,8 +7,10 @@ Covers the five requirements from the Task 4 brief:
 4. Performance: 500 rows renders under 200ms
 5. (v2) Internal-failure sentinel: _render_inner raising returns sentinel
 
-The conversation_id fixture is exactly 26 chars (UlidStr constraint
-defined in session_buddy.memory.cross_repo_work).
+The conversation_id fixture is a 32-char lowercase hex UUID7
+(Uuid7HexStr constraint defined in
+session_buddy.memory.cross_repo_work) — the form
+SessionLifecycleManager mints for session_windows.id.
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from session_buddy.memory.cross_repo_work import (
 )
 
 
-_ULID_26 = "01HXXXXXXXXXXXXXXXXXXXXXXX"  # exactly 26 chars
+_UUID7_HEX = "01a205bc115b7075b5894656599b269b"  # exactly 32 lowercase hex chars
 
 
 def _now() -> datetime:
@@ -36,7 +38,7 @@ def _row(repo: str, count: int) -> CrossRepoWorkRowRead:
     now = _now()
     return CrossRepoWorkRowRead(
         id=f"id_{repo}",
-        conversation_id=_ULID_26,
+        conversation_id=_UUID7_HEX,
         repo_name=repo,
         repo_path=f"/Users/les/Projects/{repo}",
         repo_role="test",
@@ -60,7 +62,7 @@ def _row(repo: str, count: int) -> CrossRepoWorkRowRead:
 
 def test_render_section_three_repos() -> None:
     section = HandoffLink.render_section(
-        conversation_id=_ULID_26,
+        conversation_id=_UUID7_HEX,
         rows=[_row("mahavishnu", 3), _row("crackerjack", 1), _row("akosha", 0)],
     )
     assert section.startswith("## Cross-Repo Work")
@@ -72,7 +74,7 @@ def test_render_section_three_repos() -> None:
 
 def test_render_section_no_rows_shows_no_work_sentinel() -> None:
     section = HandoffLink.render_section(
-        conversation_id=_ULID_26,
+        conversation_id=_UUID7_HEX,
         rows=[],
     )
     assert "_No cross-repo work captured._" in section
@@ -80,7 +82,7 @@ def test_render_section_no_rows_shows_no_work_sentinel() -> None:
 
 def test_render_section_caps_at_five_commits_per_repo() -> None:
     section = HandoffLink.render_section(
-        conversation_id=_ULID_26,
+        conversation_id=_UUID7_HEX,
         rows=[_row("mahavishnu", 50)],
     )
     # First five shown; remaining summarized, not enumerated
@@ -94,7 +96,7 @@ def test_render_section_renders_under_200ms_with_500_rows() -> None:
     rows = [_row(f"repo-{i}", 1) for i in range(500)]
     start = time.perf_counter()
     HandoffLink.render_section(
-        conversation_id=_ULID_26,
+        conversation_id=_UUID7_HEX,
         rows=rows,
     )
     elapsed_ms = (time.perf_counter() - start) * 1000
@@ -107,7 +109,7 @@ def test_render_section_returns_sentinel_on_internal_failure() -> None:
         HandoffLink, "_render_inner", side_effect=RuntimeError("boom")
     ):
         section = HandoffLink.render_section(
-            conversation_id=_ULID_26,
+            conversation_id=_UUID7_HEX,
             rows=[],
         )
     assert "could not be captured" in section
@@ -152,7 +154,7 @@ def test_handoff_doc_renders_cross_repo_section_from_db(tmp_path) -> None:
         "INSERT INTO cross_repo_work_v2 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             "row1",
-            _ULID_26,
+            _UUID7_HEX,
             "mahavishnu",
             "/Users/les/Projects/mahavishnu",
             "orchestrator",
@@ -176,7 +178,7 @@ def test_handoff_doc_renders_cross_repo_section_from_db(tmp_path) -> None:
             "session_window_start, session_window_end, work_entries, "
             "contributor_sources, created_at, updated_at "
             "FROM cross_repo_work_v2 WHERE conversation_id = ?",
-            [_ULID_26],
+            [_UUID7_HEX],
         ).fetchall()
         cols = [
             "id",
@@ -197,7 +199,7 @@ def test_handoff_doc_renders_cross_repo_section_from_db(tmp_path) -> None:
             row_dict["work_entries"] = json.loads(row_dict["work_entries"])
             row_dict["contributor_sources"] = json.loads(row_dict["contributor_sources"])
             read_rows.append(CrossRepoWorkRowRead.model_validate(row_dict))
-        section = HandoffLink.render_section(_ULID_26, read_rows)
+        section = HandoffLink.render_section(_UUID7_HEX, read_rows)
         real_close()
         return section
 
