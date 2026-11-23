@@ -7,8 +7,53 @@ under concurrent load.
 import os
 import time
 import threading
+from collections.abc import Iterator
+
 import pytest
 from session_buddy.utils.subprocess_executor import _get_safe_environment, SafeSubprocess
+
+
+@pytest.fixture(autouse=True)
+def _restore_environment() -> Iterator[None]:
+    """Keep this module's environment edits from leaking into the suite.
+
+    Every test here writes to ``os.environ``. A write that is not undone
+    -- because the cleanup deleted a variable instead of restoring it --
+    changes the environment for every test that runs after it in the same
+    process.
+
+    That happened. ``test_environment_preserves_safe_variables`` overwrote
+    the real ``PATH`` and ``HOME`` and its cleanup **deleted** them rather
+    than restoring them, so every test after it in the session ran with no
+    ``PATH`` and no ``HOME``.
+
+    With no ``HOME``, DuckDB resolves its extension directory under
+    ``/.duckdb/`` instead of ``~/.duckdb/``, so the ``vss`` extension could
+    not be found and fourteen HNSW tests failed in three files that had
+    nothing to do with sanitization. With no ``PATH``, the safe
+    environment had no ``PATH`` in it and two more failed.
+
+    The snapshot is restored after each test in this module, so the module
+    cannot leak however the individual tests are written.
+
+    req: REQ-GREENBASE-007
+    """
+    saved = dict(os.environ)
+    try:
+        yield
+    finally:
+        # Restore only what the test changed. Clearing the whole
+        # environment and re-setting it leaves every variable -- HOME
+        # among them -- absent for a moment, and this process is
+        # multi-threaded: a DuckDB connect that resolves its extension
+        # directory in that window looks under "/.duckdb/..." rather
+        # than the real home, where the `vss` extension then cannot be
+        # found.
+        for key in [k for k in os.environ if k not in saved]:
+            del os.environ[key]
+        for key, value in saved.items():
+            if os.environ.get(key) != value:
+                os.environ[key] = value
 
 
 def test_get_safe_environment_isolated_calls():
@@ -136,7 +181,9 @@ def test_concurrent_subprocess_execution():
     assert len(results) == 15
 
 
-def test_environment_sanitization_removes_common_secrets():
+def test_environment_sanitization_removes_common_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that common secret patterns are removed."""
     # Set various secret patterns
     secrets = {
@@ -150,25 +197,23 @@ def test_environment_sanitization_removes_common_secrets():
     }
 
     for key, value in secrets.items():
-        os.environ[key] = value
+        # ``monkeypatch`` restores the previous value -- or removes the
+        # key if it was not there before. Deleting it outright would
+        # destroy a pre-existing variable of the same name.
+        monkeypatch.setenv(key, value)
 
-    try:
-        # Get sanitized environment
-        env = _get_safe_environment()
+    # Get sanitized environment
+    env = _get_safe_environment()
 
-        # All secrets should be removed
-        for key in secrets:
-            assert key not in env, f"Secret {key} not removed!"
-            assert secrets[key] not in env.values(), f"Secret value for {key} leaked!"
-
-    finally:
-        # Cleanup
-        for key in secrets:
-            if key in os.environ:
-                del os.environ[key]
+    # All secrets should be removed
+    for key in secrets:
+        assert key not in env, f"Secret {key} not removed!"
+        assert secrets[key] not in env.values(), f"Secret value for {key} leaked!"
 
 
-def test_environment_preserves_safe_variables():
+def test_environment_preserves_safe_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that safe variables are preserved."""
     # Set safe variables
     safe_vars = {
@@ -182,20 +227,19 @@ def test_environment_preserves_safe_variables():
     }
 
     for key, value in safe_vars.items():
-        os.environ[key] = value
+        # ``monkeypatch`` restores the ORIGINAL value on teardown. This
+        # matters here more than anywhere else in the suite: these are
+        # the process's real ``PATH`` and ``HOME``, and deleting them
+        # instead of restoring them left every later test in the
+        # session running with no ``PATH`` and no ``HOME``.
+        monkeypatch.setenv(key, value)
 
-    try:
-        env = _get_safe_environment()
+    env = _get_safe_environment()
 
-        # Safe variables should be preserved
-        for key, value in safe_vars.items():
-            assert key in env, f"Safe variable {key} was removed!"
-            assert env[key] == value, f"Safe variable {key} has wrong value!"
-
-    finally:
-        for key in safe_vars:
-            if key in os.environ:
-                del os.environ[key]
+    # Safe variables should be preserved
+    for key, value in safe_vars.items():
+        assert key in env, f"Safe variable {key} was removed!"
+        assert env[key] == value, f"Safe variable {key} has wrong value!"
 
 
 def test_concurrent_mixed_operations():
