@@ -15,7 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 # Get JWT secret from environment
-JWT_SECRET = os.getenv("SESSION_BUDDY_JWT_SECRET", "dev-secret-change-in-production")
+# req: REQ-GREENBASE-005 — PyJWT refuses to sign or verify with an HMAC
+# key shorter than the SHA256 digest size (32 bytes) and raises
+# ``InsecureKeyLengthWarning``. The default dev secret is therefore at
+# least 32 bytes long.
+JWT_SECRET = os.getenv("SESSION_BUDDY_JWT_SECRET", "dev-secret-change-in-production-now")
 
 # Get token expiry from environment (default: 1 hour)
 TOKEN_EXPIRY = int(os.getenv("SESSION_BUDDY_TOKEN_EXPIRY", "3600"))
@@ -35,7 +39,7 @@ def get_authenticator() -> WebSocketAuthenticator | None:
         logger.info("WebSocket authentication disabled (development mode)")
         return None
 
-    if JWT_SECRET == "dev-secret-change-in-production":
+    if JWT_SECRET == "dev-secret-change-in-production-now":
         logger.warning(
             "Using default JWT secret - please set SESSION_BUDDY_JWT_SECRET "
             "environment variable in production"

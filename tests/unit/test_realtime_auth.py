@@ -22,7 +22,7 @@ def test_get_authenticator_disabled_by_default(monkeypatch) -> None:
 
 def test_generate_and_verify_token_in_dev_mode(monkeypatch) -> None:
     monkeypatch.setenv("SESSION_BUDDY_AUTH_ENABLED", "false")
-    monkeypatch.setenv("SESSION_BUDDY_JWT_SECRET", "dev-secret-change-in-production-now")
+    monkeypatch.setenv("SESSION_BUDDY_JWT_SECRET", "session-buddy-dev-mode-secret-for-hs256")
     monkeypatch.setenv("SESSION_BUDDY_TOKEN_EXPIRY", "3600")
 
     auth = _reload_auth_module()
