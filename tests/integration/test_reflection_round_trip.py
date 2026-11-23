@@ -56,6 +56,16 @@ def isolated_adapter(tmp_path: Path):
     finally:
         depends._resolver = depends._resolver.__class__()
         depends._instances.clear()
+        # Close the adapter before dropping it. DuckDB spawns its
+        # TaskScheduler threads eagerly at connect() time -- 39 native
+        # threads per file-backed connection on this host -- and the
+        # shared connection cache holds the connection until the last
+        # adapter using it closes. A dropped-but-unclosed adapter
+        # therefore pins its connection and those threads until the
+        # cyclic collector gets to it, which is not soon enough: the
+        # suite leaks one database per test, and the process then runs
+        # out of threads.
+        adapter.close()
 
 
 @pytest.mark.asyncio

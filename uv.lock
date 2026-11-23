@@ -4097,7 +4097,7 @@ wheels = [
 
 [[package]]
 name = "session-buddy"
-version = "0.39.0"
+version = "0.39.1"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },

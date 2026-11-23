@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -212,3 +213,119 @@ def test_sanitizes_control_chars_in_git_porcelain(tmp_path: Path) -> None:
     assert name_part == "attacker(fake)"
     # Email is preserved (no < or > to neutralize, no control chars).
     assert entry.author.endswith(" <les@example.com>")
+
+
+def _commit_at(path: Path, msg: str, epoch: int) -> str:
+    """Commit at a fixed epoch second, so the window test is deterministic.
+
+    Git stores commit timestamps at whole-second granularity and filters
+    inclusively on the *committer* date, so pinning both the author and
+    committer date removes the wall-clock race from the window test.
+    """
+    env = {
+        **os.environ,
+        "GIT_COMMITTER_DATE": f"{epoch} +0000",
+        "GIT_AUTHOR_DATE": f"{epoch} +0000",
+    }
+    subprocess.check_call(
+        ["git", "-C", str(path), "commit", "--allow-empty", "-m", msg],
+        env=env,
+    )
+    return subprocess.check_output(
+        ["git", "-C", str(path), "rev-parse", "HEAD"]
+    ).decode().strip()
+
+
+@pytest.mark.asyncio
+async def test_window_bounds_decide_what_is_captured(tmp_path: Path) -> None:
+    """The window -- not the row count -- decides what the puller captures.
+
+    A commit outside the session window is correctly excluded, and a
+    commit inside it is captured. The e2e checkpoint test depends on
+    this: it must place the sibling's commit inside the window, and it
+    must be able to tell the difference between "a row was written" and
+    "the work was actually captured".
+    """
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    _git_init(workdir)
+    sib = tmp_path / "sib"
+    sib.mkdir()
+    _git_init(sib)
+
+    commit_epoch = 1_700_000_000
+    sha = _commit_at(sib, "feat: inside the window", commit_epoch)
+    manifest = _write_manifest(
+        tmp_path, [{"name": "sib", "path": str(sib), "role": "x"}]
+    )
+    puller = AmbientPuller(manifest_path=manifest)
+    base = datetime.fromtimestamp(commit_epoch, tz=timezone.utc)
+
+    # A window that CONTAINS the commit captures it.
+    grouped, failures = await _capture(
+        puller,
+        working_directory=workdir,
+        conversation_id="01a205bc115b7075b5894656599b269b",
+        session_window_start=base - timedelta(seconds=10),
+        session_window_end=base + timedelta(seconds=10),
+    )
+    assert failures == []
+    assert any(e.sha == sha for e in grouped.get("sib", [])), (
+        f"commit inside the window was not captured: {grouped!r}"
+    )
+
+    # A window that CLOSED before the commit excludes it -- the repo is
+    # still reported (the accountant writes a row for it), but with no
+    # work. This is the case the e2e test's count-only assertion could
+    # not distinguish from a successful capture.
+    grouped, failures = await _capture(
+        puller,
+        working_directory=workdir,
+        conversation_id="01a205bc115b7075b5894656599b269b",
+        session_window_start=base - timedelta(seconds=60),
+        session_window_end=base - timedelta(seconds=10),
+    )
+    assert failures == []
+    assert grouped.get("sib") == [], (
+        f"commit outside the window was captured: {grouped!r}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_window_bounds_are_inclusive(tmp_path: Path) -> None:
+    """A commit exactly on either window bound is captured.
+
+    ``git log --since`` and ``--until`` are inclusive, and the puller
+    relies on that: the window edges are whole seconds, and a commit
+    landing on one of them belongs to the session.
+    """
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    _git_init(workdir)
+    sib = tmp_path / "sib"
+    sib.mkdir()
+    _git_init(sib)
+
+    commit_epoch = 1_700_000_000
+    sha = _commit_at(sib, "feat: on the boundary", commit_epoch)
+    manifest = _write_manifest(
+        tmp_path, [{"name": "sib", "path": str(sib), "role": "x"}]
+    )
+    puller = AmbientPuller(manifest_path=manifest)
+    base = datetime.fromtimestamp(commit_epoch, tz=timezone.utc)
+
+    for label, start, end in (
+        ("start edge", base, base + timedelta(seconds=10)),
+        ("end edge", base - timedelta(seconds=10), base),
+    ):
+        grouped, failures = await _capture(
+            puller,
+            working_directory=workdir,
+            conversation_id="01a205bc115b7075b5894656599b269b",
+            session_window_start=start,
+            session_window_end=end,
+        )
+        assert failures == [], f"{label}: unexpected failures {failures!r}"
+        assert any(
+            e.sha == sha for e in grouped.get("sib", [])
+        ), f"{label}: commit on the window bound was not captured: {grouped!r}"

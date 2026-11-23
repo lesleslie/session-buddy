@@ -39,8 +39,18 @@ def _restore_environment() -> Iterator[None]:
     try:
         yield
     finally:
-        os.environ.clear()
-        os.environ.update(saved)
+        # Restore only what the test changed. Clearing the whole
+        # environment and re-setting it leaves every variable -- HOME
+        # among them -- absent for a moment, and this process is
+        # multi-threaded: a DuckDB connect that resolves its extension
+        # directory in that window looks under "/.duckdb/..." rather
+        # than the real home, where the `vss` extension then cannot be
+        # found.
+        for key in [k for k in os.environ if k not in saved]:
+            del os.environ[key]
+        for key, value in saved.items():
+            if os.environ.get(key) != value:
+                os.environ[key] = value
 
 
 def test_environment_sanitization_removes_password():

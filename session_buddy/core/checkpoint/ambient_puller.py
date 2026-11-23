@@ -153,6 +153,15 @@ class AmbientPuller:
         argv = [
             str(self._git_bin),
             "log",
+            # Git stores commit timestamps at whole-second granularity and
+            # filters inclusively on the *committer* date, so truncating
+            # both bounds to whole seconds is exact rather than lossy: a
+            # commit made at real time c carries the stored timestamp
+            # floor(c), and floor is monotonic, so c >= start implies
+            # floor(c) >= floor(start) and c <= end implies
+            # floor(c) <= floor(end). Widening the end bound instead
+            # (ceil) would pull in commits from the second AFTER the
+            # session closed -- real over-capture of future work.
             f"--since={int(start.timestamp())}",
             f"--until={int(end.timestamp())}",
             f"-n{_MAX_COMMITS}",

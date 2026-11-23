@@ -600,25 +600,69 @@ class ReflectionDatabaseAdapterOneiric:
             self._query_cache = None
 
         # Now close the connection
-        if self.conn:
-            # Release from shared connection cache with reference counting.
-            # The cached wrapper owns the underlying connection; closing the
-            # adapter directly would invalidate sibling adapters sharing it.
-            cached = None
-            if self.db_path != ":memory:":
-                cache_key = str(Path(self.db_path).resolve())
-                cached = _typed_connection_cache.get(cache_key)
-                if cached is not None and cached.conn is self.conn:
-                    cached.release()
-            if cached is None or cached.conn is not self.conn:
-                with suppress(Exception):
-                    self.conn.close()
-            self.conn = None
+        self._release_connection()
 
         self._cache_hits = 0
         self._cache_misses = 0
 
         self._initialized = False
+
+    def _release_connection(self) -> None:
+        """Release this adapter's DuckDB connection.
+
+        Synchronous, and separated from :meth:`aclose` so the finalizer
+        can call it without an event loop -- ``aclose`` awaits the query
+        cache's invalidation, which a destructor cannot do.
+
+        The shared connection cache owns the underlying connection, and
+        several adapters can share one. Releasing through the cache's
+        reference count is what keeps a sibling adapter from being left
+        holding a closed connection.
+        """
+        if not self.conn:
+            return
+
+        cached = None
+        if self.db_path != ":memory:":
+            cache_key = str(Path(self.db_path).resolve())
+            cached = _typed_connection_cache.get(cache_key)
+            if cached is not None and cached.conn is self.conn:
+                cached.release()
+        if cached is None or cached.conn is not self.conn:
+            with suppress(Exception):
+                self.conn.close()
+        self.conn = None
+
+    def __del__(self) -> None:
+        """Release the connection when the adapter is collected.
+
+        DuckDB creates its TaskScheduler worker threads **eagerly, at
+        connect() time** -- 39 native threads per file-backed connection
+        on this host -- and the shared connection cache holds the
+        connection until the last adapter using it closes. An adapter
+        that is dropped without being closed therefore pins its
+        connection, its cache entry, and those threads for the life of
+        the process.
+
+        A test run opens one database per test, because every test gets
+        its own tmp path, so a suite that never closes its adapters
+        leaks a connection *per test*. That put the process past the
+        2,784-thread per-user ceiling on this host, and every later test
+        that started a thread then failed with ``RuntimeError: can't
+        start new thread`` -- in tests that had nothing to do with
+        DuckDB.
+
+        This is the backstop for a caller who forgets to close, not a
+        substitute for an explicit close. An adapter that is still
+        referenced -- registered in the DI container, or held by a
+        caller -- is not collected, so its connection stays open, which
+        is exactly right: a shared connection must not be closed out
+        from under the other adapters using it.
+        """
+        try:
+            self._release_connection()
+        except Exception:  # noqa: BLE001 - a finalizer must never raise: an exception here is swallowed by the interpreter and the connection is lost anyway
+            pass
 
     async def initialize(self) -> None:
         """Initialize DuckDB connection and create tables if needed."""
