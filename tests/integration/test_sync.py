@@ -330,12 +330,9 @@ async def test_full_sync_workflow():
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_concurrent_sync():
-    """Test syncing multiple instances concurrently."""
+async def test_sync_instances_sequentially():
+    """Test syncing multiple instances without overlapping calls."""
     mock_embedding_service = AsyncMock()
-    mock_embedding = np.array([0.1], dtype=np.float32)
-    mock_embedding_service.generate_embedding = AsyncMock(return_value=mock_embedding)
-
     sync = AkoshaSync(
         embedding_service=mock_embedding_service,
         instance_urls=[
@@ -345,22 +342,35 @@ async def test_concurrent_sync():
         ],
     )
 
-    # Mock sync_instance to simulate concurrent execution
-    async def mock_sync_instance(*args, **kwargs):
-        await asyncio.sleep(0.05)  # Reduced sleep time for faster test
-        return {"fetched": 5, "synced": 5}
+    active_syncs = 0
+    max_active_syncs = 0
+    started_urls = []
+    completed_urls = []
+
+    async def mock_sync_instance(*, base_url, **kwargs):
+        nonlocal active_syncs, max_active_syncs
+        active_syncs += 1
+        max_active_syncs = max(max_active_syncs, active_syncs)
+        started_urls.append(base_url)
+        try:
+            await asyncio.sleep(0)
+            return {"fetched": 5, "synced": 5}
+        finally:
+            active_syncs -= 1
+            completed_urls.append(base_url)
 
     sync.sync_instance = AsyncMock(side_effect=mock_sync_instance)
 
-    start_time = asyncio.get_event_loop().time()
     result = await sync.sync_all_instances()
-    elapsed = asyncio.get_event_loop().time() - start_time
 
-    # With 3 instances running concurrently, should take ~0.05s, not 0.15s
-    # However, the mock still runs sequentially, so we just verify it completes
-    # The important part is that we're calling all instances, not the exact timing
-    assert elapsed < 0.2  # Should be reasonable
-    assert result["memories_synced"] == 15  # 3 instances × 5 memories
+    assert [call.kwargs["base_url"] for call in sync.sync_instance.call_args_list] == (
+        sync.instance_urls
+    )
+    assert started_urls == sync.instance_urls
+    assert completed_urls == sync.instance_urls
+    assert max_active_syncs == 1
+    assert result["memories_fetched"] == 15
+    assert result["memories_synced"] == 15
 
 
 if __name__ == "__main__":

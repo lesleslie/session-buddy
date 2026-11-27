@@ -31,6 +31,41 @@ from session_buddy.settings import (
 import pytest
 import pytest_asyncio
 
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def restore_process_cwd() -> Generator[None]:
+    """Keep the process cwd valid across the whole test session.
+
+    ``SessionLifecycleManager._setup_working_directory`` and
+    ``checkpoint_session`` call ``os.chdir()``. When a test points them at a
+    ``tempfile.TemporaryDirectory()`` that is removed on scope exit, the
+    process is left with a cwd that no longer exists -- ``os.getcwd()`` then
+    raises ``FileNotFoundError`` for every later test in the session.
+
+    Snapshot the cwd before each test and restore it afterwards; if the cwd
+    has been deleted, fall back to the repository root.
+    """
+    try:
+        original_cwd = Path.cwd()
+    except OSError:
+        original_cwd = _REPO_ROOT
+
+    yield
+
+    try:
+        current_cwd = Path.cwd()
+    except OSError:
+        current_cwd = None
+
+    if current_cwd != original_cwd:
+        try:
+            os.chdir(original_cwd)
+        except OSError:
+            os.chdir(_REPO_ROOT)
+
+
 try:
     import duckdb
 except Exception:  # pragma: no cover - import fallback for broken wheels

@@ -220,7 +220,7 @@ class TestResourceConsumption:
 
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = Path(temp_dir) / "cpu_test.duckdb"
-            db = ReflectionDatabase(db_path=str(db_path))
+            db = ReflectionDatabase(db_path=str(db_path), enable_embeddings=False)
             await db.initialize()
 
             # Measure time for a standard operation
