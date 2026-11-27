@@ -37,9 +37,15 @@ that is not wired into the running ``mcp`` instance (see the
 
 from __future__ import annotations
 
+import os
+import shutil
+import tempfile
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncGenerator
 from unittest.mock import AsyncMock, MagicMock, patch
+
+from collections.abc import Generator
 
 import pytest
 
@@ -104,8 +110,23 @@ async def _drive_session_lifecycle(app: Any) -> AsyncGenerator[None]:
             yield
 
 
+@pytest.fixture(scope="module")
+def _start_with_invalid_cwd() -> Generator[None]:
+    """Leave pytest with an unlinked cwd before function fixtures run."""
+    original_cwd = Path.cwd()
+    invalid_cwd = Path(tempfile.mkdtemp())
+    os.chdir(invalid_cwd)
+    shutil.rmtree(invalid_cwd)
+    try:
+        yield
+    finally:
+        os.chdir(original_cwd)
+
+
 @pytest.mark.integration
-async def test_session_lifespan_installs_bodai_events_publisher() -> None:
+async def test_session_lifespan_installs_bodai_events_publisher(
+    _start_with_invalid_cwd: None,
+) -> None:
     """After ``session_lifecycle`` reaches its first ``yield``, the
     ``bodai_events`` publisher singleton must be populated.
 

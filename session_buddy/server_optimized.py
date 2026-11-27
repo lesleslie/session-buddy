@@ -189,6 +189,27 @@ def _wire_task_metadata_sidecar() -> None:
     logger.info(f"task_metadata sidecar engine wired path={sidecar_path}")
 
 
+def _resolve_startup_directory() -> Path:
+    """Return the working directory, falling back to home if it is gone.
+
+    The directory the server was started in can be deleted while it runs
+    -- a removed git worktree, a cleaned temp directory. ``Path.cwd()``
+    then raises ``FileNotFoundError``, and an unguarded call inside the
+    lifespan aborts startup before the first ``yield``: the server never
+    accepts a connection, and the launchd keepalive turns that into a
+    restart loop.
+
+    Mirrors ``SessionLifecycleManager._get_current_working_directory``.
+    """
+    try:
+        return Path.cwd()
+    except FileNotFoundError:
+        logger.warning(
+            "Current working directory is unavailable; falling back to home",
+        )
+        return Path.home()
+
+
 # Lifespan handler for automatic session management
 @asynccontextmanager
 async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
@@ -204,7 +225,7 @@ async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
     here (keypair load is sub-second on warm cache); on failure, /health
     will report ``skills_signer.error`` until the next restart.
     """
-    current_dir = Path.cwd()
+    current_dir = _resolve_startup_directory()
 
     # Phase 1.5: initialize the skills_signer feed state before yielding.
     # The state lives in the session_buddy.mcp.signer_feed module-level
