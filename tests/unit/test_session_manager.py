@@ -2,6 +2,7 @@
 """Unit tests for SessionLifecycleManager class."""
 
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -1070,16 +1071,53 @@ class TestSessionLifecycleManagerBranchCoverage:
         manager = SessionLifecycleManager()
         assert manager.get_previous_quality_score("nope") is None
 
-    def test_discover_session_files_finds_json(self, tmp_path):
-        """_discover_session_files finds *.session.json files."""
+    def test_find_latest_handoff_file_finds_claude_handoff_dir(self, tmp_path):
+        """The handoff written by the end tool is found again.
+
+        ``_save_handoff_documentation`` writes to
+        ``.claude/handoff/session_handoff_*.md``, so the lookup has to
+        read the same place or the previous session is never seen.
+        """
         manager = SessionLifecycleManager()
-        (tmp_path / "alpha.session.json").write_text("{}")
-        sub = tmp_path / "sub"
-        sub.mkdir()
-        (sub / "beta.session.json").write_text("{}")
-        found = manager._discover_session_files(tmp_path)
-        names = {p.name for p in found}
-        assert names == {"alpha.session.json", "beta.session.json"}
+        handoff_dir = tmp_path / ".claude" / "handoff"
+        handoff_dir.mkdir(parents=True)
+        handoff = handoff_dir / "session_handoff_20261128_091516.md"
+        handoff.write_text("# handoff")
+        assert manager._find_latest_handoff_file(tmp_path) == handoff
+
+    def test_find_latest_handoff_file_prunes_heavy_directories(self, tmp_path):
+        """The handoff lookup walks a pruned tree.
+
+        ``.venv`` and friends hold the bulk of a working tree's files and
+        can never hold a handoff, so visiting them is pure cost.
+        """
+        manager = SessionLifecycleManager()
+        buried = tmp_path / ".venv" / "nested"
+        buried.mkdir(parents=True)
+        (buried / "ignored.handoff.json").write_text("{}")
+        assert manager._find_latest_handoff_file(tmp_path) is None
+
+    @pytest.mark.asyncio
+    async def test_get_previous_session_info_runs_discovery_off_event_loop(
+        self,
+        tmp_path,
+    ):
+        """The discovery walk runs on a worker thread, not the event loop.
+
+        A synchronous walk over a large working tree blocks every other
+        request on the server for its duration.
+        """
+        manager = SessionLifecycleManager()
+        worker_threads: list[int] = []
+
+        def _record(current_dir: Path) -> Path | None:
+            worker_threads.append(threading.get_ident())
+            return None
+
+        manager._find_latest_handoff_file = _record
+        await manager._get_previous_session_info(tmp_path)
+        assert worker_threads
+        assert worker_threads[0] != threading.get_ident()
 
     @pytest.mark.asyncio
     async def test_read_previous_session_info_json_dict(self, tmp_path):
@@ -1111,13 +1149,6 @@ class TestSessionLifecycleManagerBranchCoverage:
         handoff = tmp_path / "x.handoff.json"
         handoff.write_text("{}")
         assert manager._find_latest_handoff_file(tmp_path) == handoff
-
-    def test_find_latest_handoff_file_falls_back_to_session_json(self, tmp_path):
-        """_find_latest_handoff_file falls back to *.session.json."""
-        manager = SessionLifecycleManager()
-        session = tmp_path / "x.session.json"
-        session.write_text("{}")
-        assert manager._find_latest_handoff_file(tmp_path) == session
 
     def test_find_latest_handoff_file_nested_newer_than_legacy(self, tmp_path):
         """_find_latest_handoff_file returns nested when newer than legacy."""

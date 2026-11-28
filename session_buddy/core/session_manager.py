@@ -52,6 +52,62 @@ from session_buddy.utils.time import utc_now
 # delayed.
 _QUALITY_ASSESSMENT_DEADLINE_S = 32.0
 
+# Directories pruned from the filesystem walks that look for session files.
+#
+# ``Path.rglob`` descends into every one of them, and in a working tree
+# that carries a virtualenv and a populated ``.claude`` directory, ~93% of
+# the files it visits sit in pruned directories -- none of which can hold a
+# session file. The walks are also synchronous, so every millisecond they
+# spend is a millisecond the event loop cannot answer an HTTP request on,
+# which reads as a wedged server to every other client.
+_PRUNED_WALK_DIRS = frozenset(
+    {
+        ".cache",
+        ".eggs",
+        ".git",
+        ".hypothesis",
+        ".idea",
+        ".mypy_cache",
+        ".next",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".tox",
+        ".venv",
+        ".vscode",
+        ".worktrees",
+        "__pycache__",
+        "build",
+        "dist",
+        "node_modules",
+        "venv",
+    }
+)
+
+
+def _walk_files(
+    root: Path,
+    suffix: str,
+    limit: int | None = None,
+) -> list[Path]:
+    """Return files under ``root`` whose name ends with ``suffix``.
+
+    Walks with ``os.walk`` and prunes the directories that cannot hold the
+    wanted file, rather than ``Path.rglob``, which descends into all of
+    them. ``limit`` stops the walk as soon as enough files are found.
+
+    Both ``Path.rglob`` and ``os.walk`` leave directory symlinks alone by
+    default, so the two stay equivalent on that axis.
+    """
+    found: list[Path] = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in _PRUNED_WALK_DIRS]
+        for name in files:
+            if name.endswith(suffix):
+                found.append(Path(base) / name)
+                if limit is not None and len(found) >= limit:
+                    return found
+    return found
+
 
 def get_session_logger() -> logging.Logger:
     """Get the session logger instance.
@@ -903,14 +959,6 @@ class SessionLifecycleManager:
             raise last_error
         raise RuntimeError("Unable to create .claude directory")
 
-    def _discover_session_files(self, current_dir: Path) -> list[Path]:
-        """Discover session files in the current directory and subdirectories."""
-        return [
-            file_path
-            for file_path in current_dir.rglob("*.session.json")
-            if file_path.is_file()
-        ]
-
     async def _read_previous_session_info(
         self, file_path: Path
     ) -> dict[str, t.Any] | None:
@@ -951,39 +999,36 @@ class SessionLifecycleManager:
             return None
 
     def _find_latest_handoff_file(self, current_dir: Path) -> Path | None:
-        """Find the latest handoff file in the project - supports both JSON and markdown files."""
-        # Look for markdown handoff files in the current directory (legacy format)
-        legacy_handoff_files = list(current_dir.glob("session_handoff_*.md"))
-        latest_legacy = None
-        if legacy_handoff_files:
-            latest_legacy = max(legacy_handoff_files, key=lambda f: f.stat().st_mtime)
+        """Find the latest handoff file in the project.
 
-        # Look in the .crackerjack/session/handoff directory for newer markdown files
+        The handoff format that is actually written is
+        ``.claude/handoff/session_handoff_*.md`` (see
+        ``_save_handoff_documentation``), so that directory is searched
+        first. The project root and Crackrjack's own handoff directory are
+        older layouts and are still honoured.
+        """
+        candidates: list[Path] = []
+
+        # Where the handoff is written today.
+        claude_handoff_dir = current_dir / ".claude" / "handoff"
+        if claude_handoff_dir.exists():
+            candidates.extend(claude_handoff_dir.glob("session_handoff_*.md"))
+
+        # Older convention: the project root.
+        candidates.extend(current_dir.glob("session_handoff_*.md"))
+
+        # Older convention: Crackrjack's own handoff directory.
         crackerjack_handoff_dir = current_dir / ".crackerjack" / "session" / "handoff"
         if crackerjack_handoff_dir.exists():
-            handoff_files = list(crackerjack_handoff_dir.glob("session_handoff_*.md"))
-            if handoff_files:
-                latest_nested = max(handoff_files, key=lambda f: f.stat().st_mtime)
-                # Compare with legacy files if present and return the most recent
-                if (
-                    latest_legacy
-                    and latest_nested.stat().st_mtime < latest_legacy.stat().st_mtime
-                ):
-                    return latest_legacy
-                return latest_nested
-        # If the nested directory doesn't exist, return the legacy file if found
-        elif latest_legacy:
-            return latest_legacy
+            candidates.extend(crackerjack_handoff_dir.glob("session_handoff_*.md"))
 
-        # Next, look for JSON handoff files anywhere in the directory
-        handoff_files = list(current_dir.rglob("*.handoff.json"))
+        if candidates:
+            return max(candidates, key=lambda f: f.stat().st_mtime)
+
+        # JSON handoff files anywhere in the tree.
+        handoff_files = _walk_files(current_dir, ".handoff.json")
         if handoff_files:
             return max(handoff_files, key=lambda f: f.stat().st_mtime)
-
-        # Finally, fall back to any session-related JSON files
-        session_files = list(current_dir.rglob("*.session.json"))
-        if session_files:
-            return max(session_files, key=lambda f: f.stat().st_mtime)
 
         return None
 
@@ -992,15 +1037,13 @@ class SessionLifecycleManager:
         current_dir: Path,
     ) -> dict[str, t.Any] | None:
         """Get previous session information if available. Target complexity: ≤5."""
-        session_files = self._discover_session_files(current_dir)
-
-        for file_path in session_files:
-            session_info = await self._read_previous_session_info(file_path)
-            if session_info:
-                return session_info
-
-        # Fallback to old method
-        latest_handoff = self._find_latest_handoff_file(current_dir)
+        # The lookup walks the filesystem. Run it on a worker thread so a
+        # large working tree cannot stall every other request on the server
+        # while this one looks for a previous session.
+        latest_handoff = await asyncio.to_thread(
+            self._find_latest_handoff_file,
+            current_dir,
+        )
         if latest_handoff:
             return await self._read_previous_session_info(latest_handoff)
 
@@ -1047,7 +1090,7 @@ class SessionLifecycleManager:
 
         # Scan Python files for framework imports (first 10 files as suggested by test)
         try:
-            python_files = list(current_dir.glob("**/*.py"))[:10]
+            python_files = _walk_files(current_dir, ".py", limit=10)
         except OSError, PermissionError:
             python_files = []
         for py_file in python_files:

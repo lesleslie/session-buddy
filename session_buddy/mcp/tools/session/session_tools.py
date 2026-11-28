@@ -434,7 +434,10 @@ async def _perform_environment_setup(result: dict[str, Any]) -> SessionSetupResu
     """Perform all environment setup tasks. Target complexity: ≤5."""
     working_dir = Path(result["working_directory"])
 
-    uv_setup = _setup_uv_dependencies(working_dir)
+    # ``uv sync`` is a blocking subprocess. Run it on a worker thread so a
+    # slow dependency resolution cannot stall every other request on the
+    # server while this one is waiting on it.
+    uv_setup = await asyncio.to_thread(_setup_uv_dependencies, working_dir)
     shortcuts_result = _create_session_shortcuts()
     recommendations = result["quality_data"].get("recommendations", [])
 

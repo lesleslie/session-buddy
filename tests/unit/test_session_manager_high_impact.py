@@ -735,25 +735,16 @@ def test_find_latest_handoff_file_prefers_most_recent_candidates(tmp_path: Path)
 
 
 @pytest.mark.asyncio
-async def test_get_previous_session_info_uses_session_files_then_handoff(
+async def test_get_previous_session_info_uses_handoff_then_gives_up(
     manager: SessionLifecycleManager,
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    session_path = tmp_path / "session.session.json"
     handoff_path = tmp_path / "session_handoff.md"
 
-    manager._discover_session_files = Mock(return_value=[session_path])
     manager._read_previous_session_info = AsyncMock(return_value={"session_id": "direct"})
     manager._find_latest_handoff_file = Mock(return_value=handoff_path)
 
     assert await manager._get_previous_session_info(tmp_path) == {"session_id": "direct"}
-    manager._find_latest_handoff_file.assert_not_called()
-
-    manager._discover_session_files = Mock(return_value=[])
-    manager._read_previous_session_info = AsyncMock(return_value={"session_id": "from-handoff"})
-
-    assert await manager._get_previous_session_info(tmp_path) == {"session_id": "from-handoff"}
     manager._find_latest_handoff_file.assert_called_once_with(tmp_path)
 
     manager._read_previous_session_info = AsyncMock(return_value=None)
@@ -955,22 +946,18 @@ async def test_analyze_project_context_handles_read_and_glob_failures(
     assert result["uses_flask"] is False
 
 
-def test_discover_session_files_and_handoff_fallbacks(
+def test_find_latest_handoff_file_locations(
     manager: SessionLifecycleManager,
     tmp_path: Path,
 ) -> None:
     current_dir = tmp_path / "project"
     current_dir.mkdir()
-    direct_session = current_dir / "alpha.session.json"
-    nested_session = current_dir / "nested" / "beta.session.json"
-    nested_session.parent.mkdir()
-    direct_session.write_text("{}")
-    nested_session.write_text("{}")
-    assert set(manager._discover_session_files(current_dir)) == {
-        direct_session,
-        nested_session,
-    }
-    assert manager._find_latest_handoff_file(current_dir) == nested_session
+    # Where the end tool writes handoffs.
+    claude_dir = current_dir / ".claude" / "handoff"
+    claude_dir.mkdir(parents=True)
+    claude_handoff = claude_dir / "session_handoff_20261128_091516.md"
+    claude_handoff.write_text("handoff")
+    assert manager._find_latest_handoff_file(current_dir) == claude_handoff
 
     empty_dir = tmp_path / "empty"
     empty_dir.mkdir()
