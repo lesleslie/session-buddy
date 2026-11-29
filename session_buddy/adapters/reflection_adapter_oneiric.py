@@ -661,7 +661,7 @@ class ReflectionDatabaseAdapterOneiric:
         """
         try:
             self._release_connection()
-        except Exception:  # noqa: BLE001 - a finalizer must never raise: an exception here is swallowed by the interpreter and the connection is lost anyway
+        except Exception:  # noqa: BLE001, S110 - a finalizer must never raise: an exception here is swallowed by the interpreter and the connection is lost anyway
             pass
 
     async def initialize(self) -> None:
