@@ -393,3 +393,17 @@ test-results/
 # oneiric, mahavishnu, crackerjack, session-buddy or mcp-common.
 data/
 # <<< bodai-shared-gitignore <<<
+
+# The package ships a tracked `session_buddy/data/` directory, but the
+# shared `data/` rule above excludes it from every build (hatchling
+# honours .gitignore when selecting wheel files). This negation is
+# repo-local and lives outside the shared block, so `crackerjack gitignore
+# sync` keeps it.
+#
+# The rule bites twice. `git` does not honour an ignore rule against a
+# file that is already tracked, so the YAML stayed in the index -- but
+# hatchling applies the ignore patterns without consulting the index, so
+# the file was dropped from the wheel. `session_buddy/core/
+# intent_detector.py` reads it relative to the installed package, so an
+# installed session-buddy silently fell back to its default patterns.
+!session_buddy/data/
