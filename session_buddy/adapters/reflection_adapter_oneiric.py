@@ -659,10 +659,10 @@ class ReflectionDatabaseAdapterOneiric:
         is exactly right: a shared connection must not be closed out
         from under the other adapters using it.
         """
-        try:
+        # A finalizer must never raise: an exception here is swallowed by the
+        # interpreter and the connection is lost anyway.
+        with suppress(Exception):
             self._release_connection()
-        except Exception:  # noqa: BLE001, S110 - a finalizer must never raise: an exception here is swallowed by the interpreter and the connection is lost anyway
-            pass
 
     async def initialize(self) -> None:
         """Initialize DuckDB connection and create tables if needed."""
