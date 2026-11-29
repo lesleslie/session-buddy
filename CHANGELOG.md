@@ -9,6 +9,49 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.39.2] - 2026-11-29
+
+### Changed
+
+- auth: Wrap the secret lookup that the longer default pushed over
+- Fix/lifespan-invalid-cwd-test -> main
+- Fix/session-buddy-four-test-failures -> main
+- tests: Use the builtin TimeoutError
+
+### Fixed
+
+- auth: Lengthen the default dev JWT secret above PyJWT's 32-byte floor
+- checkpoint: An empty sibling repository is no work, not a failure
+- checkpoint: Prove the e2e test captures sibling work, not just a row
+- cross-repo: Let the accounting path write rows at all
+- embeddings: The fleet standard model is text-embedding-3-large
+- lint: Silence the S110 finding on the DuckDB finalizer
+- lint: Use suppress() for the DuckDB finalizer instead of a noqa
+- packaging: Ship session_buddy/data/intent_patterns.yaml in the wheel
+- schema: Restore the multi-project coordination tables
+- session-manager: Stop full-tree session scans blocking the event loop
+- storage: Honour the GCS configuration the callers actually pass
+- storage: Never treat a local directory as a GCS bucket name
+- tests: Stop a sanitization test deleting PATH and HOME from the suite
+- tests: Stop a sanitization test leaking HOME into the whole suite
+- warnings: Move the asyncio mark onto the tests it applies to, drop the deprecated storage backends
+- warnings: Retire the sqlite3 datetime adapters and the orphaned coroutines
+
+### Documentation
+
+- requirements: Stamp the markers the warning fixes already earned
+
+### Testing
+
+- cli: Call build_server while the patch is still in place
+- Make the worktree-error docstring a raw string
+- Supply the required signer to every SignerFeedState
+- Use the non-deprecated asyncio and pytest-asyncio spellings
+
+### Internal
+
+- tests: Mark the environment guard with its requirement id
+
 ## [0.39.1] - 2026-11-21
 
 ### Changed
