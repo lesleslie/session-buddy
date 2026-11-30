@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """SessionEnd hook for the trunk-based agent-review merge workflow.
 
-Fires ``python -m mahavishnu.core.merge_to_main`` at the end of a session
-when ALL skip conditions are clear (per spec §4.2). The hook is the
-primary in-session surface for the merge cycle; the
+Fires ``python -m mahavishnu.core.merge_to_main --no-push`` at the end
+of a session when ALL skip conditions are clear (per spec §4.2). The hook
+is the primary in-session surface for the merge cycle; the
 ``/merge-to-main`` slash command and the ``Skill(skill="merge-to-main", ...)``
 surface both invoke the same Python module.
+
+**This hook merges; it does not push.** The merge lands on the local
+``main`` and the pipeline stops there.
 
 **Skip conditions** (evaluated in order, all short-circuit before any
 subprocess call):
@@ -38,18 +41,20 @@ incur no mahavishnu import cost (mirrors the pattern in
 
 Reference: spec §4.2 (REQ-005); REQ-006 wires it into ``settings.json``.
 """
+
 from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess  # nosec B404 — argv-list only, no shell
 import sys
+from pathlib import Path
 
 # Shared helper lives in the same .claude/hooks directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _hook_io import read_session_payload  # noqa: E402 — sys.path mutation must precede import
-
+from _hook_io import (
+    read_session_payload,
+)
 
 # Env var that gates the whole feature. Per spec §4.2: unset = on (default);
 # truthy = on (explicit); falsy = off (opt-out). The worktree-session-isolation
@@ -122,7 +127,7 @@ def is_worktree(worktree_path: str) -> bool:
             check=True,
             timeout=5,
         )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+    except subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError:
         return False
     git_dir = result.stdout.strip()
     return "/worktrees/" in git_dir
@@ -155,7 +160,7 @@ def is_sticky_failed(worktree_path: str) -> bool:
         return False
     try:
         data = json.loads(state_path.read_text())
-    except (json.JSONDecodeError, OSError):
+    except json.JSONDecodeError, OSError:
         return False
     if not isinstance(data, dict):
         return False
@@ -184,8 +189,14 @@ def _build_invoke_argv(worktree_path: str) -> list[str]:
     (the only positional after the module name is no-arg invocation),
     but we keep the explicit argv structure for symmetry with
     ``worktree-session-isolation._git_worktree_add_argv``.
+
+    ``--no-push`` skips stage 5: this hook merges the worktree onto the
+    local ``main`` and stops. The push to ``origin`` is the operator's
+    step -- the SessionEnd hook fires unattended, and a push is
+    outward-facing and hard to reverse. See
+    ``docs/decisions/2026-10-03-mainautopush.md`` in the mahavishnu repo.
     """
-    return [sys.executable, "-m", "mahavishnu.core.merge_to_main"]
+    return [sys.executable, "-m", "mahavishnu.core.merge_to_main", "--no-push"]
 
 
 def run_hook(
@@ -211,7 +222,9 @@ def run_hook(
     inspected in v0.1.
     """
     if not _is_auto_merge_enabled():
-        _log(f"auto-merge disabled ({AUTO_MERGE_ENV}={os.environ.get(AUTO_MERGE_ENV)!r}); skipping")
+        _log(
+            f"auto-merge disabled ({AUTO_MERGE_ENV}={os.environ.get(AUTO_MERGE_ENV)!r}); skipping"
+        )
         return 0
 
     if not worktree_path:
