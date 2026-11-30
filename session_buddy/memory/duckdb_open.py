@@ -27,8 +27,11 @@ failure is one of the known WAL signatures.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import subprocess  # nosec B404 - argv-list only, no shell
+import sys
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -46,6 +49,47 @@ WAL_ERROR_SIGNATURES = (
     "has been invalidated because of a previous fatal error",
     "Operation requires a flat or constant vector",
 )
+
+#: The child-process script that probes whether a database can be
+#: checkpointed. It uses duckdb alone: importing the session-buddy
+#: package costs seconds, and the probe runs on every database the
+#: service opens.
+#:
+#: It leaves through ``os._exit`` on purpose. The interpreter's shutdown
+#: runs DuckDB's teardown, and tearing down an *invalidated* instance is
+#: what aborts the process. The verdict travels on stdout instead.
+_CHECKPOINT_PROBE_SCRIPT = """
+import json
+import os
+import sys
+
+import duckdb
+
+db_path = sys.argv[1]
+config = json.loads(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] else {}
+conn = duckdb.connect(db_path, config=config) if config else duckdb.connect(db_path)
+for statement in (
+    "INSTALL 'vss'",
+    "LOAD 'vss'",
+    "SET hnsw_enable_experimental_persistence=true",
+):
+    try:
+        conn.execute(statement)
+    except Exception:
+        pass
+try:
+    conn.execute("CHECKPOINT")
+except Exception as exc:
+    detail = " ".join(str(exc).split())
+    sys.stdout.write("failed: " + type(exc).__name__ + ": " + detail)
+else:
+    sys.stdout.write("ok")
+sys.stdout.flush()
+os._exit(0)
+"""
+
+#: How long the checkpoint probe may run before it is given up on.
+_CHECKPOINT_PROBE_TIMEOUT_S = 120.0
 
 #: Database paths already probed in this process. The probe costs a
 #: checkpoint, and the service opens several connections to the same
@@ -126,6 +170,70 @@ def is_wal_poison(error: BaseException) -> bool:
     """
     message = str(error)
     return any(signature in message for signature in WAL_ERROR_SIGNATURES)
+
+
+def _checkpoint_succeeds(
+    db_path: str, connect_kwargs: dict[str, Any]
+) -> tuple[bool, str]:
+    """Can this database be checkpointed? The probe runs in a child.
+
+    DuckDB's answer to a failed checkpoint is to invalidate the whole
+    instance, and tearing an invalidated instance down aborts the
+    process -- a native abort, which no ``except`` clause can catch.
+    Probing in a child keeps that abort where it belongs: in a child
+    whose stdout is the answer.
+
+    The child gets the same connection configuration as the parent, so
+    it measures the same thing the parent would have measured. That
+    matters: without the configuration the ``vss`` extension does not
+    load, the HNSW index cannot be bound, and the checkpoint fails for a
+    reason that has nothing to do with the WAL.
+
+    Args:
+        db_path: Path to the DuckDB database file.
+        connect_kwargs: The keyword arguments the parent will connect
+            with, so the child connects the same way.
+
+    Returns:
+        ``(healthy, detail)``. ``detail`` carries the failure message
+        when the probe failed; it is empty when the database is healthy
+        or the probe never answered.
+    """
+    config = connect_kwargs.get("config") or {}
+    argv = [
+        sys.executable,
+        "-c",
+        _CHECKPOINT_PROBE_SCRIPT,
+        db_path,
+        json.dumps(config),
+    ]
+    try:
+        proc = subprocess.run(  # nosec B603 - fixed argv, no shell
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=_CHECKPOINT_PROBE_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("Could not run the checkpoint probe for %s: %r", db_path, exc)
+        return True, ""
+    verdict = proc.stdout.strip()
+    if verdict == "ok":
+        return True, ""
+    if verdict.startswith("failed: "):
+        return False, verdict[len("failed: ") :]
+    # The child died before it answered. The tier below discards the WAL
+    # sidecar, and discarding it loses writes that were never
+    # checkpointed -- too expensive to do on the strength of a probe
+    # that never ran.
+    logger.warning(
+        "The checkpoint probe for %s gave no verdict (%r); treating the "
+        "database as healthy.",
+        db_path,
+        verdict,
+    )
+    return True, ""
 
 
 def purge_wal(db_path: str) -> bool:
@@ -408,11 +516,17 @@ def open_healthy_duckdb(
 ) -> duckdb.DuckDBPyConnection:
     """Open ``db_path``, recovering from a poisoned WAL sidecar if needed.
 
-    The instance is probed with a CHECKPOINT after connecting, because a
-    poisoned WAL leaves the instance invalid on arrival rather than
-    refusing the connection. If the probe reports WAL poison, the
-    sidecar is discarded and the database is reopened at the last good
-    checkpoint.
+    A poisoned WAL leaves the instance invalid on arrival rather than
+    refusing the connection, so the instance is probed with a CHECKPOINT
+    before it is opened here. The probe runs in a child process: DuckDB
+    answers a failed checkpoint by invalidating the instance, and
+    tearing an invalidated instance down aborts the process -- a native
+    abort, which no ``except`` clause can catch. In a child, that abort
+    is the answer rather than the end of the server.
+
+    The probe runs before this process connects, because DuckDB holds a
+    file lock on the database: a child cannot open the file while this
+    process holds it.
 
     The probe runs once per database path per process. The service opens
     several connections to the same file, and a checkpoint is not free on
@@ -436,6 +550,35 @@ def open_healthy_duckdb(
     # file with a different configuration.
     connect_kwargs: dict[str, Any] = {} if config is None else {"config": config}
 
+    if db_path != ":memory:" and db_path not in _probed_paths:
+        _probed_paths.add(db_path)
+        healthy, detail = _checkpoint_succeeds(db_path, connect_kwargs)
+        if not healthy:
+            if "unknown index type" in detail:
+                # The extension that owns an index type is not loaded, so
+                # the checkpoint cannot run. That is not WAL poison and
+                # discarding the sidecar would throw away uncommitted
+                # writes for nothing. The instance still works for reads.
+                logger.warning(
+                    "Could not checkpoint %s: %s. The instance is still "
+                    "usable for reads; writes that need a checkpoint will fail.",
+                    db_path,
+                    detail,
+                )
+            elif is_wal_poison(RuntimeError(detail)):
+                logger.warning(
+                    "DuckDB instance for %s is poisoned by its WAL sidecar (%s); "
+                    "recovering the WAL without discarding its writes.",
+                    db_path,
+                    detail,
+                )
+                flushed = flush_poisoned_wal(db_path, config=config)
+                if flushed is not None:
+                    return flushed
+                purge_wal(db_path)
+            else:
+                raise duckdb.Error(detail)
+
     try:
         conn = duckdb.connect(db_path, **connect_kwargs)
     except Exception as e:
@@ -447,46 +590,11 @@ def open_healthy_duckdb(
             db_path,
             e,
         )
-    else:
-        load_vector_extensions(conn)
-        if db_path == ":memory:" or db_path in _probed_paths:
-            return conn
-        _probed_paths.add(db_path)
-        try:
-            conn.execute("CHECKPOINT")
-            return conn
-        except Exception as e:
-            if "unknown index type" in str(e):
-                # The extension that owns an index type is not loaded, so
-                # the checkpoint cannot run. That is not WAL poison and
-                # discarding the sidecar would throw away uncommitted
-                # writes for nothing. The instance still works for reads.
-                logger.warning(
-                    "Could not checkpoint %s: %s. The instance is still "
-                    "usable for reads; writes that need a checkpoint will fail.",
-                    db_path,
-                    e,
-                )
-                return conn
-            if not is_wal_poison(e):
-                raise
-            logger.warning(
-                "DuckDB instance for %s is poisoned by its WAL sidecar (%s); "
-                "recovering the WAL without discarding its writes.",
-                db_path,
-                e,
-            )
-            with suppress(Exception):
-                conn.close()
+        flushed = flush_poisoned_wal(db_path, config=config)
+        if flushed is not None:
+            return flushed
+        purge_wal(db_path)
+        conn = duckdb.connect(db_path, **connect_kwargs)
 
-    # The WAL holds writes that were never checkpointed. Flushing it keeps
-    # them; discarding the sidecar throws them away. Flush first, and only
-    # discard when the flush does not apply.
-    flushed = flush_poisoned_wal(db_path, config=config)
-    if flushed is not None:
-        return flushed
-
-    purge_wal(db_path)
-    conn = duckdb.connect(db_path, **connect_kwargs)
     load_vector_extensions(conn)
     return conn

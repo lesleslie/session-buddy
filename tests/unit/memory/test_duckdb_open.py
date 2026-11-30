@@ -13,6 +13,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import duckdb
@@ -146,26 +147,21 @@ def test_open_healthy_duckdb_discards_a_poisoned_wal_and_reopens(
 
     def fake_connect(path: str, **kwargs: object) -> object:
         attempts.append(str(path))
-        if len(attempts) == 1:
-            # First attempt: the probe fails the way a poisoned WAL does.
-            poisoned = Mock()
-
-            def execute(sql: str, *args: object, **kw: object) -> None:
-                if sql.strip().upper().startswith("CHECKPOINT"):
-                    raise RuntimeError(INVALIDATION)
-
-            poisoned.execute.side_effect = execute
-            return poisoned
         return real_connect(path, **kwargs)
 
     monkeypatch.setattr(duckdb_open.duckdb, "connect", fake_connect)
+    monkeypatch.setattr(
+        duckdb_open,
+        "_checkpoint_succeeds",
+        lambda _path, _kwargs: (False, INVALIDATION),
+    )
 
     conn = duckdb_open.open_healthy_duckdb(str(db))
 
-    # Three connects: the probe, the data-preserving flush (which declines
-    # here -- the fixture has no HNSW index), and the reopen after the
-    # sidecar was purged.
-    assert len(attempts) == 3, "the helper must retry after purging the WAL"
+    # Two connects: the data-preserving flush (which declines here -- the
+    # fixture has no HNSW index) and the reopen after the sidecar was
+    # purged. The probe itself runs in a child process.
+    assert len(attempts) == 2, "the helper must retry after purging the WAL"
     assert not wal.exists(), "the poisoned sidecar must be discarded"
     assert conn.execute("SELECT count(*) FROM t").fetchone()[0] == 1
 
@@ -179,18 +175,13 @@ def test_open_healthy_duckdb_keeps_the_wal_for_unrelated_failures(
     wal = Path(f"{db}.wal")
     wal.write_bytes(b"precious")
 
-    def fake_connect(path: str, **kwargs: object) -> object:
-        failing = Mock()
+    monkeypatch.setattr(
+        duckdb_open,
+        "_checkpoint_succeeds",
+        lambda _path, _kwargs: (False, "OSError: No space left on device"),
+    )
 
-        def execute(sql: str, *args: object, **kw: object) -> None:
-            raise OSError("No space left on device")
-
-        failing.execute.side_effect = execute
-        return failing
-
-    monkeypatch.setattr(duckdb_open.duckdb, "connect", fake_connect)
-
-    with pytest.raises(OSError, match="No space left"):
+    with pytest.raises(duckdb.Error, match="No space left"):
         duckdb_open.open_healthy_duckdb(str(db))
 
     assert wal.exists(), "an unrelated failure must not discard the WAL"
@@ -205,6 +196,10 @@ def test_open_healthy_duckdb_loads_the_vector_extension_before_probing(
     a failed checkpoint invalidates the whole instance -- so the load has
     to happen before the probe, not after the schema initialisation that
     creates the indexes in the first place.
+
+    The probe runs in a child process now, so the load that matters for
+    the checkpoint is the child's. The parent's own connection still
+    loads it, because the parent's writes need the index type too.
     """
     db = tmp_path / "reflection.duckdb"
     db.write_bytes(b"not really a database")
@@ -218,12 +213,17 @@ def test_open_healthy_duckdb_loads_the_vector_extension_before_probing(
     recording.execute.side_effect = execute
 
     monkeypatch.setattr(duckdb_open.duckdb, "connect", Mock(return_value=recording))
+    monkeypatch.setattr(
+        duckdb_open, "_checkpoint_succeeds", lambda _path, _kwargs: (True, "")
+    )
 
     duckdb_open.open_healthy_duckdb(str(db))
 
     assert "LOAD" in calls, "the vector extension must be loaded"
-    assert calls.index("LOAD") < calls.index("CHECKPOINT"), (
-        f"the extension must be loaded before the checkpoint; calls were {calls}"
+
+    script = duckdb_open._CHECKPOINT_PROBE_SCRIPT
+    assert script.index("LOAD 'vss'") < script.index('conn.execute("CHECKPOINT")'), (
+        "the probe must load the extension before it checkpoints"
     )
 
 
@@ -236,16 +236,24 @@ def test_open_healthy_duckdb_keeps_the_wal_when_an_index_type_is_unknown(
     wal = Path(f"{db}.wal")
     wal.write_bytes(b"precious")
 
+    monkeypatch.setattr(
+        duckdb_open,
+        "_checkpoint_succeeds",
+        lambda _path, _kwargs: (
+            False,
+            (
+                'RuntimeError: Cannot bind index "default_conversations", '
+                "unknown index type 'HNSW'. You need to load the extension "
+                "that provides this index type."
+            ),
+        ),
+    )
+
     def fake_connect(path: str, **kwargs: object) -> object:
         failing = Mock()
 
         def execute(sql: str, *args: object, **kw: object) -> None:
-            msg = (
-                'Cannot bind index "default_conversations", unknown index '
-                "type 'HNSW'. You need to load the extension that provides "
-                "this index type."
-            )
-            raise RuntimeError(msg)
+            raise RuntimeError("unknown index type 'HNSW'")
 
         failing.execute.side_effect = execute
         return failing
@@ -269,23 +277,139 @@ def test_open_healthy_duckdb_probes_each_path_once(
     """
     db = tmp_path / "reflection.duckdb"
     db.write_bytes(b"not really a database")
-    calls: list[str] = []
+    probed: list[str] = []
 
-    recording = Mock()
+    def fake_probe(path: str, _kwargs: object) -> tuple[bool, str]:
+        probed.append(path)
+        return True, ""
 
-    def execute(sql: str, *args: object, **kw: object) -> None:
-        calls.append(sql.strip().split()[0].upper())
-
-    recording.execute.side_effect = execute
-
-    monkeypatch.setattr(duckdb_open.duckdb, "connect", Mock(return_value=recording))
+    monkeypatch.setattr(duckdb_open, "_checkpoint_succeeds", fake_probe)
+    monkeypatch.setattr(duckdb_open.duckdb, "connect", Mock(return_value=Mock()))
 
     duckdb_open.open_healthy_duckdb(str(db))
     duckdb_open.open_healthy_duckdb(str(db))
     duckdb_open.open_healthy_duckdb(str(db))
 
-    assert calls.count("CHECKPOINT") == 1, (
-        f"the probe must run once per path; calls were {calls}"
+    assert len(probed) == 1, f"the probe must run once per path; it ran {probed}"
+
+
+# ============================================================================
+# The checkpoint probe
+# ============================================================================
+
+
+def test_the_checkpoint_probe_reports_a_healthy_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A database that checkpoints is healthy, and says so."""
+    db = tmp_path / "reflection.duckdb"
+    db.write_bytes(b"not really a database")
+
+    monkeypatch.setattr(
+        duckdb_open.subprocess,
+        "run",
+        lambda *a, **kw: SimpleNamespace(returncode=0, stdout="ok\n", stderr=""),
+    )
+
+    healthy, detail = duckdb_open._checkpoint_succeeds(str(db), {})
+
+    assert healthy is True
+    assert detail == ""
+
+
+def test_the_checkpoint_probe_reports_a_poisoned_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A database that cannot be checkpointed is reported, with the reason."""
+    db = tmp_path / "reflection.duckdb"
+    db.write_bytes(b"not really a database")
+
+    monkeypatch.setattr(
+        duckdb_open.subprocess,
+        "run",
+        lambda *a, **kw: SimpleNamespace(
+            returncode=0,
+            stdout="failed: RuntimeError: database has been invalidated\n",
+            stderr="",
+        ),
+    )
+
+    healthy, detail = duckdb_open._checkpoint_succeeds(str(db), {})
+
+    assert healthy is False
+    assert "invalidated" in detail
+
+
+def test_a_probe_that_never_answered_counts_as_healthy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A probe that died before answering must not cost the WAL.
+
+    The tier below a failed probe discards the WAL sidecar, and
+    discarding it loses writes that were never checkpointed. That is too
+    expensive to do on the strength of a probe that never ran -- so a
+    probe with no verdict counts as healthy.
+    """
+    db = tmp_path / "reflection.duckdb"
+    db.write_bytes(b"not really a database")
+
+    monkeypatch.setattr(
+        duckdb_open.subprocess,
+        "run",
+        lambda *a, **kw: SimpleNamespace(returncode=-6, stdout="", stderr=""),
+    )
+
+    healthy, detail = duckdb_open._checkpoint_succeeds(str(db), {})
+
+    assert healthy is True
+    assert detail == ""
+
+
+def test_a_probe_that_could_not_start_counts_as_healthy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same rule for a probe that could not be launched at all."""
+    db = tmp_path / "reflection.duckdb"
+    db.write_bytes(b"not really a database")
+
+    def boom(*args: object, **kwargs: object) -> object:
+        raise OSError("no interpreter")
+
+    monkeypatch.setattr(duckdb_open.subprocess, "run", boom)
+
+    healthy, detail = duckdb_open._checkpoint_succeeds(str(db), {})
+
+    assert healthy is True
+    assert detail == ""
+
+
+def test_the_probe_gets_the_same_connection_configuration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The child must connect the way the parent would have.
+
+    Without the configuration the ``vss`` extension does not load, the
+    HNSW index cannot be bound, and the checkpoint fails for a reason
+    that has nothing to do with the WAL -- so the probe would be
+    measuring a different thing than the parent would have.
+    """
+    db = tmp_path / "reflection.duckdb"
+    db.write_bytes(b"not really a database")
+    seen: list[str] = []
+
+    def capture(argv: list[str], **kwargs: object) -> object:
+        seen.append(argv[-1])
+        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(duckdb_open.subprocess, "run", capture)
+
+    duckdb_open._checkpoint_succeeds(
+        str(db), {"config": {"allow_unsigned_extensions": True}}
+    )
+
+    assert seen, "the probe must run"
+    assert "allow_unsigned_extensions" in seen[0], (
+        f"the configuration must reach the child; it got {seen[0]}"
     )
 
 
