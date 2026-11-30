@@ -89,7 +89,7 @@ class TestScanTargets:
 
         targets = quality_probes._scan_targets(tmp_path, package)
 
-        assert targets == [str(package)]
+        assert targets == [str(package.resolve())]
 
     def test_adds_scripts_and_examples_when_present(self, tmp_path: Path) -> None:
         package = _package(tmp_path)
@@ -99,10 +99,32 @@ class TestScanTargets:
         targets = quality_probes._scan_targets(tmp_path, package)
 
         assert targets == [
-            str(package),
-            str(tmp_path / "scripts"),
-            str(tmp_path / "examples"),
+            str(package.resolve()),
+            str((tmp_path / "scripts").resolve()),
+            str((tmp_path / "examples").resolve()),
         ]
+
+    def test_targets_are_absolute_so_a_path_cannot_read_as_a_flag(
+        self, tmp_path: Path
+    ) -> None:
+        package = _package(tmp_path)
+
+        targets = quality_probes._scan_targets(tmp_path, package)
+
+        for target in targets:
+            assert target.startswith("/")
+            assert not target.startswith("-")
+
+    def test_a_directory_named_like_an_option_is_refused(self, tmp_path: Path) -> None:
+        # A path is an argument, and an argument that reads like an
+        # option is an option: without the refusal, a directory called
+        # ``--output-format`` would smuggle a flag into a tool's argv.
+        sneaky = tmp_path / "--output-format"
+        sneaky.mkdir()
+        (sneaky / "__init__.py").write_text("", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="reads like an option"):
+            quality_probes._scan_targets(tmp_path, sneaky)
 
 
 class TestProbeScores:

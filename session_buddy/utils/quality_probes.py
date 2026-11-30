@@ -158,13 +158,28 @@ def _scan_targets(project_dir: Path, package_dir: Path) -> list[str]:
 
     Mirrors Cracker's own target list -- the package, then scripts/
     and examples/ when they exist.
+
+    Each target is resolved to an absolute path, and a target whose
+    name begins with a dash is refused. A path is an argument, and an
+    argument that reads like an option is an option: without this, a
+    directory called ``--output-format`` would smuggle a flag into a
+    tool's argv. Absolute paths cannot begin with a dash, so resolving
+    is the fix and the refusal is the belt to its braces.
     """
     targets = [package_dir]
     for extra in ("scripts", "examples"):
         candidate = project_dir / extra
         if candidate.is_dir():
             targets.append(candidate)
-    return [str(t) for t in targets]
+    resolved: list[str] = []
+    for target in targets:
+        absolute = target.resolve()
+        if absolute.name.startswith("-"):
+            raise ValueError(
+                f"refusing to scan a path that reads like an option: {absolute}"
+            )
+        resolved.append(str(absolute))
+    return resolved
 
 
 def _crackerjack_command(hook: str, project_dir: Path) -> list[str] | None:
@@ -258,7 +273,8 @@ async def _probe_lint(project_dir: Path, targets: list[str]) -> ProbeOutcome:
     argv = [*command[:3], "check", "--output-format", "json", "--no-cache"]
     if inline:
         argv += ["--config", inline]
-    argv += targets
+    # ``--`` ends the options, so a path can never be read as a flag.
+    argv += ["--", *targets]
     try:
         stdout, _rc = await _run_tool(argv, project_dir, PROBE_TIMEOUT_S)
     except (TimeoutError, OSError) as exc:
@@ -294,6 +310,8 @@ async def _probe_complexity(project_dir: Path, targets: list[str]) -> ProbeOutco
         "-",
         "--min-complexity",
         "1",
+        # ``--`` ends the options, so a path can never be read as a flag.
+        "--",
         *targets,
     ]
     try:
@@ -344,6 +362,13 @@ async def _probe_security(project_dir: Path, targets: list[str]) -> ProbeOutcome
     command: the scan is the package rather than the whole repository
     (which includes ``.git``, and takes minutes), and the report goes
     to a temporary file rather than into ``.cache/``.
+
+    No ``--`` separator here: betterleaks takes its path in a fixed
+    slot right after ``dir``, and it reads everything after a ``--`` as
+    a path -- so a separator would turn ``--report-format`` into a
+    directory to scan. The path is absolute (so it cannot read as a
+    flag) and it sits before every option, which is the position
+    betterleaks parses as the path.
     """
     command = _crackerjack_command("betterleaks", project_dir)
     if command is None:
