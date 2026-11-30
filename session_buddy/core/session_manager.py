@@ -1134,9 +1134,15 @@ class SessionLifecycleManager:
                 f"\n**Session ended:** {summary.get('session_end_time', utc_now().isoformat())}",
             )
         )
+        unmeasured = summary.get("unmeasured_points") or 0
+        score_line = (
+            f"**Final quality score:** {summary.get('final_quality_score', 0)}/100"
+        )
+        if unmeasured:
+            score_line += f" (partial: {unmeasured} points not measured)"
         markdown_content.extend(
             (
-                f"**Final quality score:** {summary.get('final_quality_score', 0)}/100",
+                score_line,
                 f"**Working directory:** {summary.get('working_directory', 'N/A')}",
                 "",
             )
@@ -1881,6 +1887,9 @@ class SessionLifecycleManager:
                 "session_end_time": utc_now().isoformat(),
                 "working_directory": str(current_dir),
                 "recommendations": quality_data.get("recommendations", []),
+                # Score points that carried no measurement. Non-zero
+                # means the headline score is a floor, not a reading.
+                "unmeasured_points": quality_data.get("unmeasured_points", 0),
             }
 
             # Generate handoff documentation

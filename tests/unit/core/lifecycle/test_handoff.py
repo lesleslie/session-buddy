@@ -65,6 +65,17 @@ def test_build_handoff_header_substitutes_score() -> None:
     assert "42/100" in lines[3]
 
 
+def test_build_handoff_header_marks_a_partial_score() -> None:
+    """A score with unmeasured points says so on the header line."""
+    lines = build_handoff_header(_summary(unmeasured_points=42))
+    assert "**Final quality score:** 87/100 (partial: 42 points not measured)" in lines[3]
+
+
+def test_build_handoff_header_omits_the_qualifier_when_complete() -> None:
+    lines = build_handoff_header(_summary(unmeasured_points=0))
+    assert lines[3] == "**Final quality score:** 87/100"
+
+
 # -----------------------------------------------------------------------------
 # build_quality_section
 # -----------------------------------------------------------------------------

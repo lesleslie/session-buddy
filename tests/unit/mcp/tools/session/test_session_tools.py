@@ -646,6 +646,34 @@ class TestFormatSuccessfulEnd:
         assert "reca" in result
         assert "Session ended successfully" in result
 
+    def test_marks_a_partial_score(self) -> None:
+        """A score with unmeasured points says so on the score line."""
+        result = _format_successful_end(
+            {
+                "project": "p",
+                "final_quality_score": 72,
+                "session_end_time": "2026-01-01",
+                "working_directory": "/wd",
+                "recommendations": [],
+                "unmeasured_points": 42,
+            }
+        )
+        assert "72/100 (partial: 42 points not measured)" in result
+
+    def test_omits_the_qualifier_when_complete(self) -> None:
+        result = _format_successful_end(
+            {
+                "project": "p",
+                "final_quality_score": 72,
+                "session_end_time": "2026-01-01",
+                "working_directory": "/wd",
+                "recommendations": [],
+                "unmeasured_points": 0,
+            }
+        )
+        assert "72/100" in result
+        assert "partial" not in result
+
 
 # ---------------------------------------------------------------------------
 # _perform_environment_setup

@@ -184,6 +184,7 @@ _create_fallback_metrics = _quality_scoring_utils._create_fallback_metrics
 _get_crackerjack_metrics = _quality_scoring_utils._get_crackerjack_metrics
 _get_type_coverage = _quality_scoring_utils._get_type_coverage
 _generate_recommendations_v2 = _quality_scoring_utils._generate_recommendations_v2
+_unmeasured_points = _quality_scoring_utils._unmeasured_points
 CodeQualityScore = _quality_scoring_utils.CodeQualityScore
 ProjectHealthScore = _quality_scoring_utils.ProjectHealthScore
 DevVelocityScore = _quality_scoring_utils.DevVelocityScore
@@ -1266,6 +1267,121 @@ def test_recommendations_dev_patterns_below_5() -> None:
     cq, ph, dv, sec, total = _scores(dev_patterns=2.0, total=80.0)
     recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
     assert any("feature branch" in r.lower() for r in recs)
+
+
+# ---------------------------------------------------------------------------
+# Unmeasured metrics
+#
+# A recommendation is a claim about the project, so it may only be
+# made about a metric that was actually measured. The session-end
+# assessment lands here whenever no quality run completed: the
+# components score zero and each records that nothing was read.
+# Reporting those zeros as findings is what produced "Increase test
+# coverage (0.0% -> target 80%+)" for a repo nobody had measured.
+# ---------------------------------------------------------------------------
+
+
+def _missing_scores() -> tuple:
+    """Every component with no reading behind it."""
+    return (
+        CodeQualityScore(
+            test_coverage=0.0,
+            lint_score=0.0,
+            type_coverage=7.0,
+            complexity_score=0.0,
+            total=7.0,
+            details={
+                "coverage_pct": 0,
+                "coverage_missing": True,
+                "lint_missing": True,
+                "complexity_missing": True,
+                "type_estimated": True,
+            },
+        ),
+        ProjectHealthScore(
+            tooling_score=15.0,
+            maturity_score=15.0,
+            total=30.0,
+            details={},
+        ),
+        DevVelocityScore(
+            git_activity=10.0,
+            dev_patterns=10.0,
+            total=20.0,
+            details={},
+        ),
+        SecurityScore(
+            security_tools=0.0,
+            security_hygiene=5.0,
+            total=5.0,
+            details={"security_missing": True},
+        ),
+        52.0,
+    )
+
+
+def test_unmeasured_coverage_is_not_reported_as_zero() -> None:
+    """A missing coverage reading must not be rendered as 0.0%."""
+    cq, ph, dv, sec, total = _missing_scores()
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert not any("0.0%" in r for r in recs)
+    assert not any("Increase test coverage" in r for r in recs)
+    assert any("Not measured at session end" in r for r in recs)
+
+
+def test_unmeasured_components_make_no_findings() -> None:
+    """Lint, complexity and security make no claim without a reading."""
+    cq, ph, dv, sec, total = _missing_scores()
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert not any("Address lint issues" in r for r in recs)
+    assert not any("Refactor complex functions" in r for r in recs)
+    assert not any("Address security issues" in r for r in recs)
+    note = next(r for r in recs if "Not measured" in r)
+    for metric in ("lint", "complexity", "security scanning", "test coverage"):
+        assert metric in note
+
+
+def test_partial_score_is_not_banded_as_a_verdict() -> None:
+    """A score with unmeasured points cannot rank the project."""
+    cq, ph, dv, sec, total = _missing_scores()
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert not any("prioritize critical fixes" in r for r in recs)
+    assert any("Score is partial" in r for r in recs)
+
+
+def test_unmeasured_points_counts_the_unsupported_points() -> None:
+    """15 coverage + 10 lint + 5 complexity + 7 estimated type + 5 security."""
+    cq, _ph, _dv, sec, _total = _missing_scores()
+    assert _unmeasured_points(cq, sec) == 42
+
+
+def test_coverage_file_reading_is_disclosed_with_its_caveat() -> None:
+    """A coverage file reading is reported, but never as a measurement."""
+    cq, ph, dv, sec, total = _missing_scores()
+    cq.details["coverage_file_pct"] = 2.8
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert any("2.8%" in r and "no run produced it" in r for r in recs)
+
+
+def test_unmeasured_note_names_every_missing_metric() -> None:
+    """One line names them all, so no formatter can truncate it away."""
+    cq, ph, dv, sec, total = _missing_scores()
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert len(recs) == 2
+    note = recs[1]
+    for metric in ("test coverage", "lint", "complexity", "type coverage"):
+        assert metric in note
+    assert "security scanning" in note
+
+
+def test_measured_metrics_still_produce_findings() -> None:
+    """The fix must not silence findings about metrics that were read."""
+    cq, ph, dv, sec, total = _scores(test=5.0, lint=5.0, complexity=1.0, total=80.0)
+    recs = _generate_recommendations_v2(cq, ph, dv, sec, total)
+    assert any("Critical: Increase test coverage" in r for r in recs)
+    assert any("lint" in r.lower() for r in recs)
+    assert any("Refactor complex" in r for r in recs)
+    assert not any("Score is partial" in r for r in recs)
 
 
 def test_recommendations_security_below_8() -> None:

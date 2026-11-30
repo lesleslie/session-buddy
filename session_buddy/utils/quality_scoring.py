@@ -144,6 +144,9 @@ class QualityScoreV2:
     trust_score: TrustScore
     recommendations: list[str]
     timestamp: str
+    # Score points that no measurement supports. Non-zero means the
+    # total is a floor rather than a reading of the project.
+    unmeasured_points: int = 0
 
 
 # Crackerjack metrics cache (5 minute TTL)
@@ -206,6 +209,7 @@ async def calculate_quality_score_v2(
         trust_score=trust_score,
         recommendations=recommendations,
         timestamp=utc_now().isoformat(),
+        unmeasured_points=_unmeasured_points(code_quality, security),
     )
 
 
@@ -221,10 +225,15 @@ async def _calculate_code_quality(project_dir: Path) -> CodeQualityScore:
     metrics = await _get_crackerjack_metrics(project_dir)
 
     # Test coverage (0-15 points)
-    # ``metrics.get(key, 0)`` only falls back to ``0`` when the key is
-    # *absent* — a present-but-None value (the documented "missing"
-    # sentinel) would otherwise blow up with TypeError on division.
-    coverage_pct = metrics.get("code_coverage") or 0
+    # A missing coverage reading stays missing. ``None`` means "not
+    # measured", and the difference between that and a measured zero is
+    # the difference between a report and a fiction: the score still
+    # counts these points as zero, but the flags below record that
+    # nothing was read, so the report never presents the zero as a
+    # reading.
+    coverage_raw = metrics.get("code_coverage")
+    coverage_missing = coverage_raw is None
+    coverage_pct = coverage_raw if coverage_raw is not None else 0
     test_coverage = (coverage_pct / 100) * 15
 
     # Lint score (0-10 points)
@@ -243,6 +252,10 @@ async def _calculate_code_quality(project_dir: Path) -> CodeQualityScore:
     # Try to extract from pyright/mypy via Crackerjack
     type_pct = await _get_type_coverage(project_dir, metrics)
     type_coverage = (type_pct / 100) * 10
+    # Without a Crackerjack reading this number is an estimate from the
+    # project's shape ("a type checker is configured, assume decent"),
+    # not a measurement. It must not be reported as one.
+    type_estimated = metrics.get("type_coverage") is None
 
     # Complexity score (0-5 points, inverse)
     # Missing data defaults to 0 with a ``complexity_missing`` flag rather
@@ -266,8 +279,11 @@ async def _calculate_code_quality(project_dir: Path) -> CodeQualityScore:
         total=round(total, 2),
         details={
             "coverage_pct": coverage_pct,
+            "coverage_missing": coverage_missing,
+            "coverage_file_pct": metrics.get("coverage_file_pct"),
             "lint_raw": lint_raw,
             "type_pct": type_pct,
+            "type_estimated": type_estimated,
             "complexity_raw": complexity_raw,
             "lint_missing": lint_missing,
             "complexity_missing": complexity_missing,
@@ -917,6 +933,26 @@ def _create_fallback_metrics() -> dict[str, Any]:
     }
 
 
+def _with_coverage_file_note(
+    fallback: dict[str, Any], metrics: dict[str, Any]
+) -> dict[str, Any]:
+    """Carry a coverage file reading onto the unavailable fallback.
+
+    The fallback never embeds coverage as a *scoring* key: a coverage
+    file records whenever it was last written, so a stale one must not
+    drive the score, and the ``None`` there is what keeps "no reading"
+    distinguishable from a reading of zero. The reading was still
+    taken, though, and dropping it without a trace is what let the
+    report present an absent measurement as ``0.0%``. The value rides
+    along as a display-only note so the report can say what it found
+    and what it cannot vouch for.
+    """
+    file_pct = metrics.get("coverage_file_pct")
+    if file_pct is not None:
+        fallback["coverage_file_pct"] = file_pct
+    return fallback
+
+
 async def _get_crackerjack_metrics(project_dir: Path | str) -> dict[str, Any]:
     """Get Crackerjack quality metrics with caching.
 
@@ -951,7 +987,9 @@ async def _get_crackerjack_metrics(project_dir: Path | str) -> dict[str, Any]:
     # not attempted).
     if not CRACKERJACK_AVAILABLE:
         if metrics:
-            result: dict[str, Any] = _create_fallback_metrics()
+            result: dict[str, Any] = _with_coverage_file_note(
+                _create_fallback_metrics(), metrics
+            )
         else:
             result = {}
         _metrics_cache[cache_key] = (result, utc_now())
@@ -974,11 +1012,18 @@ async def _collect_crackerjack_metrics(project_dir: Path) -> dict[str, Any]:
 
     # Coverage tier. A coverage file is a free signal even when
     # Crackerjack is unavailable so always probe it first.
+    #
+    # It is recorded as a *display-only* note and never as the scoring
+    # key: a coverage file says when it was last written, not what the
+    # project looks like now, so letting it fill ``code_coverage``
+    # would put a stale number behind both the score and the findings.
+    # ``code_coverage`` means "a run measured this"; a file reading
+    # travels beside it, disclosed but never counted.
     coverage_pct = _read_coverage_json(project_dir) or _read_coverage_dotfile(
         project_dir
     )
     if coverage_pct:
-        metrics["code_coverage"] = coverage_pct
+        metrics["coverage_file_pct"] = coverage_pct
 
     await _populate_db_metrics(project_dir, metrics)
     await _populate_cli_metrics(project_dir, metrics)
@@ -1083,9 +1128,11 @@ async def _finalize_crackerjack_metrics_async(
     if not has_non_coverage:
         # Every non-coverage key missing (or coverage-only) — synthesize
         # and persist the unavailable sentinel so downstream reads
-        # render the banner.
+        # render the banner. A coverage file reading survives as a
+        # display-only note: it never scores, but it is what the report
+        # needs to say "a coverage file says X, and no run confirmed it".
         await _persist_unavailable_result(project_dir)
-        return _create_fallback_metrics()
+        return _with_coverage_file_note(_create_fallback_metrics(), metrics)
 
     # Partial measurements — keep what we have. Non-coverage keys
     # default to None; code_coverage is left absent if no source set
@@ -1123,6 +1170,91 @@ async def _get_type_coverage(
     return 30.0  # Low default if no type checking
 
 
+def _unmeasured_points(code_quality: CodeQualityScore, security: SecurityScore) -> int:
+    """Count the score points that no measurement supports.
+
+    These points are counted as zero in the score, so the total is a
+    floor rather than a reading. Reporting how many keeps the number
+    from being read as a verdict on the project.
+    """
+    details = code_quality.details
+    points = 0
+    if details.get("coverage_missing"):
+        points += 15
+    if details.get("lint_missing"):
+        points += 10
+    if details.get("complexity_missing"):
+        points += 5
+    if details.get("type_estimated"):
+        # The estimate was awarded to the score, so the unmeasured
+        # contribution is what it awarded -- not the component's maximum.
+        points += round(code_quality.type_coverage)
+    if security.details.get("security_missing"):
+        points += 5
+    return points
+
+
+def _unmeasured_note(code_quality: CodeQualityScore, security: SecurityScore) -> str:
+    """Name the metrics that were never read, in one line.
+
+    A note is not a finding: it says what the assessment could not
+    measure, so the reader is not handed a metric-shaped claim about a
+    metric nobody looked at. One line rather than one line per metric
+    -- five identical "not measured" notes say less than a single
+    sentence naming them, and a list that long gets truncated by the
+    output formatters on the way to the reader.
+    """
+    missing: list[str] = []
+    details = code_quality.details
+
+    if details.get("coverage_missing"):
+        file_pct = details.get("coverage_file_pct")
+        if file_pct is not None:
+            missing.append(
+                f"test coverage (a coverage file reports {file_pct:.1f}%, "
+                f"but no run produced it)",
+            )
+        else:
+            missing.append("test coverage")
+    if details.get("lint_missing"):
+        missing.append("lint")
+    if details.get("complexity_missing"):
+        missing.append("complexity")
+    if details.get("type_estimated"):
+        missing.append("type coverage (estimated from project shape)")
+    if security.details.get("security_missing"):
+        missing.append("security scanning")
+
+    if not missing:
+        return ""
+    return "ℹ️ Not measured at session end: " + ", ".join(missing) + "."
+
+
+def _code_quality_findings(code_quality: CodeQualityScore) -> list[str]:
+    """Findings for the code-quality metrics that carry a reading."""
+    details = code_quality.details
+    findings: list[str] = []
+    if not details.get("coverage_missing"):
+        if code_quality.test_coverage < 10:  # <67% coverage
+            findings.append(
+                f"🧪 Critical: Increase test coverage ({details['coverage_pct']:.1f}% → target 80%+)",
+            )
+        elif code_quality.test_coverage < 13:  # <87% coverage
+            findings.append(
+                f"🧪 Add more tests ({details['coverage_pct']:.1f}% coverage)",
+            )
+    if not details.get("lint_missing") and code_quality.lint_score < 8:
+        # <80% lint score
+        findings.append("🔧 Address lint issues to improve code quality")
+    if not details.get("type_estimated") and code_quality.type_coverage < 7:
+        # <70% type coverage
+        findings.append("📝 Add type hints for better code safety")
+    if not details.get("complexity_missing") and code_quality.complexity_score < 3:
+        # High complexity
+        findings.append("🔄 Refactor complex functions (reduce complexity)")
+    return findings
+
+
 def _generate_recommendations_v2(
     code_quality: CodeQualityScore,
     project_health: ProjectHealthScore,
@@ -1130,11 +1262,28 @@ def _generate_recommendations_v2(
     security: SecurityScore,
     total_score: float,
 ) -> list[str]:
-    """Generate actionable recommendations based on V2 scores."""
+    """Generate actionable recommendations based on V2 scores.
+
+    A recommendation is a claim about the project, so it may only be
+    made about a metric that was actually measured. Each component
+    records whether its reading was missing; a missing reading produces
+    a "not measured" note, never a finding phrased as a measurement.
+    Reporting an absent coverage reading as ``0.0%`` was exactly that
+    mistake: it named a number for something nobody had looked at.
+    """
     recommendations = []
+    unmeasured = _unmeasured_points(code_quality, security)
 
     # Overall score assessment
-    if total_score >= 90:
+    if unmeasured:
+        # The band is computed over a score that counts unmeasured
+        # points as zero, so it cannot rank the project.
+        recommendations.append(
+            f"📉 Score is partial: {unmeasured} points of the quality score "
+            f"had no measurement (no quality run completed at session end). "
+            f"Read it as a floor, not a verdict.",
+        )
+    elif total_score >= 90:
         recommendations.append("⭐ Excellent code quality - maintain current standards")
     elif total_score >= 75:
         recommendations.append("✅ Good quality - minor improvements available")
@@ -1144,23 +1293,7 @@ def _generate_recommendations_v2(
         recommendations.append("🚨 Quality needs attention - prioritize critical fixes")
 
     # Code quality recommendations
-    if code_quality.test_coverage < 10:  # <67% coverage
-        recommendations.append(
-            f"🧪 Critical: Increase test coverage ({code_quality.details['coverage_pct']:.1f}% → target 80%+)",
-        )
-    elif code_quality.test_coverage < 13:  # <87% coverage
-        recommendations.append(
-            f"🧪 Add more tests ({code_quality.details['coverage_pct']:.1f}% coverage)",
-        )
-
-    if code_quality.lint_score < 8:  # <80% lint score
-        recommendations.append("🔧 Address lint issues to improve code quality")
-
-    if code_quality.type_coverage < 7:  # <70% type coverage
-        recommendations.append("📝 Add type hints for better code safety")
-
-    if code_quality.complexity_score < 3:  # High complexity
-        recommendations.append("🔄 Refactor complex functions (reduce complexity)")
+    recommendations.extend(_code_quality_findings(code_quality))
 
     # Project health recommendations
     if project_health.tooling_score < 10:
@@ -1179,8 +1312,12 @@ def _generate_recommendations_v2(
         recommendations.append("🌿 Consider feature branch workflow and issue tracking")
 
     # Security recommendations
-    if security.total < 8:
+    if not security.details.get("security_missing") and security.total < 8:
         recommendations.append("🔒 Address security issues (run bandit, audit configs)")
+
+    note = _unmeasured_note(code_quality, security)
+    if note:
+        recommendations.append(note)
 
     return recommendations
 

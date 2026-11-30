@@ -727,13 +727,16 @@ async def test_get_crackerjack_metrics_fallback_paths(
 
     metrics = await qs._get_crackerjack_metrics(tmp_path)
 
-    # New contract: fallback emits unavailable markers, never embeds coverage.
+    # Contract: the fallback never embeds coverage as a scoring key. A
+    # coverage file reading rides along as a display-only note, so the
+    # report can say what it found and what it cannot vouch for.
     assert metrics == {
         "code_coverage": None,
         "lint_score": None,
         "security_score": None,
         "complexity_score": None,
         "unavailable": True,
+        "coverage_file_pct": 61.0,
     }
     assert await qs._get_crackerjack_metrics(tmp_path) == metrics
 
@@ -767,13 +770,16 @@ async def test_crackerjack_metrics_fallback_and_recommendation_branches(
     monkeypatch.setattr(qs, "_read_coverage_dotfile", Mock(return_value=67.0))
 
     metrics = await qs._get_crackerjack_metrics(tmp_path)
-    # New contract: fallback emits unavailable markers, never embeds coverage.
+    # Contract: the fallback never embeds coverage as a scoring key. A
+    # coverage file reading rides along as a display-only note, so the
+    # report can say what it found and what it cannot vouch for.
     assert metrics == {
         "code_coverage": None,
         "lint_score": None,
         "security_score": None,
         "complexity_score": None,
         "unavailable": True,
+        "coverage_file_pct": 67.0,
     }
 
     qs._metrics_cache.clear()
@@ -786,7 +792,11 @@ async def test_crackerjack_metrics_fallback_and_recommendation_branches(
     monkeypatch.setattr(qs, "_read_coverage_dotfile", Mock(return_value=0))
 
     metrics = await qs._get_crackerjack_metrics(tmp_path)
-    assert metrics["code_coverage"] == 71.0
+    # A coverage file never fills the scoring key: it records when it
+    # was last written, not what the project looks like now. It travels
+    # as a display-only note instead.
+    assert "code_coverage" not in metrics
+    assert metrics["coverage_file_pct"] == 71.0
     assert metrics["lint_score"] == 81
 
     code_quality = qs.CodeQualityScore(

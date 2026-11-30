@@ -712,9 +712,13 @@ async def _handle_auto_compaction(output: list[str]) -> None:
 
 def _format_successful_end(summary: dict[str, Any]) -> str:
     """Format successful session end output."""
+    unmeasured = summary.get("unmeasured_points") or 0
+    score_line = f"📊 Final quality score: {summary['final_quality_score']}/100"
+    if unmeasured:
+        score_line += f" (partial: {unmeasured} points not measured)"
     output = [
         f"📁 Project: {summary['project']}",
-        f"📊 Final quality score: {summary['final_quality_score']}/100",
+        score_line,
         f"⏰ Session ended: {summary['session_end_time']}",
     ]
 

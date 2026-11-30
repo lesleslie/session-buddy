@@ -1037,6 +1037,7 @@ async def calculate_quality_score(project_dir: Path | None = None) -> dict[str, 
         },  # Using trust_score for tool health
         "recommendations": quality_result.recommendations,
         "timestamp": quality_result.timestamp,
+        "unmeasured_points": quality_result.unmeasured_points,
         "trust_score": quality_result.trust_score.details,  # Add trust_score for backward compatibility
     }
 

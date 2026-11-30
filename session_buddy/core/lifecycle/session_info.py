@@ -101,7 +101,10 @@ def extract_session_metadata(lines: list[str]) -> dict[str, str]:
         if line.startswith("**Session ended:**"):
             info["ended_at"] = line.split("**Session ended:**")[1].strip()
         elif line.startswith("**Final quality score:**"):
-            info["quality_score"] = line.split("**Final quality score:**")[1].strip()
+            value = line.split("**Final quality score:**")[1].strip()
+            # The line may carry a "(partial: N points not measured)"
+            # qualifier; the score itself is what comes before it.
+            info["quality_score"] = value.split(" (partial")[0].strip()
         elif line.startswith("**Working directory:**"):
             info["working_directory"] = line.split("**Working directory:**")[1].strip()
     return info

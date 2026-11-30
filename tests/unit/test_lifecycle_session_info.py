@@ -158,6 +158,14 @@ class TestExtractSessionMetadata:
     def test_empty_lines_returns_empty_dict(self) -> None:
         assert extract_session_metadata([]) == {}
 
+    def test_strips_the_partial_qualifier_from_the_score(self) -> None:
+        """The score line may carry a partial-score qualifier."""
+        lines = [
+            "**Final quality score:** 72/100 (partial: 42 points not measured)",
+        ]
+        info = extract_session_metadata(lines)
+        assert info["quality_score"] == "72/100"
+
     def test_unrelated_lines_returns_empty_dict(self) -> None:
         assert extract_session_metadata(["# Heading", "Some text"]) == {}
 

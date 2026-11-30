@@ -18,11 +18,15 @@ logger = logging.getLogger(__name__)
 
 def build_handoff_header(summary: dict[str, t.Any]) -> list[str]:
     """Build handoff documentation header section."""
+    unmeasured = summary.get("unmeasured_points") or 0
+    score_line = f"**Final quality score:** {summary['final_quality_score']}/100"
+    if unmeasured:
+        score_line += f" (partial: {unmeasured} points not measured)"
     return [
         f"# Session Handoff Report - {summary['project']}",
         "",
         f"**Session ended:** {summary['session_end_time']}",
-        f"**Final quality score:** {summary['final_quality_score']}/100",
+        score_line,
         f"**Working directory:** {summary['working_directory']}",
         "",
     ]
