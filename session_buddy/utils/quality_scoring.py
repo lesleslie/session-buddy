@@ -59,6 +59,21 @@ _SCORING_KEYS: frozenset[str] = frozenset(
 )
 
 
+def _has_non_coverage_metric(metrics: dict[str, Any]) -> bool:
+    """Did anything other than coverage get measured?
+
+    Coverage alone does not make a result trustworthy: the coverage
+    reading says nothing about lint, security or complexity, so a
+    coverage-only result is still the unavailable sentinel. One rule,
+    used by both the synthesis pass and the fallback merge, because
+    they used to disagree and a coverage-only result could be reported
+    two different ways.
+    """
+    return any(
+        metrics.get(key) is not None for key in _SCORING_KEYS if key != "code_coverage"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Async dispatch helper (asyncio.to_thread)
 # ---------------------------------------------------------------------------
@@ -933,23 +948,31 @@ def _create_fallback_metrics() -> dict[str, Any]:
     }
 
 
-def _with_coverage_file_note(
+def _with_measured_metrics(
     fallback: dict[str, Any], metrics: dict[str, Any]
 ) -> dict[str, Any]:
-    """Carry a coverage file reading onto the unavailable fallback.
+    """Carry the measurements that were taken onto the fallback.
 
-    The fallback never embeds coverage as a *scoring* key: a coverage
-    file records whenever it was last written, so a stale one must not
-    drive the score, and the ``None`` there is what keeps "no reading"
-    distinguishable from a reading of zero. The reading was still
-    taken, though, and dropping it without a trace is what let the
-    report present an absent measurement as ``0.0%``. The value rides
-    along as a display-only note so the report can say what it found
-    and what it cannot vouch for.
+    The fallback marks the scoring keys ``None`` -- "not measured" --
+    and the CLI tier is off by default, so without this the readings
+    the probe tier took would be discarded along with the ones nobody
+    took. A coverage file reading rides along too: it never scores,
+    but the report needs to say what it found and what it cannot vouch
+    for.
+
+    The ``unavailable`` sentinel survives unless something other than
+    coverage was measured: coverage on its own says nothing about lint,
+    security or complexity, so it does not make the result a reading.
     """
+    for key in _SCORING_KEYS:
+        value = metrics.get(key)
+        if value is not None:
+            fallback[key] = value
     file_pct = metrics.get("coverage_file_pct")
     if file_pct is not None:
         fallback["coverage_file_pct"] = file_pct
+    if _has_non_coverage_metric(metrics):
+        fallback.pop("unavailable", None)
     return fallback
 
 
@@ -977,17 +1000,24 @@ async def _get_crackerjack_metrics(project_dir: Path | str) -> dict[str, Any]:
 
     metrics = await _collect_crackerjack_metrics(project_dir)
 
+    # Probe tier. Read-only, seconds, and parsed with Crackerjack's own
+    # parsers, so a finding means what the merge gate's finding means.
+    # It runs first because it can actually complete: the CLI tier sits
+    # behind a flag that is off by default, and even with it on it runs
+    # `crackerjack run` under a 30-second budget against a run that
+    # needs minutes -- and its output would not parse anyway.
+    await _populate_probe_metrics(project_dir, metrics)
+
     # CLI tier was never attempted (CRACKERJACK_AVAILABLE=False): the
-    # unavailable synthesis must not fire. An empty metrics dict means
-    # nothing was found (return {} so consumers can distinguish "no
-    # signal" from "synthesized unavailable"); a coverage-only metrics
-    # dict means the CLI tier is disabled so we cannot trust a file
-    # percentage and emit the explicit unavailable sentinel (N2
-    # contract: fallback never embeds coverage when the CLI tier was
-    # not attempted).
+    # unavailable synthesis must not fire for the probe tier, which
+    # does not depend on Crackerjack's integration module. An empty
+    # metrics dict means nothing was found (return {} so consumers can
+    # distinguish "no signal" from "synthesized unavailable"); a
+    # metrics dict with readings in it keeps those readings and marks
+    # the rest as missing.
     if not CRACKERJACK_AVAILABLE:
         if metrics:
-            result: dict[str, Any] = _with_coverage_file_note(
+            result: dict[str, Any] = _with_measured_metrics(
                 _create_fallback_metrics(), metrics
             )
         else:
@@ -1056,6 +1086,11 @@ async def _populate_cli_metrics(project_dir: Path, metrics: dict[str, Any]) -> N
     missing = frozenset(k for k in _SCORING_KEYS if metrics.get(k) is None)
     if not missing:
         return
+    if missing == {"code_coverage"}:
+        # A lint-and-analysis run does not produce coverage: that needs
+        # a test run, which this tier does not do. Asking for it spends
+        # the whole budget on a key that cannot be filled.
+        return
     try:
         fallback = await try_crackerjack_cli(
             project_dir=project_dir,
@@ -1067,6 +1102,33 @@ async def _populate_cli_metrics(project_dir: Path, metrics: dict[str, Any]) -> N
         fallback = None
     if fallback:
         metrics.update(fallback)
+
+
+async def _populate_probe_metrics(project_dir: Path, metrics: dict[str, Any]) -> None:
+    """Probe tier: read each tool's native JSON, seconds, no writes.
+
+    This is the tier that can actually supply metrics at session end.
+    The probe set follows Cracker's enabled hooks, so a tool Crackerjack
+    disables drops out of the assessment automatically, and the findings
+    are parsed with Crackerjack's own parsers so a probe finding means
+    what the merge gate's finding means.
+    """
+    from session_buddy.utils.quality_probes import probe_scores, run_quality_probes
+
+    try:
+        outcomes = await run_quality_probes(project_dir)
+    except Exception as exc:  # noqa: BLE001 - a probe failure is a missing metric
+        logger.warning("quality probes failed: %r", exc)
+        return
+    if not outcomes:
+        return
+    scores = probe_scores(outcomes)
+    for key, value in scores.items():
+        # Assign, not setdefault: the DB tier leaves ``None``
+        # placeholders for the metric types it has no history for, and
+        # a placeholder is not a reading. The probe measured this now,
+        # which is worth more than a history row or a placeholder.
+        metrics[key] = value
 
 
 async def _persist_unavailable_result(project_dir: Path) -> None:
@@ -1122,9 +1184,7 @@ async def _finalize_crackerjack_metrics_async(
     ``code_coverage`` is left absent when no source populated it
     (its absence means "no data", not "perfect score").
     """
-    has_non_coverage = any(
-        metrics.get(k) is not None for k in _SCORING_KEYS if k != "code_coverage"
-    )
+    has_non_coverage = _has_non_coverage_metric(metrics)
     if not has_non_coverage:
         # Every non-coverage key missing (or coverage-only) — synthesize
         # and persist the unavailable sentinel so downstream reads
@@ -1132,7 +1192,7 @@ async def _finalize_crackerjack_metrics_async(
         # display-only note: it never scores, but it is what the report
         # needs to say "a coverage file says X, and no run confirmed it".
         await _persist_unavailable_result(project_dir)
-        return _with_coverage_file_note(_create_fallback_metrics(), metrics)
+        return _with_measured_metrics(_create_fallback_metrics(), metrics)
 
     # Partial measurements — keep what we have. Non-coverage keys
     # default to None; code_coverage is left absent if no source set
