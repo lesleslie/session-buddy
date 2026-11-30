@@ -2,13 +2,21 @@
 
 The substrate (``oneiric.adapters.cache.memory.MemoryCacheAdapter``)
 provides the cache primitive directly. This module re-exports it,
-ships two module-level helpers (``normalize_query``,
-``compute_cache_key``) that callers use to derive cache keys, and
-provides a thin ``TrackedCacheAdapter`` wrapper that adds hit-rate
-metrics and a no-op ``cleanup_expired`` for API compatibility with
-the legacy ``QueryCacheManager`` (which was deleted in the
-substrate-adoption cleanup wave — pre-1.0, callers should adopt the
-shim rather than re-introducing the L1/L2 two-tier semantics).
+ships three module-level helpers (``normalize_query``,
+``compute_cache_scope``, ``compute_cache_key``) that callers use to
+derive cache keys, and provides a thin ``TrackedCacheAdapter`` wrapper
+that adds hit-rate metrics and a no-op ``cleanup_expired`` for API
+compatibility with the legacy ``QueryCacheManager`` (which was deleted
+in the substrate-adoption cleanup wave — pre-1.0, callers should adopt
+the shim rather than re-introducing the L1/L2 two-tier semantics).
+
+**One derivation point.** A cache key is built here and nowhere else,
+and the scope a key is built on is built here and nowhere else. A
+caller that wants to evict a query's entries derives the *scope* and
+deletes by prefix; it never reconstructs a key. That is deliberate: a
+second call site that rebuilds a key from a subset of the write
+path's arguments computes a different address and silently evicts
+nothing.
 """
 
 from __future__ import annotations
@@ -28,6 +36,7 @@ __all__ = [
     "MemoryCacheSettings",
     "TrackedCacheAdapter",
     "compute_cache_key",
+    "compute_cache_scope",
     "normalize_query",
 ]
 
@@ -59,6 +68,33 @@ def normalize_query(query: str) -> str:
     return normalized
 
 
+def compute_cache_scope(query: str, project: str | None = None) -> str:
+    """Derive the prefix that identifies a query within a project.
+
+    Every cache key for a given ``(project, query)`` pair starts with
+    this prefix, so a caller that knows only the query can address all
+    of that query's entries without knowing which variant wrote them.
+
+    The scope and the key are derived from this one function, so they
+    cannot drift apart. A caller that wants to evict a query's entries
+    derives the *scope* and deletes by prefix; it never reconstructs a
+    key. That matters because a second call site that rebuilds a key
+    from a subset of the write path's arguments computes a different
+    address and silently evicts nothing.
+
+    Args:
+        query: Search query string
+        project: Optional project filter
+
+    Returns:
+        A ``"{project_token}:{query_token}:"`` prefix string.
+    """
+    normalized = normalize_query(query)
+    project_token = hashlib.sha256((project or "").encode()).hexdigest()
+    query_token = hashlib.sha256(normalized.encode()).hexdigest()
+    return f"{project_token}:{query_token}:"
+
+
 def compute_cache_key(
     query: str,
     project: str | None = None,
@@ -67,11 +103,15 @@ def compute_cache_key(
 ) -> str:
     """Compute cache key from query parameters.
 
-    Cache key components:
-        1. Normalized query
-        2. Project name (if provided)
-        3. Result limit
-        4. Additional kwargs (sorted for consistency)
+    The key is ``{scope}{kind}:{variant}``:
+
+        1. The scope — the ``(project, query)`` pair, shared with
+           :func:`compute_cache_scope` so invalidation can find every
+           variant of a query by prefix.
+        2. The kind — which cache namespace wrote the entry
+           (``conversations``, ``reflections``).
+        3. The variant — the remaining discriminators (limit, score
+           threshold, embedding mode), hashed to a fixed width.
 
     Args:
         query: Search query string
@@ -80,22 +120,13 @@ def compute_cache_key(
         **kwargs: Additional search parameters
 
     Returns:
-        SHA256 hash as hex string
+        A composite key string.
     """
-    normalized = normalize_query(query)
-
-    components: dict[str, Any] = {
-        "query": normalized,
-        "project": project or "",
-        "limit": limit,
-    }
-
-    if kwargs:
-        sorted_kwargs = json.dumps(kwargs, sort_keys=True)
-        components["kwargs"] = sorted_kwargs
-
-    key_string = json.dumps(components, sort_keys=True)
-    return hashlib.sha256(key_string.encode()).hexdigest()
+    scope = compute_cache_scope(query, project)
+    kind = str(kwargs.pop("kind", "")).replace(":", "_")
+    variant = json.dumps({"limit": limit, **kwargs}, sort_keys=True, default=str)
+    variant_token = hashlib.sha256(variant.encode()).hexdigest()
+    return f"{scope}{kind}:{variant_token}"
 
 
 class TrackedCacheAdapter:
@@ -148,6 +179,15 @@ class TrackedCacheAdapter:
 
     async def delete(self, key: str) -> None:
         await self._adapter.delete(key)
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Delete every key starting with ``prefix``; returns the count.
+
+        Delegated to the substrate adapter so a caller that knows only
+        a query can evict all of that query's variants without
+        reconstructing a key.
+        """
+        return await self._adapter.delete_prefix(prefix)
 
     async def clear(self) -> None:
         await self._adapter.clear()

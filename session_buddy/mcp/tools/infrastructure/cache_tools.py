@@ -21,7 +21,7 @@ from mcp_common.fastmcp import Context
 
 from session_buddy.cache.query_cache import (
     MemoryCacheAdapter,
-    compute_cache_key,
+    compute_cache_scope,
 )
 from session_buddy.di import depends
 
@@ -255,14 +255,17 @@ async def session_buddy_invalidate_cache(
     query: str,
     project: str | None = None,
 ) -> str:
-    """Invalidate specific cache entry by query.
+    """Invalidate every cached entry for a query.
 
     Args:
         query: Query string to invalidate from cache
         project: Optional project filter to match
 
-    Removes the cache entry keyed by the computed hash so the next
-    search will refetch. Useful when:
+    Removes every cached variant of the query — across limits, score
+    thresholds and cache kinds — so the next search refetches. The
+    scope is derived by ``compute_cache_scope``, the same function the
+    write path builds its keys on, so this cannot evict an address
+    that does not exist. Useful when:
     - Underlying data has changed significantly
     - Cache entry is stale or incorrect
     - Testing different query variations
@@ -278,18 +281,19 @@ async def session_buddy_invalidate_cache(
                 indent=2,
             )
 
-        cache_key = compute_cache_key(
-            query=query,
-            project=project,
-            limit=10,  # Default limit
-        )
-        await db._query_cache.delete(cache_key)
+        scope = compute_cache_scope(query, project)
+        invalidated = await db._query_cache.delete_prefix(scope)
 
         return json.dumps(
             {
                 "success": True,
-                "message": f"Cache entry invalidated for query: '{query}'",
-                "cache_key": cache_key,
+                "message": (
+                    f"Invalidated {invalidated} cache "
+                    f"{'entry' if invalidated == 1 else 'entries'} "
+                    f"for query: '{query}'"
+                ),
+                "invalidated": invalidated,
+                "scope": scope,
             },
             indent=2,
         )

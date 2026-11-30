@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from oneiric.adapters.cache.memory import MemoryCacheSettings
 
+from session_buddy.cache.query_cache import TrackedCacheAdapter, compute_cache_key
 from session_buddy.mcp.tools.infrastructure import cache_tools as cache_mod
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -69,6 +70,7 @@ def _make_db(*, cache_present: bool = True) -> MagicMock:
         cache._store = {"a": ["hit1"], "b": ["hit2"]}
         cache.clear = AsyncMock()
         cache.delete = AsyncMock()
+        cache.delete_prefix = AsyncMock(return_value=1)
         cache.get_stats = MagicMock(
             return_value={
                 "max_entries": 100,
@@ -108,7 +110,6 @@ def db_no_cache(monkeypatch: pytest.MonkeyPatch):
 def no_db(monkeypatch: pytest.MonkeyPatch):
     """Patch _resolve_db to return None (adapter missing)."""
     monkeypatch.setattr(cache_mod, "_resolve_db", lambda: None)
-    return None
 
 
 class _DummyCtx:
@@ -357,17 +358,20 @@ async def test_invalidate_cache_no_cache(db_no_cache) -> None:
 
 
 async def test_invalidate_cache_success(db_with_cache) -> None:
-    """Success path deletes by the computed cache key."""
+    """Success path deletes by the scope prefix, not a reconstructed key."""
     out = await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="hello")
     parsed = json.loads(out)
     assert parsed["success"] is True
-    assert "Cache entry invalidated" in parsed["message"]
-    assert "cache_key" in parsed
-    # The cache should have been told to delete the computed key
-    db_with_cache._query_cache.delete.assert_awaited_once()
-    args, kwargs = db_with_cache._query_cache.delete.call_args
-    # First positional arg == computed cache_key
-    assert args[0] == parsed["cache_key"]
+    assert "Invalidated" in parsed["message"]
+    assert parsed["invalidated"] == 1
+    # The scope is the address; the tool must not rebuild a key.
+    db_with_cache._query_cache.delete_prefix.assert_awaited_once()
+    args, _kwargs = db_with_cache._query_cache.delete_prefix.call_args
+    assert args[0] == parsed["scope"]
+    # Regression guard: the tool must never reconstruct a key, because a
+    # key rebuilt from a subset of the write path's arguments evicts
+    # nothing while reporting success.
+    db_with_cache._query_cache.delete.assert_not_called()
 
 
 async def test_invalidate_cache_with_project(db_with_cache) -> None:
@@ -382,13 +386,144 @@ async def test_invalidate_cache_with_project(db_with_cache) -> None:
 async def test_invalidate_cache_handles_exception(
     db_with_cache, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Failure in cache.delete() surfaces as success=False."""
-    db_with_cache._query_cache.delete.side_effect = RuntimeError("kill fail")
+    """Failure in cache.delete_prefix() surfaces as success=False."""
+    db_with_cache._query_cache.delete_prefix.side_effect = RuntimeError("kill fail")
     parsed = json.loads(
         await cache_mod.session_buddy_invalidate_cache(_DummyCtx(), query="x")
     )
     assert parsed["success"] is False
     assert "kill fail" in parsed["error"]
+
+
+# ---------------------------------------------------------------------------
+# invalidate_cache: the key is derived at a single point
+#
+# The tests above drive a mock cache, so they can only assert that the
+# tool called whatever method it called. The tests below drive the REAL
+# TrackedCacheAdapter, so they can assert what actually happened to a
+# real entry — the only way to catch a tool that deletes an address
+# which never existed.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def real_cache_db(monkeypatch: pytest.MonkeyPatch):
+    """A db whose query cache is the real TrackedCacheAdapter."""
+    cache = TrackedCacheAdapter(
+        MemoryCacheSettings(max_entries=100, default_ttl=3600.0)
+    )
+    db = SimpleNamespace(_query_cache=cache)
+    monkeypatch.setattr(cache_mod, "_resolve_db", lambda: db)
+    return db
+
+
+async def test_invalidate_cache_removes_the_entry_a_real_search_wrote(
+    real_cache_db,
+) -> None:
+    """Invalidation removes the entry the production write path created.
+
+    The tool used to recompute a key from a subset of the write path's
+    arguments, so it deleted an address that never existed and still
+    reported success.
+    """
+    cache = real_cache_db._query_cache
+    key = compute_cache_key(
+        query="alpha",
+        project="p1",
+        limit=10,
+        kind="reflections",
+        min_score=0.7,
+        use_embeddings=False,
+    )
+    await cache.set(key, ["id-1"])
+
+    parsed = json.loads(
+        await cache_mod.session_buddy_invalidate_cache(
+            _DummyCtx(), query="alpha", project="p1"
+        )
+    )
+
+    assert parsed["success"] is True
+    assert await cache.get(key) is None, (
+        "the entry a real search wrote survived invalidation"
+    )
+    assert parsed["invalidated"] == 1
+
+
+async def test_invalidate_cache_removes_every_variant_of_the_query(
+    real_cache_db,
+) -> None:
+    """A query cached under several limits and kinds is fully invalidated.
+
+    The tool cannot know which limit, threshold or score produced a
+    cached entry, so invalidation has to cover all of them.
+    """
+    cache = real_cache_db._query_cache
+    keys = [
+        compute_cache_key(
+            query="alpha",
+            project="p1",
+            limit=limit,
+            kind="reflections",
+            min_score=0.7,
+            use_embeddings=False,
+        )
+        for limit in (10, 25)
+    ]
+    keys.append(
+        compute_cache_key(
+            query="alpha",
+            project="p1",
+            limit=10,
+            kind="conversations",
+            threshold=0.7,
+        )
+    )
+    for key in keys:
+        await cache.set(key, ["id-1"])
+
+    parsed = json.loads(
+        await cache_mod.session_buddy_invalidate_cache(
+            _DummyCtx(), query="alpha", project="p1"
+        )
+    )
+
+    assert parsed["invalidated"] == 3
+    for key in keys:
+        assert await cache.get(key) is None
+
+
+async def test_invalidate_cache_leaves_other_queries_alone(real_cache_db) -> None:
+    """Invalidating one query must not evict another query's entries."""
+    cache = real_cache_db._query_cache
+    mine = compute_cache_key(
+        query="alpha", project="p1", limit=10, kind="reflections", min_score=0.7
+    )
+    theirs = compute_cache_key(
+        query="beta", project="p1", limit=10, kind="reflections", min_score=0.7
+    )
+    await cache.set(mine, ["id-1"])
+    await cache.set(theirs, ["id-2"])
+
+    await cache_mod.session_buddy_invalidate_cache(
+        _DummyCtx(), query="alpha", project="p1"
+    )
+
+    assert await cache.get(mine) is None
+    assert await cache.get(theirs) == ["id-2"]
+
+
+async def test_invalidate_cache_reports_zero_when_nothing_matched(
+    real_cache_db,
+) -> None:
+    """The count is honest: no matching entry means zero."""
+    parsed = json.loads(
+        await cache_mod.session_buddy_invalidate_cache(
+            _DummyCtx(), query="never-cached", project="p1"
+        )
+    )
+    assert parsed["success"] is True
+    assert parsed["invalidated"] == 0
 
 
 # ---------------------------------------------------------------------------
@@ -455,7 +590,7 @@ async def test_registered_tools_round_trip(db_with_cache) -> None:
     out = await mcp.tools["session_buddy_warm_cache"](_DummyCtx(), ["x"])
     assert "results" in json.loads(out)
     out = await mcp.tools["session_buddy_invalidate_cache"](_DummyCtx(), query="x")
-    assert "cache_key" in json.loads(out)
+    assert "invalidated" in json.loads(out)
     out = await mcp.tools["session_buddy_optimize_cache"](_DummyCtx())
     parsed = json.loads(out)
     assert parsed["success"] is True

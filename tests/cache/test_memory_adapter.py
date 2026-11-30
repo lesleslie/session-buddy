@@ -15,13 +15,13 @@ REQ traceability: REQ-OSUB-B-001 (delete wrapper), REQ-OSUB-B-002
 from __future__ import annotations
 
 import pytest
-
 from oneiric.adapters.cache.memory import MemoryCacheAdapter
 
 from session_buddy.cache.query_cache import (
     MemoryCacheSettings,
     TrackedCacheAdapter,
     compute_cache_key,
+    compute_cache_scope,
     normalize_query,
 )
 
@@ -39,11 +39,24 @@ def test_normalize_query_lowercases_and_strips_punctuation() -> None:
 
 @pytest.mark.req(["REQ-OSUB-B-001"])
 def test_compute_cache_key_is_deterministic() -> None:
-    """Same inputs -> same SHA256 hex digest."""
+    """Same inputs -> same key, and the key is built on the scope."""
     k1 = compute_cache_key("async patterns", project="myapp", limit=10)
     k2 = compute_cache_key("async patterns", project="myapp", limit=10)
     assert k1 == k2
-    assert len(k1) == 64  # SHA256 hex digest length
+    # The key is built on the scope, so invalidation can address every
+    # variant of a query by prefix.
+    assert k1.startswith(compute_cache_scope("async patterns", "myapp"))
+
+
+@pytest.mark.req(["REQ-OSUB-B-001"])
+def test_compute_cache_scope_identifies_a_query_within_a_project() -> None:
+    """The scope is stable, query-specific, and normalisation-aware."""
+    scope = compute_cache_scope("async patterns", "myapp")
+    assert scope == compute_cache_scope("async patterns", "myapp")
+    assert scope != compute_cache_scope("async patterns", "otherapp")
+    assert scope != compute_cache_scope("other query", "myapp")
+    # Normalisation applies: casing and padding do not fork the scope.
+    assert scope == compute_cache_scope("  Async Patterns ", "myapp")
 
 
 @pytest.mark.req(["REQ-OSUB-B-001"])

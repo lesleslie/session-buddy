@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from session_buddy.cache.query_cache import compute_cache_key
+
 
 class DummyMCP:
     def __init__(self) -> None:
@@ -34,6 +36,7 @@ class DummyCache:
         self._settings = SimpleNamespace(max_entries=100, default_ttl=86400.0)
         self.cleared = False
         self.deleted: list[str] = []
+        self.deleted_prefixes: list[str] = []
         self.cleanup_called = False
 
     async def clear(self) -> None:
@@ -43,6 +46,19 @@ class DummyCache:
     async def delete(self, key: str) -> None:
         self._store.pop(key, None)
         self.deleted.append(key)
+
+    async def set(self, key: str, value: list[str]) -> None:
+        self._store[key] = value
+
+    async def get(self, key: str) -> list[str] | None:
+        return self._store.get(key)
+
+    async def delete_prefix(self, prefix: str) -> int:
+        victims = [k for k in self._store if k.startswith(prefix)]
+        for key in victims:
+            self._store.pop(key, None)
+        self.deleted_prefixes.append(prefix)
+        return len(victims)
 
     def get_stats(self) -> dict:
         return {
@@ -154,11 +170,19 @@ async def test_warm_and_invalidate_cache_paths(
     assert len(db.search_calls) == 2
     assert warmed["results"][0]["success"] is True
 
+    # An entry written the way the production write path writes it.
+    key = compute_cache_key(
+        query="alpha", project="p1", limit=10, kind="reflections", min_score=0.7
+    )
+    await cache.set(key, ["hit"])
+
     invalidated = json.loads(
         await cache_tools_module.session_buddy_invalidate_cache(None, "alpha", project="p1")
     )
     assert invalidated["success"] is True
-    assert cache.deleted[-1] == invalidated["cache_key"]
+    # The entry is gone, and the count is honest about how many went.
+    assert invalidated["invalidated"] == 1
+    assert await cache.get(key) is None
 
     optimized = json.loads(await cache_tools_module.session_buddy_optimize_cache(None))
     assert optimized["success"] is True
