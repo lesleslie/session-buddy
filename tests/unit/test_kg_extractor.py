@@ -91,7 +91,7 @@ def _make_parse_result(
     error: str | None = None,
     language: str = "python",
     file_path: str = "/tmp/sample.py",
-) -> "ParseResult":
+) -> ParseResult:
     """Build a real ``ParseResult`` for testing the extractor."""
     from mcp_common.parsing.tree_sitter import (
         ParseResult,
@@ -147,7 +147,7 @@ def _make_parse_result(
     )
 
 
-def _make_mock_parser(parse_result: "ParseResult") -> MagicMock:
+def _make_mock_parser(parse_result: ParseResult) -> MagicMock:
     """Mock TreeSitterParser that always returns the given result."""
     parser = MagicMock()
     parser.detect_language = MagicMock(return_value=parse_result.language)
@@ -210,9 +210,7 @@ class TestKGExtractorInit:
 
         ext = KGExtractor()
         # First call creates the parser.
-        with patch(
-            "mcp_common.parsing.tree_sitter.TreeSitterParser"
-        ) as MockParser:
+        with patch("mcp_common.parsing.tree_sitter.TreeSitterParser") as MockParser:
             MockParser.return_value = MagicMock(name="default-parser")
             parser = ext._ensure_parser()
             assert parser is MockParser.return_value
@@ -311,7 +309,9 @@ class TestKGExtractorExtractAndStore:
         assert "error" not in result
 
     @pytest.mark.asyncio
-    async def test_extract_and_store_empty_symbols(self, sample_python_file: Path) -> None:
+    async def test_extract_and_store_empty_symbols(
+        self, sample_python_file: Path
+    ) -> None:
         """Successful parse with zero symbols returns entity_count=0 cleanly."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
@@ -331,7 +331,9 @@ class TestKGExtractorExtractAndStore:
         assert kg.create_entity.await_count == 0
 
     @pytest.mark.asyncio
-    async def test_extract_and_store_parse_failure(self, sample_python_file: Path) -> None:
+    async def test_extract_and_store_parse_failure(
+        self, sample_python_file: Path
+    ) -> None:
         """Failing parse returns a graceful error dict, not raises."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
@@ -394,9 +396,7 @@ class TestKGExtractorExtractAndStore:
         ) -> dict[str, Any]:
             if name == "bad":
                 raise RuntimeError("entity failed")
-            return await original_create(
-                name, entity_type, observations, properties
-            )
+            return await original_create(name, entity_type, observations, properties)
 
         kg.create_entity = AsyncMock(side_effect=selective_create)
 
@@ -418,9 +418,7 @@ class TestKGExtractorExtractAndStore:
         """Passes the ``project`` argument into the entity's properties."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
-        res = _make_parse_result(
-            symbols=[{"name": "f", "kind": "function"}]
-        )
+        res = _make_parse_result(symbols=[{"name": "f", "kind": "function"}])
         parser = _make_mock_parser(res)
         kg = _make_mock_kg()
 
@@ -432,7 +430,6 @@ class TestKGExtractorExtractAndStore:
             await ext.extract_and_store(sample_python_file, project="my-proj")
 
         # Inspect the create_entity call to confirm project was set.
-        kwargs = kg.create_entity.await_args
         args = kg.create_entity.await_args_list[0]
         # extract_and_store calls ``await kg.create_entity(name=..., ...)``
         # which uses keyword args
@@ -462,9 +459,7 @@ class TestKGExtractorExtractAndStore:
             "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
-            result = await ext.extract_and_store(
-                sample_python_file, language="go"
-            )
+            result = await ext.extract_and_store(sample_python_file, language="go")
 
         # detect_language should NOT have been called because language was
         # provided.
@@ -493,9 +488,7 @@ class TestKGExtractorExtractAndStore:
             return_value=kg,
         ):
             # "klingon" is not in SupportedLanguage; should fall back.
-            result = await ext.extract_and_store(
-                sample_python_file, language="klingon"
-            )
+            result = await ext.extract_and_store(sample_python_file, language="klingon")
 
         assert result["entities"] == 0
         assert "error" not in result
@@ -513,8 +506,7 @@ class TestKGExtractorExtractAndStore:
                     "name": "f",
                     "kind": "function",
                     "signature": "def f(x: int) -> int",
-                    "docstring": "Long docstring that we truncate at 200 chars. "
-                    * 10,
+                    "docstring": "Long docstring that we truncate at 200 chars. " * 10,
                 }
             ]
         )
@@ -685,9 +677,7 @@ class TestKGExtractorStoreSymbols:
         ) -> dict[str, Any]:
             if name == "beta":
                 raise RuntimeError("beta failure")
-            return await original_create(
-                name, entity_type, observations, properties
-            )
+            return await original_create(name, entity_type, observations, properties)
 
         kg.create_entity = AsyncMock(side_effect=selective)
         ext = KGExtractor(parser=MagicMock())
@@ -723,9 +713,7 @@ class TestKGExtractorExtractDirectory:
         """Aggregates counts across the directory."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
-        res_with = _make_parse_result(
-            symbols=[{"name": "f", "kind": "function"}]
-        )
+        res_with = _make_parse_result(symbols=[{"name": "f", "kind": "function"}])
 
         parser = _make_mock_parser(res_with)
         kg = _make_mock_kg()
@@ -735,9 +723,7 @@ class TestKGExtractorExtractDirectory:
             "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
-            out = await ext.extract_directory(
-                multi_file_directory, pattern="*.py"
-            )
+            out = await ext.extract_directory(multi_file_directory, pattern="*.py")
 
         # Only .py files are processed; .txt is not.
         assert out["total_files"] == 2
@@ -751,9 +737,7 @@ class TestKGExtractorExtractDirectory:
         """max_files caps the number of files processed."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
-        res_with = _make_parse_result(
-            symbols=[{"name": "f", "kind": "function"}]
-        )
+        res_with = _make_parse_result(symbols=[{"name": "f", "kind": "function"}])
         parser = _make_mock_parser(res_with)
         kg = _make_mock_kg()
 
@@ -769,9 +753,7 @@ class TestKGExtractorExtractDirectory:
         assert out["total_files"] == 1
 
     @pytest.mark.asyncio
-    async def test_extract_directory_records_failures(
-        self, tmp_path: Path
-    ) -> None:
+    async def test_extract_directory_records_failures(self, tmp_path: Path) -> None:
         """A failing parse increments `failed` and records the error."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
@@ -784,21 +766,17 @@ class TestKGExtractorExtractDirectory:
         call_count = {"n": 0}
         from mcp_common.parsing.tree_sitter import SupportedLanguage
 
-        def make_parser():  # noqa: ANN202
+        def make_parser():
             parser = MagicMock()
-            parser.detect_language = MagicMock(
-                return_value=SupportedLanguage.PYTHON
-            )
+            parser.detect_language = MagicMock(return_value=SupportedLanguage.PYTHON)
 
-            async def parse_file(*args: Any, **kwargs: Any) -> "ParseResult":
+            async def parse_file(*args: Any, **kwargs: Any) -> ParseResult:
                 call_count["n"] += 1
                 if call_count["n"] == 1:
                     return _make_parse_result(
                         symbols=[{"name": "f", "kind": "function"}]
                     )
-                return _make_parse_result(
-                    success=False, error="parse failed"
-                )
+                return _make_parse_result(success=False, error="parse failed")
 
             parser.parse_file = parse_file
             return parser
@@ -867,19 +845,19 @@ class TestKGExtractorLogging:
         ) -> dict[str, Any]:
             if name == "bad":
                 raise RuntimeError("nope")
-            return await original_create(
-                name, entity_type, observations, properties
-            )
+            return await original_create(name, entity_type, observations, properties)
 
         kg.create_entity = AsyncMock(side_effect=selective)
 
         ext = KGExtractor(parser=parser)
-        with caplog.at_level(logging.WARNING):
-            with patch(
+        with (
+            caplog.at_level(logging.WARNING),
+            patch(
                 "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
                 return_value=kg,
-            ):
-                await ext.extract_and_store(sample_python_file)
+            ),
+        ):
+            await ext.extract_and_store(sample_python_file)
 
         # Should have logged a warning about the bad symbol.
         assert any(
@@ -897,16 +875,16 @@ class TestKGExtractorLogging:
         parser = _make_mock_parser(res)
 
         ext = KGExtractor(parser=parser)
-        with caplog.at_level(logging.ERROR):
-            with patch(
+        with (
+            caplog.at_level(logging.ERROR),
+            patch(
                 "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
                 side_effect=RuntimeError("kg-dead"),
-            ):
-                await ext.extract_and_store(sample_python_file)
+            ),
+        ):
+            await ext.extract_and_store(sample_python_file)
 
-        assert any(
-            "Failed to store" in record.message for record in caplog.records
-        )
+        assert any("Failed to store" in record.message for record in caplog.records)
 
 
 # =====================================
@@ -919,9 +897,7 @@ class TestKGExtractorStability:
     """Stable extraction behavior for a fixed input."""
 
     @pytest.mark.asyncio
-    async def test_same_input_same_output(
-        self, sample_python_file: Path
-    ) -> None:
+    async def test_same_input_same_output(self, sample_python_file: Path) -> None:
         """Two runs on the same file produce the same entity count."""
         from session_buddy.code_analysis.kg_extractor import KGExtractor
 
@@ -947,3 +923,208 @@ class TestKGExtractorStability:
         ):
             r2 = await ext.extract_and_store(sample_python_file)
         assert r1["entities"] == r2["entities"]
+
+
+# =====================================
+# TestContentKeyedParseCache
+# =====================================
+
+
+@pytest.mark.unit
+class TestContentKeyedParseCache:
+    """A file whose bytes have not changed is not re-parsed.
+
+    The cache key is derived from the file's contents, so an edited
+    file can never hit a stale entry. The graph write is unaffected:
+    entities are stored on every call, hit or miss.
+
+    These tests assert the *parse count* directly rather than inferring
+    it, and they use fresh ``tmp_path`` files so the process-local cache
+    cannot leak between them.
+    """
+
+    @staticmethod
+    def _parse_result() -> ParseResult:
+        return _make_parse_result(
+            symbols=[
+                {"name": "greet", "kind": "function"},
+                {"name": "Calculator", "kind": "class"},
+            ],
+            relationships=[
+                {"from_symbol": "greet", "to_symbol": "Calculator"},
+            ],
+        )
+
+    async def test_unchanged_file_is_parsed_once(
+        self, sample_python_file: Path
+    ) -> None:
+        """Two extractions of an unchanged file perform one parse."""
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            first = await ext.extract_and_store(sample_python_file)
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            second = await ext.extract_and_store(sample_python_file)
+
+        assert parser.parse_file.await_count == 1
+        assert first["entities"] == second["entities"]
+
+    async def test_changed_file_is_reparsed(self, sample_python_file: Path) -> None:
+        """Editing the file invalidates the cached parse."""
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(sample_python_file)
+
+        sample_python_file.write_text(
+            '"""Now different."""\n\n\ndef farewell(name: str) -> str:\n'
+            '    """Return a farewell."""\n    return f"Bye, {name}"\n',
+            encoding="utf-8",
+        )
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(sample_python_file)
+
+        assert parser.parse_file.await_count == 2
+
+    async def test_cache_hit_still_stores_every_symbol(
+        self, sample_python_file: Path
+    ) -> None:
+        """A cache hit still writes every symbol to the graph.
+
+        The parse is cached; the write is not. Skipping the write would
+        leave the graph empty after a clear-and-rebuild cycle while the
+        cache still reported the file as unchanged.
+        """
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+        first_kg = _make_mock_kg()
+        second_kg = _make_mock_kg()
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=first_kg,
+        ):
+            await ext.extract_and_store(sample_python_file)
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=second_kg,
+        ):
+            await ext.extract_and_store(sample_python_file)
+
+        assert first_kg.create_entity.await_count == 2
+        assert second_kg.create_entity.await_count == 2
+        assert second_kg.create_relation.await_count == 1
+
+    async def test_same_content_at_another_path_is_parsed_separately(
+        self, tmp_path: Path
+    ) -> None:
+        """The path is part of the key, not just the content.
+
+        A parse result carries the path it was produced from, so
+        identical bytes at two paths are two entries.
+        """
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        code = "def shared():\n    return 1\n"
+        first_path = tmp_path / "first.py"
+        second_path = tmp_path / "second.py"
+        first_path.write_text(code, encoding="utf-8")
+        second_path.write_text(code, encoding="utf-8")
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(first_path)
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(second_path)
+
+        assert parser.parse_file.await_count == 2
+
+    async def test_directory_extraction_reuses_parses_across_runs(
+        self, multi_file_directory: Path
+    ) -> None:
+        """Re-indexing an unchanged tree parses each file once, not twice.
+
+        This is the case the cache exists for: the directory walk calls
+        ``extract_and_store`` per file, so it inherits the cache without
+        knowing about it.
+        """
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            first = await ext.extract_directory(multi_file_directory)
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            second = await ext.extract_directory(multi_file_directory)
+
+        # The fixture holds two Python files; two runs means two parses.
+        assert first["total_files"] == 2
+        assert parser.parse_file.await_count == 2
+        assert first["total_entities"] == second["total_entities"]
+
+    async def test_language_override_does_not_share_a_parse(
+        self, sample_python_file: Path
+    ) -> None:
+        """The language is part of the key.
+
+        An explicit language override can disagree with what auto
+        detection would choose for the same bytes, and the two parses
+        are not interchangeable.
+        """
+        from mcp_common.parsing.tree_sitter import SupportedLanguage
+
+        from session_buddy.code_analysis.kg_extractor import KGExtractor
+
+        parser = _make_mock_parser(self._parse_result())
+        ext = KGExtractor(parser=parser)
+
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(sample_python_file)
+        with patch(
+            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            return_value=_make_mock_kg(),
+        ):
+            await ext.extract_and_store(
+                sample_python_file, language=SupportedLanguage.UNKNOWN.value
+            )
+
+        assert parser.parse_file.await_count == 2

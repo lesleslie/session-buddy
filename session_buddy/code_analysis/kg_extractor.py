@@ -11,6 +11,8 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from session_buddy.code_analysis import parse_cache
+
 if TYPE_CHECKING:
     from mcp_common.parsing.tree_sitter import ParseResult, TreeSitterParser
 
@@ -106,8 +108,22 @@ class KGExtractor:
         if lang != SupportedLanguage.UNKNOWN:
             grammar_available = self._ensure_grammar_loaded(lang.value)
 
-        # Parse the file
-        result = await parser.parse_file(file_path, language=lang)
+        # Parse the file, reusing a cached parse when the file's bytes and
+        # language are unchanged. The cache key is derived from the content,
+        # so an edited file can never hit a stale entry. The knowledge-graph
+        # write below always runs, so a cache hit cannot leave the graph
+        # missing an entity.
+        digest = parse_cache.content_digest(file_path)
+        key = parse_cache.cache_key(file_path, digest, lang.value) if digest else None
+        cached = parse_cache.get(key) if key is not None else None
+        if cached is not None:
+            result = cached
+            cached_parse = True
+        else:
+            result = await parser.parse_file(file_path, language=lang)
+            cached_parse = False
+            if key is not None and result.success:
+                parse_cache.put(key, result)
 
         # Fall back to the stdlib ``ast`` module when tree-sitter cannot parse
         # the source — e.g. the per-language grammar package (``tree_sitter_python``)
@@ -137,6 +153,7 @@ class KGExtractor:
                 "relationships": 0,
                 "error": result.error,
                 "file_path": str(file_path),
+                "cached_parse": cached_parse,
             }
 
         # Store in knowledge graph
@@ -159,6 +176,7 @@ class KGExtractor:
                 "file_path": str(file_path),
                 "language": result.language.value,
                 "symbols": len(result.symbols),
+                "cached_parse": cached_parse,
             }
 
         except Exception as e:
@@ -168,6 +186,7 @@ class KGExtractor:
                 "relationships": 0,
                 "error": str(e),
                 "file_path": str(file_path),
+                "cached_parse": cached_parse,
             }
 
     async def _store_symbols(
@@ -398,6 +417,7 @@ class KGExtractor:
             "language": "python",
             "symbols": stored,
             "parser": "ast_fallback",
+            "cached_parse": False,
         }
 
     def _ast_node_to_symbol(
