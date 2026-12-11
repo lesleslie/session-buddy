@@ -59,17 +59,23 @@ python -c "from session_buddy.reflection import ReflectionDatabase; print('✅ M
 
 ```bash
 # Complete development setup
-uv sync --group dev && pytest -m "not slow" && crackerjack lint
+uv sync --group dev && pytest -m "not slow" && python -m crackerjack run -f
 ```
 
 ### Code Quality
 
 ```bash
-crackerjack lint          # Lint and format code
-crackerjack typecheck     # Run type checking
-crackerjack security      # Security scanning
-crackerjack complexity    # Code complexity analysis
-crackerjack analyze       # Full quality analysis
+# Quality checks only (fast + comprehensive hooks)
+python -m crackerjack run
+
+# Quality checks plus the test suite
+python -m crackerjack run -t
+
+# Fast hooks only
+python -m crackerjack run -f
+
+# Comprehensive hooks only
+python -m crackerjack run -c
 ```
 
 ### Testing
@@ -90,17 +96,13 @@ pytest --cov=session_buddy --cov-fail-under=41        # Enforce the 41% floor
 
 ```bash
 # Pre-commit workflow
-uv sync --group dev && crackerjack lint && pytest -m "not slow" && crackerjack typecheck
+uv sync --group dev && python -m crackerjack run && pytest -m "not slow"
 
 # Full quality gate (before PR)
-pytest --cov=session_buddy --cov-fail-under=85 && crackerjack security && crackerjack complexity
+pytest --cov=session_buddy --cov-fail-under=41 && python -m crackerjack run
 ```
 
 ## Architecture Overview
-
-> **Note:** This section was removed during the 2026-08-12 audit because the
-> "Recent Changes (January 2025)" header was 19 months stale. See `CHANGELOG.md`
-> for the authoritative change log, and the `### Phase 2 Architecture Refactoring (February 2026)` section below for the current architecture summary.
 
 ### Oneiric Adapter Migration (COMPLETE)
 
@@ -120,16 +122,9 @@ async def create_entity(self, name: str, ...) -> dict:
 **Benefits**: Native DuckDB, improved connection pooling, better testability, zero breaking changes
 **Details**: `docs/migrations/ONEIRIC_MIGRATION_PLAN.md`
 
-### Phase 2 Architecture Refactoring (February 2026)
+### Layer Separation and Dependency Injection
 
-**Key Achievements**:
-
-- Zero circular dependencies between core and MCP layers
-- Core layer has ZERO MCP imports (verified programmatically)
-- 908 lines of code reduction through deprecated code removal
-- 18/18 architecture validation checks passed
-
-**Details**: `docs/PHASE3_README.md`, `docs/PHASE3_ARCHITECTURE.md`, `docs/PHASE2_3_SINGLETON_CLEANUP_PLAN.md`
+**Details**: `docs/PHASE3_README.md`, `docs/PHASE3_ARCHITECTURE.md`
 
 #### Layer Separation
 
@@ -171,9 +166,9 @@ reset()
 **Registration Order** (critical):
 
 1. SessionPaths → 2. SessionLogger → 3. SessionPermissionsManager →
-2. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
-3. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
-4. SessionLifecycleManager → 7. HooksManager
+4. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
+5. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
+6. SessionLifecycleManager → 7. HooksManager
 
 **Usage Patterns**:
 
@@ -221,7 +216,7 @@ class DefaultQualityScorer(QualityScorer):
 
 #### Reflection System Modularization
 
-**Before**: `reflection_tools.py` (90 lines) - Compatibility wrapper around modular structure
+**Before**: `reflection_tools.py` - Compatibility wrapper around modular structure
 **After**: Modular structure under `session_buddy/reflection/`
 
 ```
@@ -232,7 +227,7 @@ session_buddy/reflection/
 |-- schema.py - Database structure
 |-- search.py - Semantic/text search
 |-- storage.py - CRUD operations
-reflection_tools.py (90 lines) - Compatibility wrapper
+reflection_tools.py - Compatibility wrapper
 ```
 
 **Benefits**: Clear separation, better testability, 100% backward compatibility
@@ -246,9 +241,9 @@ reflection_tools.py (90 lines) - Compatibility wrapper
 
 ### Core Components
 
-**server.py** (~336 lines): Thin entrypoint that re-exports the FastMCP instance from `server_optimized.py` and runs `python -m session_buddy.server`. Bulk of the MCP wiring lives in `server_optimized.py` (761 lines) and `session_buddy/mcp/server.py` (~300 lines, profile-driven registrations). Verified via `wc -l session_buddy/server.py session_buddy/server_optimized.py` on 2026-08-19.
+**server.py** (~336 lines): Thin entrypoint that re-exports the FastMCP instance from `server_optimized.py` and runs `python -m session_buddy.server`. Bulk of the MCP wiring lives in `server_optimized.py`; profile-driven registrations live in `session_buddy/mcp/tools/profiles.py`.
 
-**reflection_tools.py**: DuckDB database with FLOAT[384] vector embeddings, local ONNX model (all-MiniLM-L6-v2), async architecture with executor threads, text search fallback
+**reflection_tools.py**: DuckDB database with FLOAT[768] vector embeddings from the HTTP provider chain in `session_buddy/reflection/embeddings.py`, async architecture with executor threads, text search fallback
 
 **crackerjack_integration.py**: Real-time parsing of Crackerjack output, quality metrics aggregation, test result analysis, command history learning
 
@@ -295,13 +290,13 @@ async def bad_embedding(text: str) -> np.ndarray:
 
 #### 2. Graceful Degradation
 
-- Optional dependencies fall back gracefully (ONNX → text search)
+- Optional dependencies fall back gracefully (embedding provider chain → text search)
 - Memory constraints trigger automatic chunking/compression
 - Error recovery continues despite component failures
 
 #### 3. Local-First Privacy
 
-- No external APIs (embeddings generated locally via ONNX)
+- Embeddings come from the configured HTTP provider chain; the width is pinned by `session_buddy/memory/embedding_dim.py`
 - Local DuckDB storage in `~/.claude/`
 - Zero network dependencies for core features
 - Complete user data control
@@ -346,7 +341,7 @@ ORDER BY similarity DESC, timestamp DESC
 LIMIT 20;
 ```
 
-- FLOAT[384] vectors, cosine similarity, hybrid semantic + temporal ranking
+- FLOAT[768] vectors, cosine similarity, hybrid semantic + temporal ranking
 
 ### Session Management Workflow
 
@@ -377,7 +372,7 @@ LIMIT 20;
 CREATE TABLE conversations (
     id TEXT PRIMARY KEY,
     content TEXT,
-    embedding FLOAT[384],  -- all-MiniLM-L6-v2
+    embedding FLOAT[768],  -- session_buddy.memory.embedding_dim.DEFAULT_EMBEDDING_DIM
     project TEXT,
     timestamp TIMESTAMP
 );
@@ -385,12 +380,12 @@ CREATE TABLE conversations (
 CREATE TABLE reflections (
     id TEXT PRIMARY KEY,
     content TEXT,
-    embedding FLOAT[384],
+    embedding FLOAT[768],
     tags TEXT[]
 );
 ```
 
-**Vector Search**: HTTP embedding via llama-server (preferred) or Ollama with graceful degradation; 384-dim vectors from all-MiniLM-L6-v2 or nomic-embed-text
+**Vector Search**: HTTP embedding via the provider chain in `session_buddy/reflection/embeddings.py` (dedicated llama-embed server → OpenAI/Bifrost → Ollama → chat llama-server), admitting only a leg whose width equals `DEFAULT_EMBEDDING_DIM`; text search when no leg qualifies
 
 **Multi-Project**: `ProjectGroup`/`ProjectDependency` tables, cross-project search with dependency-aware ranking, typed relationships (continuation/reference/related)
 
@@ -415,7 +410,7 @@ Uses global `~/.claude/.mcp.json` (recommended). Project-level `.mcp.json` remov
 
 ### Bodai Baseline MCP Surface
 
-Session-Buddy conforms to the Bodai core MCP baseline — see `mahavishnu/.claude/decisions/mcp-backend-wiring-discipline.md` (lives in the mahavishnu repo, applies Bodai-wide):
+Session-Buddy conforms to the Bodai core MCP baseline — see `mahavishnu/docs/decisions/mcp-backend-wiring-discipline.md` (lives in the mahavishnu repo, applies Bodai-wide):
 
 - `discover_tools(query)` — list registered tools, optionally filtered by name substring
 - `get_liveness()` — `{status, service, version, uptime_seconds}` envelope
@@ -451,7 +446,7 @@ storage:
     region: "${S3_REGION:us-east-1}"
 ```
 
-**Benefits**: Multi-cloud support, environment variable support, native DuckDB, better connection pooling, 91% code reduction, 100% backward compatibility
+**Benefits**: Multi-cloud support, environment variable support, native DuckDB, better connection pooling
 
 **Migration**: `docs/migrations/ONEIRIC_MIGRATION_PLAN.md`
 
@@ -459,8 +454,8 @@ storage:
 
 ### Dependencies
 
-- **Core**: `fastmcp>=2`, `duckdb>=0.9`, `pydantic>=2.0`, `tiktoken>=0.5`, `crackerjack`
-- **Embeddings**: `onnxruntime>=1.15`, `transformers>=4.21` (graceful fallback to text search)
+- **Core**: `fastmcp>=4.0.0,<5`, `duckdb>=1.5.3`, `pydantic>=2.13.4`, `crackerjack>=0.89.2`
+- **Optional**: `tiktoken>=0.7.0` (the `llm` group) for token counting
 - **Dev**: `pytest>=7`, `pytest-asyncio>=0.21`, `hypothesis>=6.70`, `coverage>=7`
 - Isolated virtual environment prevents conflicts
 
@@ -482,7 +477,7 @@ storage:
 
 Tools are gated by the `SESSION_BUDDY_TOOL_PROFILE` environment variable:
 
-- `full` (default): All ~35 register fns from `REGISTRATION_MAP`
+- `full` (default): Every register fn in `REGISTRATION_MAP` (`session_buddy/mcp/tools/profiles.py`)
 - `standard`: Session lifecycle + search + hooks + conversation + extraction + knowledge_graph + cache + intent + crackerjack + monitoring + access_log + channel_session_state + channel_tracking + cross_repo_work (~15 tools)
 - `minimal`: Session lifecycle + search + hooks (~3 tools)
 
@@ -502,14 +497,13 @@ recovery history): see
 
 ### Advanced Categories
 
-- **Crackerjack integration**: `crackerjack_integration.py` parses real-time Crackerjack output but no Crackerjack-specific MCP tools ship in the default profile.
+- **Crackerjack integration**: `crackerjack_integration.py` parses real-time Crackerjack output; the `register_crackerjack_tools` group ships in the default profile.
 - **LLM Management** (6): `list_llm_providers`, `test_llm_providers`, `generate_with_llm`, `chat_with_llm`, `configure_llm_provider`, `sync_claude_qwen_config`
-- **Git Worktree** (3): Available via `session_buddy.mcp.server` when `SESSION_BUDDY_TOOL_PROFILE=full`; not in the default profile.
+- **Git Worktree** (3): Registered by `register_worktree_tools` in the default profile.
 
-> **Note:** Six additional tool categories (Serverless, Team, Multi-Project,
-> App Monitoring, Interruption Management, Natural Scheduling) are documented
-> as available but their `register_*` functions are not wired into
-> `server_optimized.py:301-318`. See
+> **Note:** Two tool categories (App Monitoring, Interruption Management) are
+> documented as available but have no `register_*` function in
+> `session_buddy/mcp/tools/profiles.py`. See
 > [docs/feature-tracking/TOOL_REGISTRATION_GAPS.md](./docs/feature-tracking/TOOL_REGISTRATION_GAPS.md)
 > for the gap analysis and follow-up plan.
 
@@ -526,8 +520,8 @@ Session-Buddy uses MiniMax as the primary cloud LLM provider:
 
 `http://localhost:11434`)
 
-- **Default model (ecosystem-wide)**: `MiniMax-M3` (general), `MiniMax-M3-highspeed` (quick/background tasks) — see `settings/session-buddy.yaml:5`.
-- **Local override (this repo)**: `MiniMax-M2.7` — `settings/session-buddy.yaml:16` pins the older model for backward compatibility. Align with the ecosystem default by changing `minimax_default_model` in `settings/session-buddy.yaml`.
+- **Default model (ecosystem-wide)**: `MiniMax-M3` (general), `MiniMax-M3-highspeed` (quick/background tasks).
+- **Local override (this repo)**: `MiniMax-M2.7` — `minimax_default_model` in `settings/session-buddy.yaml` pins the older model for backward compatibility. Align with the ecosystem default by changing that key.
 - **Provider chain**: `minimax -> ollama`
 
 **Configuration** (in `settings/session-buddy.yaml` or environment variables):
@@ -559,9 +553,9 @@ Session Buddy uses Crackerjack for linting, type checks, security, and test exec
 Recommended workflow:
 
 ```bash
-crackerjack lint
+python -m crackerjack run
 pytest -m "not slow"
-pytest --cov=session_buddy --cov-fail-under=85
+pytest --cov=session_buddy --cov-fail-under=41
 ```
 
 ### Extending the System
@@ -611,7 +605,7 @@ Every registered tool must have a working data feed exposing
 End-to-end smoke tests in CI must spin up the server and assert non-empty
 responses per tool. Monthly Bodai-wide audit cadence.
 
-Canonical rule: `.claude/decisions/mcp-backend-wiring-discipline.md`
+Canonical rule: `docs/decisions/mcp-backend-wiring-discipline.md` in the mahavishnu repo
 (lives in the mahavishnu repo and is cross-referenced for the ecosystem).
 
 When adding any new MCP tool to this repo:
@@ -627,15 +621,14 @@ The `agent-merge-on-end.py` SessionEnd hook (`.claude/hooks/agent-merge-on-end.p
 runs on every Claude session end. When the active worktree is on a feature
 branch and the merge workflow contract is satisfied, the hook squashes the
 branch into local `main` and clears the worktree. The orchestration module
-(`mahavishnu.core.merge_to_main`) and the `/merge-to-main` slash command
+(`mahavishnu.core.merge_to_main`) and the `mahavishnu_merge_to_main` MCP tool
 live in the mahavishnu repo. See
-`docs/specs/2026-10-03-agent-reviewed-trunk-based-dev.md` for the full
-contract and `.claude/decisions/2026-10-03-trunk-based-agent-review.md`
-for the rationale.
+`docs/decisions/2026-10-03-trunk-based-agent-review.md` in the mahavishnu
+repo for the full contract and the rationale.
 
 **Push governance:** This repo retains user-controlled push. `git push origin main`
 is governed by the user; see
-`/Users/les/Projects/mahavishnu/.claude/decisions/2026-10-03-mainautopush.md`
+`/Users/les/Projects/mahavishnu/docs/decisions/2026-10-03-mainautopush.md`
 for the auto-push pattern that mahavishnu adopted (mahavishnu is the only
 Bodai repo with auto-push; this repo does not). Until the user replicates
 the decision locally, no `git push` is to be performed by automation.

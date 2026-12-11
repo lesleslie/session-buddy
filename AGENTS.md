@@ -11,7 +11,7 @@
 
 - `uv sync --group dev` installs reproducible runtime and development dependencies.
 - `uv run session-buddy start` boots the MCP server locally; `uv run session-buddy status` confirms port 8678.
-- `uv run pre-commit run --all-files` executes Ruff, Pyright, Bandit, Complexipy, and related quality gates while applying safe fixes.
+- `uv run python -m crackerjack run` executes Ruff, Pyright, Bandit, Complexipy, and related quality gates while applying safe fixes.
 - Use Crackerjack as the canonical repo-wide quality and CI/CD gate when validating larger changes or matching CI locally.
 - `uv run pytest --cov=session_buddy --cov-report=term-missing` runs the suite with coverage; append `--maxfail=1` during rapid iteration.
 
