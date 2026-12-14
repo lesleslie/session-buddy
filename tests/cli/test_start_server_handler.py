@@ -19,6 +19,7 @@ contract:
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -163,6 +164,53 @@ def test_start_server_handler_passes_secrets_path(
     assert str(secrets_path).endswith(".config/secrets.env")
 
 
+@pytest.mark.parametrize(
+    ("headers", "expected_status"),
+    [
+        pytest.param({}, 200, id="native-client"),
+        pytest.param({"Host": "untrusted.invalid:8678"}, 421, id="untrusted-host"),
+        pytest.param(
+            {"Origin": "http://untrusted.invalid"}, 403, id="untrusted-origin"
+        ),
+    ],
+)
+def test_default_http_start_validates_host_and_origin(
+    monkeypatch: pytest.MonkeyPatch, headers: dict[str, str], expected_status: int
+) -> None:
+    """Check the actual HTTP app built by the CLI without opening a listener."""
+    import fastmcp
+    from httpx2 import ASGITransport, AsyncClient
+    from uvicorn import Server
+
+    from session_buddy.cli.base import start_server_handler
+    from session_buddy.server_optimized import mcp
+
+    for name in (
+        "http_host_origin_protection",
+        "http_allowed_hosts",
+        "http_allowed_origins",
+    ):
+        default = type(fastmcp.settings).model_fields[name].default
+        monkeypatch.setattr(fastmcp.settings, name, default)
+
+    async def check_app(uvicorn_server: Server) -> None:
+        async with AsyncClient(
+            transport=ASGITransport(app=uvicorn_server.config.app),
+            base_url="http://127.0.0.1:8678",
+        ) as client:
+            response = await client.get("/healthz", headers=headers)
+        assert response.status_code == expected_status
+
+    with (
+        patch("session_buddy.cli.base._port_holder", return_value=None),
+        patch("session_buddy.mcp.oneiric_runtime.report_runtime_to_oneiric"),
+        patch("mcp_common.server.launcher.load_secrets", return_value={}),
+        patch.object(mcp, "_lifespan_manager", return_value=nullcontext()),
+    ):
+        monkeypatch.setattr(Server, "serve", check_app)
+        start_server_handler()
+
+
 # ---------------------------------------------------------------------------
 # Health body shape — REQ-005 patch-not-register
 # ---------------------------------------------------------------------------
@@ -195,6 +243,4 @@ def test_health_handler_emits_launcher_field() -> None:
         response = asyncio.run(health_check(request))
 
     body = json.loads(response.body)
-    assert body["launcher"] == (
-        f"mcp_common.server.launcher@{mcp_common.__version__}"
-    )
+    assert body["launcher"] == (f"mcp_common.server.launcher@{mcp_common.__version__}")
