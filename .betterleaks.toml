@@ -4,7 +4,10 @@
 
 title = "Session Buddy Betterleaks Configuration"
 
-[allowlist]
+[extend]
+useDefault = true
+
+[[allowlists]]
 description = "Global allowlist for false positives"
 paths = [
     # Documentation and example code containing sample secrets
@@ -28,6 +31,7 @@ paths = [
     '''__pycache__/''',
     '''build/''',
     '''dist/''',
+    '''htmlcov/''',
     '''\.venv/''',
 
     # Local cache directories (crackerjack, hypothesis, etc.)
@@ -40,8 +44,8 @@ paths = [
     # Archive directory
     '''archive/''',
 
-    # Log files
-    '''\.crackerjack/logs/''',
+    # Crackerjack logs, test results, and dependency caches
+    '''\.crackerjack/''',
 ]
 
 # Allow specific regex patterns that are known false positives in

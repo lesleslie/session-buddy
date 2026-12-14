@@ -410,7 +410,7 @@ async def test_security_helpers_and_trust_recommendations(
     project = tmp_path / "secure"
     project.mkdir()
     (project / ".gitignore").write_text("*.pyc\n")
-    (project / "secrets.py").write_text("password = 'abc123'\n")
+    (project / "secrets.py").write_text("password = 'abc123'\n")  # betterleaks:allow
     (project / "pyrightconfig.json").write_text("{}")
 
     monkeypatch.setattr(

@@ -102,7 +102,7 @@ class TestDataEncryptionInit:
         assert e.cipher is not None
 
     def test_init_with_password_derives_cipher(self) -> None:
-        e = DataEncryption(password="correct horse battery staple")
+        e = DataEncryption(password="correct horse battery staple")  # betterleaks:allow
         assert e.cipher is not None
 
     def test_init_with_env_var(self, fernet_key: str, reset_singleton: None) -> None:
@@ -245,7 +245,7 @@ class TestPasswordDerivedKeys:
         assert isinstance(result, Fernet)
 
     def test_encrypt_decrypt_with_password_instance(self) -> None:
-        e = DataEncryption(password="user-password")
+        e = DataEncryption(password="user-password")  # betterleaks:allow
         token = e.encrypt("round trip")
         assert e.decrypt(token) == "round trip"
 

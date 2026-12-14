@@ -116,7 +116,7 @@ def test_environment_sanitization():
     test_vars = {
         "API_KEY": "sk-abc123",
         "SECRET_TOKEN": "secret123",
-        "DB_PASSWORD": "dbpass",
+        "DB_PASSWORD": "dbpass",  # betterleaks:allow — synthetic test fixture
         "AUTH_COOKIE": "session=xyz",
         "PRIVATE_KEY": "-----BEGIN KEY-----",
         "SAFE_VAR": "This should remain",

@@ -9,6 +9,32 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.39.3] - 2026-12-14
+
+### Added
+
+- code-analysis: Cache tree-sitter parses by file content
+- quality-scoring: Measure the session-end score instead of guessing it
+
+### Changed
+
+- Feat/session-start-banner -> main
+- Fix/loopback-http-default -> main
+
+### Fixed
+
+- cache: Invalidation must not rebuild a key it cannot match
+- Drop the cbo.enabled key pyscn no longer reads
+- memory: A poisoned WAL must not take the server down with it
+- quality-probes: A scan target cannot smuggle a flag into a tool
+- quality-scoring: Report what was measured, not what was missing
+- The SessionEnd hook merges but does not push
+
+### Documentation
+
+- Correct stale Claude Code configuration found by prompt audit
+- Correct what the Crackerjack hooks run
+
 ## [0.39.2] - 2026-11-29
 
 ### Changed

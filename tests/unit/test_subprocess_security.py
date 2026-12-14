@@ -30,7 +30,8 @@ class TestGetSafeEnvironment:
 
     def test_removes_password_variables(self) -> None:
         """Test that PASSWORD variables are removed."""
-        with patch.dict(os.environ, {"PASSWORD": "secret123", "OTHER": "value"}):
+        values = {"PASSWORD": "secret123", "OTHER": "value"}  # betterleaks:allow
+        with patch.dict(os.environ, values):
             env = _get_safe_environment()
             assert "PASSWORD" not in env
             assert "OTHER" in env
@@ -121,7 +122,8 @@ class TestGetSafeEnvironment:
 
     def test_case_insensitive_filtering(self) -> None:
         """Test that filtering is case-insensitive."""
-        with patch.dict(os.environ, {"password": "secret", "OTHER": "value"}):
+        values = {"password": "secret", "OTHER": "value"}  # betterleaks:allow
+        with patch.dict(os.environ, values):
             env = _get_safe_environment()
             assert "password" not in env
             assert "OTHER" in env
@@ -132,7 +134,7 @@ class TestGetSafeEnvironment:
             "DATABASE_URL": "postgres://secret",
             "API_TOKEN": "token123",
             "SECRET_KEY": "secret123",
-            "PASSWORD": "pass123",
+            "PASSWORD": "pass123",  # betterleaks:allow — synthetic test fixture
         }
         safe_var = {"SAFE_VAR": "value"}
         with patch.dict(os.environ, {**sensitive_vars, **safe_var}):
@@ -300,7 +302,8 @@ class TestSafeSubprocessRunSafe:
 
     def test_run_safe_uses_safe_environment(self) -> None:
         """Test that run_safe uses sanitized environment."""
-        with patch.dict(os.environ, {"PASSWORD": "secret", "PATH": "/usr/bin"}):
+        values = {"PASSWORD": "secret", "PATH": "/usr/bin"}  # betterleaks:allow
+        with patch.dict(os.environ, values):
             with patch("subprocess.run") as mock_run:
                 mock_run.return_value.returncode = 0
                 try:

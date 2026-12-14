@@ -188,9 +188,9 @@ def test_environment_sanitization_removes_common_secrets(
     # Set various secret patterns
     secrets = {
         "API_KEY": "secret_key",
-        "PASSWORD": "my_password",
+        "PASSWORD": "my_password",  # betterleaks:allow — synthetic test fixture
         "SECRET_TOKEN": "token123",
-        "DATABASE_URL": "postgresql://user:pass@localhost/db",
+        "DATABASE_URL": "postgresql://user:pass@localhost/db",  # betterleaks:allow
         "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
         "GITHUB_TOKEN": "ghp_example_token",
         "SESSION_COOKIE": "session_data",

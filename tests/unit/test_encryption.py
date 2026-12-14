@@ -51,7 +51,7 @@ class TestDataEncryption:
         assert enc.cipher is not None
 
     def test_initialization_with_password(self) -> None:
-        enc = DataEncryption(password="test_password")
+        enc = DataEncryption(password="test_password")  # betterleaks:allow
         assert enc.cipher is not None
 
     def test_initialization_without_key_raises_error(self) -> None:

@@ -777,7 +777,7 @@ session-buddy start --mode=lite
 ```bash
 export SESSION_BUDDY_AUTH_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export SESSION_BUDDY_AUTH_ENABLED=true
-export SESSION_BUDDY_DB_PASSWORD="secure-password"
+export SESSION_BUDDY_DB_PASSWORD="${POSTGRES_PASSWORD:?Load the database password first}"
 
 session-buddy start --mode=standard --mcp --analytics
 ```

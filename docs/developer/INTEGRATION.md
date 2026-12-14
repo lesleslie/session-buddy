@@ -985,7 +985,7 @@ services:
       - SESSION_BUDDY_DATA_DIR=/data
       - SESSION_BUDDY_LOG_LEVEL=INFO
       - REDIS_URL=redis://redis:6379
-      - POSTGRES_URL=postgresql://user:pass@postgres:5432/sessionmgmt
+      - POSTGRES_URL=${POSTGRES_URL:?Set the database connection URL}
     volumes:
       - session_data:/data
       - ./logs:/logs
@@ -1007,7 +1007,7 @@ services:
     environment:
       - POSTGRES_DB=sessionmgmt
       - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=pass
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set the database password}
     ports:
       - "5432:5432"
     volumes:
@@ -1028,7 +1028,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set the Grafana admin password}
     volumes:
       - grafana_data:/var/lib/grafana
     restart: unless-stopped

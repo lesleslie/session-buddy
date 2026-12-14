@@ -1,6 +1,6 @@
 # Plan Index
 
-_Regenerated 2026-11-29 by `crackerjack.tools.plan_index_sync` (phase)._
+_Regenerated 2026-12-14 by `crackerjack.tools.plan_index_sync` (phase)._
 
 ### Docs: adr
 
@@ -20,6 +20,7 @@ _Regenerated 2026-11-29 by `crackerjack.tools.plan_index_sync` (phase)._
 | [`docs/plans/2026-11-06-fleet-embedding-width-768.md`](2026-11-06-fleet-embedding-width-768.md) | 2026-11-06 | `draft` | `implementation` | `embeddings` | Fleet Embedding Width 768 Implementation Plan |
 | [`docs/plans/2026-11-07-task-metadata-single-store.md`](2026-11-07-task-metadata-single-store.md) | 2026-11-07 | `active` | `implementation` | `memory-architecture` | Task Metadata Single-Store Implementation Plan |
 | [`docs/plans/2026-11-16-session-buddy-test-drift-audit.md`](2026-11-16-session-buddy-test-drift-audit.md) | 2026-11-16 | `draft` | `implementation` | `testing-infrastructure` | Session-Buddy Test Drift Audit |
+| [`docs/plans/2026-11-30-content-keyed-kg-parse-cache.md`](2026-11-30-content-keyed-kg-parse-cache.md) | 2026-11-30 | `active` | `implementation` | `code-analysis` | Content-Keyed Parse Cache for the Code Knowledge Graph |
 
 ### Docs: specs
 
@@ -52,8 +53,8 @@ _Regenerated 2026-11-29 by `crackerjack.tools.plan_index_sync` (phase)._
 | Role \\ Lifecycle | draft | active | partial | shipped | complete | Total |
 |---|---|---|---|---|---|---|
 | `canonical` | 4 | 5 | · | · | · | **9** |
-| `implementation` | 3 | 3 | · | 2 | 1 | **9** |
+| `implementation` | 3 | 4 | · | 2 | 1 | **10** |
 | `umbrella` | · | · | · | · | · | **0** |
 | `historical` | · | · | · | · | · | **0** |
 | `superseded` | · | · | · | · | · | **0** |
-| **Total** | **7** | **8** | **·** | **2** | **1** | **18** |
+| **Total** | **7** | **9** | **·** | **2** | **1** | **19** |

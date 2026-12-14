@@ -166,9 +166,9 @@ reset()
 **Registration Order** (critical):
 
 1. SessionPaths → 2. SessionLogger → 3. SessionPermissionsManager →
-4. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
-5. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
-6. SessionLifecycleManager → 7. HooksManager
+2. QualityScorer (MCPQualityScorer/DefaultQualityScorer) →
+3. CodeFormatter (MCPCodeFormatter/DefaultCodeFormatter) →
+4. SessionLifecycleManager → 7. HooksManager
 
 **Usage Patterns**:
 

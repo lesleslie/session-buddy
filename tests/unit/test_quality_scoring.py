@@ -831,7 +831,7 @@ def test_run_security_checks_present(monkeypatch, tmp_path) -> None:
 def test_check_security_hygiene_full_deductions(tmp_path) -> None:
     """Missing .gitignore (-1) + one hardcoded password (-2) -> score 2."""
     # py_file with a password pattern triggers the -2 deduction.
-    (tmp_path / "leaky.py").write_text('password = "secret123"\n')
+    (tmp_path / "leaky.py").write_text('password = "secret123"\n')  # betterleaks:allow
     # No .gitignore -> -1
     # One hardcoded secret match -> -2
     # 5 - 1 - 2 = 2

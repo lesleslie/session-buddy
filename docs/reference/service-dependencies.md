@@ -452,7 +452,8 @@ pg_isready
 psql -h localhost -U session_buddy -d session_buddy
 
 # Test SSL connection
-psql "postgres://session_buddy:password@localhost:5432/session_buddy?sslmode=verify-full"
+# Enter the password at the prompt or configure a password file.
+psql "postgres://session_buddy@localhost:5432/session_buddy?sslmode=verify-full"
 
 # Fall back to SQLite if PostgreSQL unavailable
 uv run session-buddy server start

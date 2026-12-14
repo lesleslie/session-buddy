@@ -124,7 +124,7 @@ def compute_cache_key(
     """
     scope = compute_cache_scope(query, project)
     kind = str(kwargs.pop("kind", "")).replace(":", "_")
-    variant = json.dumps({"limit": limit, **kwargs}, sort_keys=True, default=str)
+    variant = json.dumps({"limit": limit} | kwargs, sort_keys=True, default=str)
     variant_token = hashlib.sha256(variant.encode()).hexdigest()
     return f"{scope}{kind}:{variant_token}"
 
