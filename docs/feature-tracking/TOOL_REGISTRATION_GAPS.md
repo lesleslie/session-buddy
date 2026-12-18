@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: active
 role: canonical
 date: 2026-08-12
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: feature-tracking
 ---
@@ -32,7 +30,7 @@ This file tracks the genuine gaps (Multi-Project, Natural Scheduling).
 
 ## Affected Categories (corrected 2026-09-09)
 
-| Category | register_* function | Status (corrected) |
+| Category | register\_\* function | Status (corrected) |
 |---|---|---|
 | Serverless | `register_serverless_tools` | implemented; in REGISTRATION_MAP; ships at FULL profile |
 | Team | `register_team_tools` | implemented; in REGISTRATION_MAP; ships at FULL profile |

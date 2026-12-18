@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: architecture
 ---
+
 # Dead Code Detection Tools Comparison
 
 **Date**: 2025-02-05
@@ -41,12 +40,12 @@ We compared three dead code detection tools on the session-buddy codebase with s
      - `shutdown_manager.py` (1 issue)
      - `app_monitor.py` (1 issue)
 
-1. **Unused imports** (2 issues)
+2. **Unused imports** (2 issues)
 
    - `runtime_checkable` in `reflection/storage.py`
    - `List` in `sync.py` (likely using lowercase `list` from Python 3.9+)
 
-1. **Unused function parameters** (3 issues)
+3. **Unused function parameters** (3 issues)
 
    - `max_age_hours` in `token_optimizer.py:589`
    - `recursive` in `app_monitor.py:44`
@@ -273,14 +272,14 @@ except Exception:  # ✅ Use _ if not needed
 **For session-buddy, we recommend**:
 
 1. **Keep Vulture** for daily development (already configured ✅)
-1. **Add deadcode** to crackerjack workflow for automated cleanup
-1. **Use Skylos** monthly via crackerjack for comprehensive security + quality analysis
+2. **Add deadcode** to crackerjack workflow for automated cleanup
+3. **Use Skylos** monthly via crackerjack for comprehensive security + quality analysis
 
 **Next Steps**:
 
 1. Fix the 22 issues vulture found (quick wins)
-1. Run deadcode with `--fix --dry-run` to see if auto-cleanup is safe
-1. Schedule monthly Skylos analysis for security review
+2. Run deadcode with `--fix --dry-run` to see if auto-cleanup is safe
+3. Schedule monthly Skylos analysis for security review
 
 ## Files Generated
 

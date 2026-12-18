@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: auth
 ---
@@ -184,13 +182,13 @@ ______________________________________________________________________
    - Edge case coverage
    - Error condition testing
 
-1. **Integration Tests** (`tests/integration/`):
+2. **Integration Tests** (`tests/integration/`):
 
    - Real filesystem operations
    - Actual subprocess execution
    - Concurrent operation validation
 
-1. **Manual Tests** (`tests/security/manual_penetration_tests.py`):
+3. **Manual Tests** (`tests/security/manual_penetration_tests.py`):
 
    - Penetration testing scenarios
    - Attack simulation
@@ -252,9 +250,9 @@ ______________________________________________________________________
 ### Assumptions
 
 1. **Trusted Execution**: Python environment is trusted
-1. **Local Filesystem**: Attacker has filesystem access (mitigated via validation)
-1. **No Privilege Escalation**: Runs with user permissions only
-1. **Single-Tenant**: No multi-user isolation needed
+2. **Local Filesystem**: Attacker has filesystem access (mitigated via validation)
+3. **No Privilege Escalation**: Runs with user permissions only
+4. **Single-Tenant**: No multi-user isolation needed
 
 ______________________________________________________________________
 
@@ -265,8 +263,8 @@ ______________________________________________________________________
 **If vulnerability is found**:
 
 1. **DO NOT** open a public issue
-1. Email: security@example.com
-1. Include:
+2. Email: security@example.com
+3. Include:
    - Vulnerability description
    - Steps to reproduce
    - Impact assessment
@@ -275,10 +273,10 @@ ______________________________________________________________________
 ### Response Process
 
 1. **Acknowledge** within 48 hours
-1. **Investigate** and validate within 7 days
-1. **Fix** and test within 14 days
-1. **Release** patch with security advisory
-1. **Credit** disclosure (if requested)
+2. **Investigate** and validate within 7 days
+3. **Fix** and test within 14 days
+4. **Release** patch with security advisory
+5. **Credit** disclosure (if requested)
 
 ______________________________________________________________________
 

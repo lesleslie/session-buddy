@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: active role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: architecture
+---
+status: active
+role: canonical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: architecture
+---
 
 # Session-Buddy Architecture
 
@@ -325,9 +331,9 @@ Session-Buddy uses Oneiric patterns for layered configuration loading:
 **Priority Order** (highest to lowest):
 
 1. Environment variables `SESSION_BUDDY_{FIELD}`
-1. `settings/local.yaml` (gitignored, local dev)
-1. `settings/session-buddy.yaml` (committed to git)
-1. Default values in Pydantic models
+2. `settings/local.yaml` (gitignored, local dev)
+3. `settings/session-buddy.yaml` (committed to git)
+4. Default values in Pydantic models
 
 ### Configuration Structure
 
@@ -914,9 +920,9 @@ ______________________________________________________________________
 **Standard Mode**:
 
 1. Start PostgreSQL (if used)
-1. Start Ollama (if embeddings needed)
-1. Start Session-Buddy
-1. Start Mahavishnu (connects to Session-Buddy)
+2. Start Ollama (if embeddings needed)
+3. Start Session-Buddy
+4. Start Mahavishnu (connects to Session-Buddy)
 
 ______________________________________________________________________
 

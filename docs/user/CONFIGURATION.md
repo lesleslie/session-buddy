@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: active
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: oneiric-config
 ---
@@ -306,26 +304,26 @@ if __name__ == "__main__":
 ### Configuration Management
 
 1. **Use Environment Variables**: Keep sensitive data out of config files
-1. **Version Control**: Track configuration changes in git
-1. **Environment-Specific**: Use different configs for dev/staging/prod
-1. **Documentation**: Document all custom configuration changes
-1. **Validation**: Test configuration changes in staging first
+2. **Version Control**: Track configuration changes in git
+3. **Environment-Specific**: Use different configs for dev/staging/prod
+4. **Documentation**: Document all custom configuration changes
+5. **Validation**: Test configuration changes in staging first
 
 ### Security Best Practices
 
 1. **Encrypt Sensitive Data**: Use tools like sops or Vault
-1. **Rotate Keys**: Regular API key and certificate rotation
-1. **Principle of Least Privilege**: Minimal permissions by default
-1. **Audit Logs**: Enable comprehensive logging for security events
-1. **Network Security**: Use firewalls and VPNs for production
+2. **Rotate Keys**: Regular API key and certificate rotation
+3. **Principle of Least Privilege**: Minimal permissions by default
+4. **Audit Logs**: Enable comprehensive logging for security events
+5. **Network Security**: Use firewalls and VPNs for production
 
 ### Performance Optimization
 
 1. **Resource Limits**: Set appropriate memory and CPU limits
-1. **Connection Pooling**: Configure database connection pooling
-1. **Caching**: Enable embedding caching for better performance
-1. **Monitoring**: Track performance metrics and set alerts
-1. **Scaling**: Plan for horizontal scaling in high-load scenarios
+2. **Connection Pooling**: Configure database connection pooling
+3. **Caching**: Enable embedding caching for better performance
+4. **Monitoring**: Track performance metrics and set alerts
+5. **Scaling**: Plan for horizontal scaling in high-load scenarios
 
 ______________________________________________________________________
 

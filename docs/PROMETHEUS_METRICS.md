@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: observability
 ---
+
 # Prometheus Metrics for Session-Buddy
 
 Session-Buddy provides comprehensive Prometheus metrics for monitoring session lifecycle, MCP event emission, and system performance. Metrics are exported in Prometheus text format for scraping by Prometheus server.
@@ -18,8 +17,8 @@ Session-Buddy provides comprehensive Prometheus metrics for monitoring session l
 Session-Buddy exposes metrics through three key components:
 
 1. **SessionMetrics Class** - Core Prometheus metrics collectors
-1. **SessionTracker Integration** - Automatic metric recording during session operations
-1. **MCP Tools** - Query metrics via MCP protocol
+2. **SessionTracker Integration** - Automatic metric recording during session operations
+3. **MCP Tools** - Query metrics via MCP protocol
 
 ## Available Metrics
 
@@ -571,14 +570,14 @@ global:
    print(settings.enable_prometheus_metrics)
    ```
 
-1. Check for import errors:
+2. Check for import errors:
 
    ```python
    from session_buddy.mcp.metrics import METRICS_AVAILABLE
    print(METRICS_AVAILABLE)
    ```
 
-1. Verify prometheus_client is installed:
+3. Verify prometheus_client is installed:
 
    ```bash
    pip show prometheus-client
@@ -590,13 +589,13 @@ If Prometheus metrics are causing high memory usage:
 
 1. Reduce metric cardinality by limiting label values
 
-1. Disable metrics if not needed:
+2. Disable metrics if not needed:
 
    ```yaml
    enable_prometheus_metrics: false
    ```
 
-1. Adjust histogram bucket ranges in `SessionMetrics.__init__()`
+3. Adjust histogram bucket ranges in `SessionMetrics.__init__()`
 
 ## Dependencies
 

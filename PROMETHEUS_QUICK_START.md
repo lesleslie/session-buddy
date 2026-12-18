@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: complete role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: observability
+---
+status: complete
+role: canonical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: observability
+---
 
 # Prometheus Metrics Exporter - Quick Start Guide
 
@@ -275,11 +281,11 @@ exporter.record_invocation("skill", None, True, 1.0)  # phase="unknown"
 ## Best Practices
 
 1. **Start exporter once** at application startup
-1. **Record metrics synchronously** in your skill execution path
-1. **Update gauges periodically** (e.g., every 60 seconds)
-1. **Use consistent label values** (lowercase, underscores)
-1. **Monitor metric cardinality** (keep \<10k unique metric series)
-1. **Test in development** before production deployment
+2. **Record metrics synchronously** in your skill execution path
+3. **Update gauges periodically** (e.g., every 60 seconds)
+4. **Use consistent label values** (lowercase, underscores)
+5. **Monitor metric cardinality** (keep \<10k unique metric series)
+6. **Test in development** before production deployment
 
 ## Files Reference
 
@@ -292,7 +298,7 @@ exporter.record_invocation("skill", None, True, 1.0)  # phase="unknown"
 For issues or questions:
 
 1. Check the test script: `python test_prometheus_metrics.py`
-1. Verify Prometheus config: `promtool check config prometheus.yml`
+2. Verify Prometheus config: `promtool check config prometheus.yml`
 
 # lychee: ignore
 

@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
+
 # JSON Schema Reference Guide
 
 This guide provides comprehensive reference documentation for JSON Schema export and validation in the Session-Buddy event models.
@@ -293,10 +292,10 @@ All exported schemas include the following metadata:
 ### Validation Rules
 
 1. **Type Validation**: All fields have explicit type constraints
-1. **Format Validation**: UUID, ISO 8601 timestamps
-1. **Pattern Validation**: Component names must match `^[a-zA-Z0-9_-]+$`
-1. **Range Validation**: PID must be 1-4194304
-1. **Length Validation**: String fields have maxLength constraints
+2. **Format Validation**: UUID, ISO 8601 timestamps
+3. **Pattern Validation**: Component names must match `^[a-zA-Z0-9_-]+$`
+4. **Range Validation**: PID must be 1-4194304
+5. **Length Validation**: String fields have maxLength constraints
 
 ## Validation Examples
 
@@ -418,9 +417,9 @@ export_schemas_to_file("event_schemas.yaml", format="yaml")
 When upgrading to a new schema version:
 
 1. **Update event_version field** in emitted events
-1. **Update validation logic** in Session-Buddy
-1. **Support multiple versions** during transition period
-1. **Provide migration tools** for old data
+2. **Update validation logic** in Session-Buddy
+3. **Support multiple versions** during transition period
+4. **Provide migration tools** for old data
 
 Example:
 

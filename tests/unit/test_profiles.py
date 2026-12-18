@@ -15,15 +15,14 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
-import pytest
 from mcp_common.tools import ToolProfile
 from mcp_common.tools.dispatch import ALL_TOOLS
 
 from session_buddy.mcp.tools.profiles import (
+    MINIMAL_REGISTRATIONS,
     PROFILE_REGISTRATIONS,
     REGISTRATION_MAP,
     SESSION_BUDDY_MANDATORY_GROUPS,
-    MINIMAL_REGISTRATIONS,
     STANDARD_REGISTRATIONS,
     get_active_profile,
 )
@@ -53,8 +52,22 @@ class TestProfileConstants:
         assert "register_hooks_tools" in MINIMAL_REGISTRATIONS
 
     def test_standard_registrations_count(self):
-        """STANDARD = MINIMAL + 14 additional."""
-        assert len(STANDARD_REGISTRATIONS) == len(MINIMAL_REGISTRATIONS) + 14
+        """STANDARD = MINIMAL + 16 additional.
+
+        14 daily-development groups plus the pool and reflection-reset
+        groups, which MINIMAL omits (operator decision, 2026-12-18).
+        """
+        assert len(STANDARD_REGISTRATIONS) == len(MINIMAL_REGISTRATIONS) + 16
+
+    def test_minimal_excludes_pool_and_reset_groups(self):
+        """MINIMAL must not list the pool or reflection-reset groups."""
+        assert "register_pool_tools" not in MINIMAL_REGISTRATIONS
+        assert "register_reflection_reset_tools" not in MINIMAL_REGISTRATIONS
+
+    def test_standard_keeps_pool_and_reset_groups(self):
+        """STANDARD keeps the pool and reset groups it always served."""
+        assert "register_pool_tools" in STANDARD_REGISTRATIONS
+        assert "register_reflection_reset_tools" in STANDARD_REGISTRATIONS
 
     def test_standard_includes_minimal(self):
         """STANDARD includes all MINIMAL registrations."""
@@ -251,7 +264,9 @@ class TestGetActiveProfile:
 
     def test_get_active_profile_custom_env_var(self):
         with patch.dict(os.environ, {"MY_CUSTOM_PROFILE": "standard"}):
-            assert get_active_profile(env_var="MY_CUSTOM_PROFILE") == ToolProfile.STANDARD
+            assert (
+                get_active_profile(env_var="MY_CUSTOM_PROFILE") == ToolProfile.STANDARD
+            )
 
     def test_get_active_profile_whitespace_value_falls_back_to_full(self):
         with patch.dict(os.environ, {"SESSION_BUDDY_TOOL_PROFILE": "   "}):
@@ -301,7 +316,7 @@ class TestProfileInheritance:
         assert len(MINIMAL_REGISTRATIONS) < len(STANDARD_REGISTRATIONS)
 
     def test_each_higher_tier_adds_registrations(self):
-        """STANDARD adds these 14 to MINIMAL."""
+        """STANDARD adds these 16 to MINIMAL."""
         standard_only = set(STANDARD_REGISTRATIONS) - set(MINIMAL_REGISTRATIONS)
         expected_standard_additions = {
             "register_conversation_tools",
@@ -318,5 +333,8 @@ class TestProfileInheritance:
             "register_cross_repo_work_tools",
             "register_subagent_marker_tools",
             "register_skill_tools",
+            # Kept out of MINIMAL (operator decision, 2026-12-18).
+            "register_pool_tools",
+            "register_reflection_reset_tools",
         }
         assert standard_only == expected_standard_additions

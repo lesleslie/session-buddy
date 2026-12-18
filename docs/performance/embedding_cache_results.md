@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: observability
 ---
@@ -36,7 +34,7 @@ The embedding cache was implemented in `session_buddy/adapters/reflection_adapte
    - In-memory dictionary: `_embedding_cache: dict[str, list[float]]`
    - Statistics tracking: `_cache_hits`, `_cache_misses`
 
-1. **Cache-First Lookup** (lines 422-428):
+2. **Cache-First Lookup** (lines 422-428):
 
    ```python
    # Check cache first (O(1) lookup)
@@ -48,19 +46,19 @@ The embedding cache was implemented in `session_buddy/adapters/reflection_adapte
    self._cache_misses += 1
    ```
 
-1. **Cache Storage** (lines 486-487):
+3. **Cache Storage** (lines 486-487):
 
    ```python
    # Store in cache for future use
    self._embedding_cache[text] = embedding_list
    ```
 
-1. **Cache Statistics** (lines 685-703):
+4. **Cache Statistics** (lines 685-703):
 
    - Tracked in `get_stats()` method
    - Returns: size, hits, misses, hit_rate
 
-1. **Cache Cleanup** (lines 185-188):
+5. **Cache Cleanup** (lines 185-188):
 
    - Automatically cleared when adapter closes
    - Prevents memory leaks
@@ -88,23 +86,23 @@ The embedding cache was implemented in `session_buddy/adapters/reflection_adapte
 ✅ **All 9 tests passing** (tests/unit/test_embedding_cache.py):
 
 1. ✅ Cache miss on first call
-1. ✅ Cache hit on second call
-1. ✅ Cache independent per query
-1. ✅ Cache performance improvement
-1. ✅ Cache statistics in get_stats()
-1. ✅ Cache cleared on aclose
-1. ✅ Cache handles empty text
-1. ✅ Cache hit rate calculation
-1. ✅ Cache with large dataset
+2. ✅ Cache hit on second call
+3. ✅ Cache independent per query
+4. ✅ Cache performance improvement
+5. ✅ Cache statistics in get_stats()
+6. ✅ Cache cleared on aclose
+7. ✅ Cache handles empty text
+8. ✅ Cache hit rate calculation
+9. ✅ Cache with large dataset
 
 ## Key Insights
 
 ### Why This Works So Well
 
 1. **O(1) Dictionary Lookup**: Cache lookup is essentially instant
-1. **Avoid ONNX Inference**: Skips 6-25ms embedding generation
-1. **Memory Efficient**: Only stores embeddings for queries actually made
-1. **Automatic Cleanup**: Cache cleared when adapter closes
+2. **Avoid ONNX Inference**: Skips 6-25ms embedding generation
+3. **Memory Efficient**: Only stores embeddings for queries actually made
+4. **Automatic Cleanup**: Cache cleared when adapter closes
 
 ### Expected Real-World Impact
 

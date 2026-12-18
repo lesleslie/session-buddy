@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
+
 # FastMCP Unhashable CallToolRequestParams Bug
 
 **Date:** January 19, 2025
@@ -35,13 +34,13 @@ This error occurred in the MCP protocol layer when using FastMCP's middleware sy
    - Pydantic models set `__hash__ = None` by default to prevent accidental hashing of mutable objects
    - This makes instances of `CallToolRequestParams` unhashable
 
-1. **MiddlewareContext Contains Unhashable Field**
+2. **MiddlewareContext Contains Unhashable Field**
 
    - FastMCP's `MiddlewareContext` dataclass is marked as `frozen=True`
    - It contains a `message: T` field that holds `CallToolRequestParams`
    - When a frozen dataclass contains an unhashable field, the dataclass itself becomes unhashable
 
-1. **Code Attempting to Hash Context**
+3. **Code Attempting to Hash Context**
 
    ```python
    # From fastmcp/server/middleware/middleware.py:46
@@ -142,8 +141,8 @@ def _get_session_logger():
 Based on web search, similar parameter-related issues exist:
 
 1. **[Issue #932](https://github.com/PrefectHQ/fastmcp/issues/932)** - LLM-to-MCP Parameter Error: JSON Arguments Encapsulated as String Cause Validation Failure
-1. **[Issue #1252](https://github.com/PrefectHQ/fastmcp/issues/1252)** - Returning CallToolResult from `on_call_tool` yields "'CallToolResult' object has no attribute 'to_mcp_result'"
-1. **[Issue #381](https://github.com/modelcontextprotocol/python-sdk/issues/381)** - Fastmcp tool parameter parsing type error
+2. **[Issue #1252](https://github.com/PrefectHQ/fastmcp/issues/1252)** - Returning CallToolResult from `on_call_tool` yields "'CallToolResult' object has no attribute 'to_mcp_result'"
+3. **[Issue #381](https://github.com/modelcontextprotocol/python-sdk/issues/381)** - Fastmcp tool parameter parsing type error
 
 ### What Needs to be Fixed
 
@@ -211,15 +210,15 @@ The checkpoint tool should work without errors when called from Claude Code.
 ### Short-term (Current Workaround)
 
 1. ✅ Keep rate limiting disabled until FastMCP fix is available
-1. ✅ Monitor for upstream fixes in FastMCP releases
-1. ✅ Only run in trusted environments (local development)
+2. ✅ Monitor for upstream fixes in FastMCP releases
+3. ✅ Only run in trusted environments (local development)
 
 ### Long-term (Proper Fix)
 
 1. Report this issue to FastMCP maintainers with reproduction case
-1. Propose one of the fix options above
-1. Re-enable rate limiting middleware once fix is merged
-1. Update to fixed FastMCP version
+2. Propose one of the fix options above
+3. Re-enable rate limiting middleware once fix is merged
+4. Update to fixed FastMCP version
 
 ## References
 

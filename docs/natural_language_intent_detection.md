@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: learning-pipeline
 ---
+
 # Natural Language Intent Detection
 
 **Status:** ✅ **COMPLETE** - All tests passing (17/17) <!-- legacy status — see YAML frontmatter -->
@@ -56,10 +55,10 @@ User Message (Natural Language)
 ### Key Features
 
 1. **Hybrid Detection**: Combines pattern matching (fast) with semantic matching (robust)
-1. **Argument Extraction**: Automatically extracts parameters from natural language
-1. **High Accuracy**: >90% accuracy on common use cases (17/17 tests passing)
-1. **Fallback Suggestions**: Provides tool suggestions for ambiguous inputs
-1. **Confidence Thresholding**: Filters low-confidence matches to avoid errors
+2. **Argument Extraction**: Automatically extracts parameters from natural language
+3. **High Accuracy**: >90% accuracy on common use cases (17/17 tests passing)
+4. **Fallback Suggestions**: Provides tool suggestions for ambiguous inputs
+5. **Confidence Thresholding**: Filters low-confidence matches to avoid errors
 
 ## Usage Examples
 
@@ -325,7 +324,7 @@ To add support for a new tool:
            - 'regex pattern'
    ```
 
-1. Re-run tests to verify accuracy >90%:
+2. Re-run tests to verify accuracy >90%:
 
    ```bash
    pytest tests/integration/test_intent_detection_accuracy.py
@@ -379,9 +378,9 @@ pytest tests/integration/test_intent_detection_accuracy.py --cov=session_buddy.c
 ### Available MCP Tools
 
 1. **`detect_intent`** - Main intent detection tool
-1. **`get_intent_suggestions`** - Get suggestions for ambiguous input
-1. **`list_intent_patterns`** - List all configured intent patterns
-1. **`refresh_intent_detector`** - Reload patterns from YAML file
+2. **`get_intent_suggestions`** - Get suggestions for ambiguous input
+3. **`list_intent_patterns`** - List all configured intent patterns
+4. **`refresh_intent_detector`** - Reload patterns from YAML file
 
 ### Usage in Claude Code
 
@@ -463,26 +462,26 @@ Claude: [Automatically invokes /session_buddy/checkpoint]
 **Solutions:**
 
 1. Try rephrasing your message more clearly
-1. Use explicit keywords from the command list above
-1. Lower the confidence threshold if needed
-1. Check if the tool is registered in the MCP server
+2. Use explicit keywords from the command list above
+3. Lower the confidence threshold if needed
+4. Check if the tool is registered in the MCP server
 
 **Issue:** "Wrong tool detected"
 
 **Solutions:**
 
 1. Be more specific in your wording
-1. Use the exact tool name if detection is unreliable
-1. Use `get_intent_suggestions` to see available options
-1. Report false positives to improve the system
+2. Use the exact tool name if detection is unreliable
+3. Use `get_intent_suggestions` to see available options
+4. Report false positives to improve the system
 
 **Issue:** "Arguments not extracted"
 
 **Solutions:**
 
 1. Use clearer phrasing around the argument value
-1. Follow the pattern shown in examples above
-1. Try the tool directly with explicit arguments if extraction fails
+2. Follow the pattern shown in examples above
+3. Try the tool directly with explicit arguments if extraction fails
 
 ## Summary
 

@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: active
 role: followup
 date: 2026-09-15
 last_reviewed: 2026-09-15
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: tooling
 ---
@@ -20,7 +18,7 @@ topic: tooling
 > **Read first:**
 >
 > 1. `crackerjack/checks/release_audit.py` — the audit whose scope this plan extends.
-> 1. The diff for `session-buddy@1d42e7` ("feat: emit health-aggregator metrics from /health probe") — the commit that produced the symbol claim CHANGELOG couldn't satisfy.
+> 2. The diff for `session-buddy@1d42e7` ("feat: emit health-aggregator metrics from /health probe") — the commit that produced the symbol claim CHANGELOG couldn't satisfy.
 
 ______________________________________________________________________
 
@@ -72,7 +70,7 @@ was reworded so the FQN is no longer backticked:
 -+ session-buddy: Wire update_health_metrics (from mcp_common.health.metrics) into
 ```
 
-Why this works: the audit's regex `r"`([\w.]+)`"` requires backticks. Bare-text
+Why this works: the audit's regex `r"`([\\w.]+)`"` requires backticks. Bare-text
 FQNs aren't extracted as claims, so no verification is attempted.
 
 Verified with `crackerjack.checks.release_audit.check_release_audit` invoked
@@ -113,24 +111,24 @@ def _symbol_in_source(symbol: str, source_root: Path, *, search_venv: bool = Tru
 Acceptance criteria:
 
 - [ ] `crackerjack run -p minor` on session-buddy passes after reverting the
-      CHANGELOG workaround (i.e. the audit accepts the original backticked FQN).
+  CHANGELOG workaround (i.e. the audit accepts the original backticked FQN).
 - [ ] No false positives: a clearly bogus FQN like
-      `mcp_common.health.metrics.does_not_exist` still fails.
+  `mcp_common.health.metrics.does_not_exist` still fails.
 - [ ] Coverage of all common Bodai dep top-levels: `mcp_common`, `crackerjack`,
-      `mahavishnu`, `oneiric`, `session_buddy`, `akosha`.
+  `mahavishnu`, `oneiric`, `session_buddy`, `akosha`.
 - [ ] No regression on the 0 errors currently passing in session-buddy.
 
 ## 5. Test Plan (when implementing)
 
 - [ ] Unit test: `test_symbol_in_source_finds_dep_symbol` —
-      `mcp_common.health.aggregator.aggregate_feed_states` resolves against an
-      installed `mcp-common` venv.
+  `mcp_common.health.aggregator.aggregate_feed_states` resolves against an
+  installed `mcp-common` venv.
 - [ ] Unit test: `test_symbol_in_source_rejects_bogus_dep_symbol` —
-      `mcp_common.health.aggregator.does_not_exist` still fails.
+  `mcp_common.health.aggregator.does_not_exist` still fails.
 - [ ] Unit test: `test_symbol_in_source_local_still_works` — local symbols
-      keep short-circuiting before the venv search (perf guard).
+  keep short-circuiting before the venv search (perf guard).
 - [ ] Integration: run `crackerjack run -p minor --dry-run` against
-      session-buddy with the workaround reverted; expect PASS.
+  session-buddy with the workaround reverted; expect PASS.
 
 ## 6. Rollout
 
@@ -140,7 +138,7 @@ Acceptance criteria:
    pick up the fix.
 4. Revert the CHANGELOG workaround in session-buddy; re-run `crackerjack run -p minor`.
 5. Repeat for any other Bodai repo whose CHANGELOG has backticked dep-symbol
-   claims (grep candidate: `git grep -nE '^\s*-\s+`\w+\.\w+\.\w+\.\w+`' CHANGELOG.md`).
+   claims (grep candidate: `git grep -nE '^\s*-\s+`\\w+.\\w+.\\w+.\\w+`' CHANGELOG.md`).
 
 ## 7. Integration Contract (per `wire-up-contract.md`)
 

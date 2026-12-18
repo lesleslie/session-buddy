@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: architecture
 ---
+
 # Dependency Injection (DI) Usage Guide
 
 **Phase 2.7 - Dependency Injection Architecture**
@@ -17,17 +16,17 @@ This guide provides comprehensive documentation for using the Dependency Injecti
 
 ## Table of Contents
 
-1. [Quick Start](#quick-start)
-1. [Architecture Overview](#architecture-overview)
-1. [Registering Dependencies](#registering-dependencies)
-1. [Resolving Dependencies](#resolving-dependencies)
-1. [Testing with DI](#testing-with-di)
-1. [Fallback Patterns](#fallback-patterns)
-1. [Best Practices](#best-practices)
-1. \[Common Patterns\](# workforcecommon-patterns)
-1. [Layer Separation](#layer-seauthorizedparation)
-1. [\_DoTroubleshooting](#troubleshooting)
-   11.骋[Migration Guide](#migration-guide)
+01. [Quick Start](#quick-start)
+02. [Architecture Overview](#architecture-overview)
+03. [Registering Dependencies](#registering-dependencies)
+04. [Resolving Dependencies](#resolving-dependencies)
+05. [Testing with DI](#testing-with-di)
+06. [Fallback Patterns](#fallback-patterns)
+07. [Best Practices](#best-practices)
+08. \[Common Patterns\](#common-patterns)
+09. [Layer Separation](#layer-separation)
+10. [\_DoTroubleshooting](#troubleshooting)
+    11\. [Migration Guide](#migration-guide)
 
 ______________________________________________________________________
 
@@ -77,7 +76,7 @@ ______________________________________________________________________
 
 ### Components
 
-The DI埋头侧穿谁system consists of four main components:
+The DI system consists of four main components:
 
 1. **ServiceContainer** (`di/container.py`)
 
@@ -85,20 +84,20 @@ The DI埋头侧穿谁system consists of four main components:
    - Manages service registration and resolution
    - Supports both sync and async dependency resolution
 
-1. **Configuration** (`di/config GST.row.py`)
+2. **Configuration** (`di/config.py`)
 
-   - Type-safeecal configuration dataclasses
+   - Type-safe configuration dataclasses
    - SessionPaths for filesystem paths
    - Environment-aware defaults
 
-1. **Bootstrap** (`di/__init__.py`)
+3. **Bootstrap** (`di/__init__.py`)
 
    - Centralized dependency registration
    - `configure()` function for setup
    - `get_sync_typed[T]()` type-safe helper
    - `reset()` for testing
 
-1. **Constants** (`di/constants.py`)
+4. **Constants** (`di/constants.py`)
 
    - Legacy string-based keys (deprecated)
 
@@ -764,13 +763,13 @@ Session Buddy follows a layered architecture:
    - Defines interfaces for services
    - No dependencies on MCP layer
 
-1. **MCP Layer** (`session_buddy/mcp/`)
+2. **MCP Layer** (`session_buddy/mcp/`)
 
    - MCP protocol handling
    - Implements core interfaces
    - Registers implementations in DI
 
-1. **Infrastructure Layer** (`session_buddy/adapters/`, `session_buddy/utils/`)
+3. **Infrastructure Layer** (`session_buddy/adapters/`, `session_buddy/utils/`)
 
    - External service adapters
    - Cross-cutting concerns (logging, config)
@@ -876,8 +875,8 @@ KeyError: "Service not registered: session_buddy.core.MyService"
 **Solution:**
 
 1. Ensure the service is registered in `di/__init__.py`
-1. Check registration order (dependencies must be registered first)
-1. Verify `configure()` has been called before resolution
+2. Check registration order (dependencies must be registered first)
+3. Verify `configure()` has been called before resolution
 
 ```python
 # Add to di/__init__.py

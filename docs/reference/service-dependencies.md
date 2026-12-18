@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: architecture
 ---
@@ -89,8 +87,8 @@ In Mahavishnu's `.mcp.json`:
 **Startup Order**:
 
 1. Start Session-Buddy: `uv run session-buddy server start`
-1. Start Mahavishnu: `mahavishnu start`
-1. Mahavishnu auto-connects to Session-Buddy
+2. Start Mahavishnu: `mahavishnu start`
+3. Mahavishnu auto-connects to Session-Buddy
 
 **Health Check**:
 
@@ -181,8 +179,8 @@ export SESSION_BUDDY_AKOSHA_URL="http://localhost:8682/mcp"
 **Startup Order**:
 
 1. Start Akosha: `akosha start --mcp`
-1. Start Session-Buddy: `uv run session-buddy server start`
-1. Session-Buddy syncs to Akosha automatically
+2. Start Session-Buddy: `uv run session-buddy server start`
+3. Session-Buddy syncs to Akosha automatically
 
 **Health Check**:
 
@@ -499,8 +497,8 @@ ______________________________________________________________________
 **Services**:
 
 1. Session-Buddy (primary)
-1. Mahavishnu (optional)
-1. Ollama (optional, for embeddings)
+2. Mahavishnu (optional)
+3. Ollama (optional, for embeddings)
 
 **Startup**:
 
@@ -529,10 +527,10 @@ ______________________________________________________________________
 **Services**:
 
 1. Session-Buddy (required)
-1. PostgreSQL (required)
-1. Mahavishnu (recommended)
-1. Akosha (optional)
-1. Ollama (optional)
+2. PostgreSQL (required)
+3. Mahavishnu (recommended)
+4. Akosha (optional)
+5. Ollama (optional)
 
 **Startup** (via docker-compose):
 
@@ -570,9 +568,9 @@ ______________________________________________________________________
 ## Dependency Graph
 
 !!! note "Canonical ecosystem view"
-    This is the canonical Bodai ecosystem-dependencies diagram. Earlier copies appear in
-    `ARCHITECTURE.md:145` and `docs/archive/uncategorized/DOCS_CONSOLIDATION_PLAN.md:593`
-    (archived); those should link here, not duplicate.
+This is the canonical Bodai ecosystem-dependencies diagram. Earlier copies appear in
+`ARCHITECTURE.md:145` and `docs/archive/uncategorized/DOCS_CONSOLIDATION_PLAN.md:593`
+(archived); those should link here, not duplicate.
 
 ```mermaid
 graph TB
@@ -808,27 +806,27 @@ ______________________________________________________________________
 ### Development
 
 1. **Use lite mode** for fastest startup
-1. **No external services** required
-1. **In-memory database** for testing
-1. **Disable authentication** locally
+2. **No external services** required
+3. **In-memory database** for testing
+4. **Disable authentication** locally
 
 ### Production
 
 1. **Use standard mode** with PostgreSQL
-1. **Enable authentication** with JWT
-1. **Use SSL** for all connections
-1. **Monitor service health** regularly
-1. **Set up alerts** for service failures
-1. **Backup database** daily
-1. **Rotate secrets** every 90 days
+2. **Enable authentication** with JWT
+3. **Use SSL** for all connections
+4. **Monitor service health** regularly
+5. **Set up alerts** for service failures
+6. **Backup database** daily
+7. **Rotate secrets** every 90 days
 
 ### Integration
 
 1. **Start services in order**: Dependencies first
-1. **Verify health** before proceeding
-1. **Use environment variables** for configuration
-1. **Document custom ports** and settings
-1. **Test connectivity** before production
+2. **Verify health** before proceeding
+3. **Use environment variables** for configuration
+4. **Document custom ports** and settings
+5. **Test connectivity** before production
 
 ______________________________________________________________________
 

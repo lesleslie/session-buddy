@@ -740,7 +740,6 @@ from mcp_common import bootstrap_baseline_tools
 
 from session_buddy.mcp.tools import (
     register_health_tools_sb,
-    register_pool_tools,
     register_subagent_marker_tools,
 )
 from session_buddy.subscribers.code_graph_subscriber import register_code_graph_tools
@@ -761,8 +760,12 @@ register_session_tools(mcp)
 bootstrap_baseline_tools(mcp)
 register_health_tools_sb(mcp)
 
-# Memory and reflection tools
-register_memory_tools(mcp)
+# Memory and reflection tools. The reset tool is left out: this call runs
+# at import time, outside the tool-profile dispatch, so anything it
+# registers is served at every tier. The reset tool belongs to the
+# profile-gated ``register_reflection_reset_tools`` group instead, which
+# the MINIMAL tier omits (operator decision, 2026-12-18).
+register_memory_tools(mcp, include_reset=False)
 
 # Fingerprint tools (Phase 4: N-gram Fingerprinting)
 register_fingerprint_tools(mcp)
@@ -778,9 +781,13 @@ register_code_graph_tools(mcp)
 # MCP prompts for slash command support
 register_prompt_tools(mcp)
 
-# Pool wrappers + subagent marker (operational patch — see
-# ``fix/session-buddy-pool-mcp-contract`` v2 plan Task 7).
-register_pool_tools(mcp)
+# Subagent marker (operational patch — see
+# ``fix/session-buddy-pool-mcp-contract`` v2 plan Task 7). The pool
+# wrappers from the same patch used to be registered here too, which put
+# them outside the tool-profile dispatch and so at every tier, MINIMAL
+# included. They are now registered only through the profile dispatch
+# (``register_pool_tools`` in ``REGISTRATION_MAP``, listed at STANDARD),
+# applied by ``build_live_server()`` below.
 register_subagent_marker_tools(mcp)
 
 
@@ -1259,8 +1266,9 @@ def build_live_server() -> Any:
     ``session_buddy.tools._alias_submodule``. By serve time every module
     is loaded, so the lazy import resolves cleanly.
 
-    The hard-coded registrations earlier in this module cover ten tool
-    groups. The rest -- the task system among them -- are reachable
+    The hard-coded registrations earlier in this module cover nine tool
+    groups, and they are served at every tier because they bypass the
+    profile. The rest -- the task system among them -- are reachable
     *only* through this profile dispatch. Without it the seven
     ``tasks_*`` tools are absent from the running server, and because
     the ``bodai_events`` health feed counts successful task-event

@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: convergence-control-plane
 ---
+
 # Unified Roadmap: mcp-common + session-buddy
 
 **Date**: 2025-10-28 (original)
@@ -43,7 +42,7 @@ ______________________________________________________________________
 This roadmap unifies two complementary efforts:
 
 1. **mcp-common**: ACB-native foundation library for 9 MCP servers
-1. **session-buddy**: Pilot implementation and validation sandbox
+2. **session-buddy**: Pilot implementation and validation sandbox
 
 **Key Insight**: session-buddy validates patterns BEFORE they're extracted to mcp-common and rolled out ecosystem-wide.
 
@@ -548,10 +547,10 @@ ______________________________________________________________________
 **General Principles**:
 
 1. ✅ **Feature flags** - All major changes behind toggles
-1. ✅ **Parallel running** - Old and new systems during transition
-1. ✅ **Incremental migration** - Never big-bang changes
-1. ✅ **70%+ coverage** - All new code before merge
-1. ✅ **Monitoring** - Metrics for all critical paths
+2. ✅ **Parallel running** - Old and new systems during transition
+3. ✅ **Incremental migration** - Never big-bang changes
+4. ✅ **70%+ coverage** - All new code before merge
+5. ✅ **Monitoring** - Metrics for all critical paths
 
 **Emergency Rollback**:
 

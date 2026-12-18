@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
+
 # Akosha Cloud Sync - User Guide
 
 Complete guide for configuring and using Session-Buddy's Akosha cloud synchronization feature.
@@ -42,7 +41,7 @@ Akosha sync automatically uploads your Session-Buddy memories to cloud storage o
    - Fast, reliable, scalable
    - Recommended for production
 
-1. **HTTP Sync** (Fallback)
+2. **HTTP Sync** (Fallback)
 
    - Direct POST to Akosha server
    - For development/testing
@@ -148,9 +147,9 @@ export SESSION_BUDDY_AKOSHA_SYSTEM_ID="macbook-pro-username"
 Settings are loaded in this order (highest to lowest):
 
 1. Environment variables (`SESSION_BUDDY_AKOSHA_*`)
-1. `settings/local.yaml` (local overrides, gitignored)
-1. `settings/session-buddy.yaml` (base configuration)
-1. Default values
+2. `settings/local.yaml` (local overrides, gitignored)
+3. `settings/session-buddy.yaml` (base configuration)
+4. Default values
 
 ### Field Reference
 
@@ -310,19 +309,19 @@ ______________________________________________________________________
    wrangler r2 bucket create session-buddy-memories
    ```
 
-1. **Get API Token**:
+2. **Get API Token**:
 
    - Go to Cloudflare Dashboard → R2 → Overview → Manage R2 API Tokens
    - Create token with `Edit` permissions
 
-1. **Configure Session-Buddy**:
+3. **Configure Session-Buddy**:
 
    ```yaml
    akosha_cloud_bucket: "session-buddy-memories"
    akosha_cloud_endpoint: "https://<account-id>.r2.cloudflarestorage.com"
    ```
 
-1. **Set Credentials**:
+4. **Set Credentials**:
 
    ```bash
    export AWS_ACCESS_KEY_ID="your-r2-token-id"
@@ -337,12 +336,12 @@ ______________________________________________________________________
    aws s3 mb s3://session-buddy-memories --region us-east-1
    ```
 
-1. **Create IAM User**:
+2. **Create IAM User**:
 
    - Policy: `AmazonS3FullAccess` (or scoped to specific bucket)
    - Generate access keys
 
-1. **Configure Session-Buddy**:
+3. **Configure Session-Buddy**:
 
    ```yaml
    akosha_cloud_bucket: "session-buddy-memories"
@@ -361,14 +360,14 @@ ______________________________________________________________________
      minio/minio server /data --console-address ":9001"
    ```
 
-1. **Create Bucket**:
+2. **Create Bucket**:
 
    ```bash
    mc alias set local http://localhost:9000 minioadmin minioadmin
    mc mb local/session-buddy-memories
    ```
 
-1. **Configure Session-Buddy**:
+3. **Configure Session-Buddy**:
 
    ```yaml
    akosha_cloud_bucket: "session-buddy-memories"
@@ -447,10 +446,10 @@ ______________________________________________________________________
 ### Credentials
 
 1. **Never commit credentials** to git
-1. **Use environment variables** for sensitive data
-1. **Restrict bucket access** to specific IAM users
-1. **Enable bucket encryption** (SSE-S3 or SSE-KMS)
-1. **Use HTTPS endpoints** only
+2. **Use environment variables** for sensitive data
+3. **Restrict bucket access** to specific IAM users
+4. **Enable bucket encryption** (SSE-S3 or SSE-KMS)
+5. **Use HTTPS endpoints** only
 
 ### IAM Policy Example
 

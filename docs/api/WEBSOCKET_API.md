@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
@@ -390,8 +388,8 @@ ______________________________________________________________________
 ### Optimization Tips
 
 1. **Subscribe to specific skills**: Reduces bandwidth vs. all skills
-1. **Increase update interval**: Use 2-5 seconds for non-critical monitoring
-1. **Filter anomalies on server-side**: Only broadcast anomalies above threshold
+2. **Increase update interval**: Use 2-5 seconds for non-critical monitoring
+3. **Filter anomalies on server-side**: Only broadcast anomalies above threshold
 
 ### Load Testing
 

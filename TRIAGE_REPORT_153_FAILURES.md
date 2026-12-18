@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: complete role: historical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: quality
+---
+status: complete
+role: historical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: quality
+---
 
 # session-buddy Test Failure Triage Report
 
@@ -32,10 +38,10 @@ The 153 failures cluster into **6 reproducible root-cause patterns**. None of th
 **High-confidence 1-line production fixes identified (5 of them) that would clear ~30 test failures with no test rewrites required:**
 
 1. `session_buddy/core/session_manager.py:1357` — wrap `handoff_path` with `str()`
-1. `session_buddy/health_checks.py:360` — use `_module_available()` helper
-1. `session_buddy/server_optimized.py:496` — use `relative_to(current_dir)` for hidden-file check
-1. `session_buddy/utils/quality/compaction.py:35` — same `relative_to(current_dir)` fix
-1. `session_buddy/adapters/knowledge_graph_adapter_phase3.py:169,216` — swap loop variables
+2. `session_buddy/health_checks.py:360` — use `_module_available()` helper
+3. `session_buddy/server_optimized.py:496` — use `relative_to(current_dir)` for hidden-file check
+4. `session_buddy/utils/quality/compaction.py:35` — same `relative_to(current_dir)` fix
+5. `session_buddy/adapters/knowledge_graph_adapter_phase3.py:169,216` — swap loop variables
 
 ______________________________________________________________________
 
@@ -46,8 +52,8 @@ ______________________________________________________________________
 **Root causes:** 3
 
 1. **PRODUCTION BUG (1 test)**: `end_session` stores `Path` in `summary["handoff_documentation"]`. Fix at `session_buddy/core/session_manager.py:1357`: `summary["handoff_documentation"] = str(handoff_path) if handoff_path else None`. Already mirrors the `working_directory` str conversion on line 1310.
-1. **TEST BUG (1 test)**: `test_setup_working_directory_rejects_invalid_and_escaped_paths` doesn't patch `Path.home`, so the production's home_dir fallback accepts the test's "outside" path. Fix: add `monkeypatch.setattr("session_buddy.core.session_manager.Path.home", lambda: tmp_path / "isolated_home")`.
-1. **TEST POLLUTION (11 tests)**: 11 tests pass in isolation but fail under the full suite. They are likely cascade failures from pollution by `test_adapters_settings.py` and `test_coverage_gaps.py` (which run earlier in the suite). Verdict: not real failures, will likely clear once upstream pollution is fixed.
+2. **TEST BUG (1 test)**: `test_setup_working_directory_rejects_invalid_and_escaped_paths` doesn't patch `Path.home`, so the production's home_dir fallback accepts the test's "outside" path. Fix: add `monkeypatch.setattr("session_buddy.core.session_manager.Path.home", lambda: tmp_path / "isolated_home")`.
+3. **TEST POLLUTION (11 tests)**: 11 tests pass in isolation but fail under the full suite. They are likely cascade failures from pollution by `test_adapters_settings.py` and `test_coverage_gaps.py` (which run earlier in the suite). Verdict: not real failures, will likely clear once upstream pollution is fixed.
 
 ### Cluster 2: test_knowledge_graph_adapter.py + test_phase3_relationships.py + test_knowledge_graph_adapter_oneiric.py + test_knowledge_graph_adapter.py (22 failures total across 4 files)
 
@@ -59,16 +65,16 @@ ______________________________________________________________________
 **Root causes:** 3
 
 1. **CONTRACT DRIFT (1 test)**: `test_cache_cleared_on_aclose` references `db._embedding_cache` (instance attribute), but the cache was moved to module scope in `session_buddy/reflection/embeddings.py:108`. Fix: update the test to assert on the module-level cache, or delete the test.
-1. **CONTRACT DRIFT (5 tests)**: Production initializes `_cache_hits` / `_cache_misses` but never increments them; `get_stats()` no longer exposes `embedding_cache` key. Fix: either port tests to read from `get_embedding_system_info()` or delete the dead counters in production.
-1. **ENVIRONMENTAL (4 tests)**: Tests assume a live HTTP embedding service. Fix: monkey-patch `session_buddy.reflection.embeddings.generate_embedding` with a deterministic 384-dim stub.
+2. **CONTRACT DRIFT (5 tests)**: Production initializes `_cache_hits` / `_cache_misses` but never increments them; `get_stats()` no longer exposes `embedding_cache` key. Fix: either port tests to read from `get_embedding_system_info()` or delete the dead counters in production.
+3. **ENVIRONMENTAL (4 tests)**: Tests assume a live HTTP embedding service. Fix: monkey-patch `session_buddy.reflection.embeddings.generate_embedding` with a deterministic 384-dim stub.
 
 ### Cluster 4: test_health_checks.py + test_health_checks_core.py (8 failures)
 
 **Root causes:** 3
 
 1. **PRODUCTION BUG (4 tests)**: `session_buddy/health_checks.py:360` calls `importlib.util.find_spec("session_buddy.multi_project_coordinator")` without try/except, violating the "best-effort" contract enforced by `_module_available` helper. **Fix**: replace the call with `if _module_available("session_buddy.multi_project_coordinator"):` — a 1-line change.
-1. **CONTRACT DRIFT (3 tests)**: "all_available" tests pre-date the SSRF URL guard added in `_is_safe_url` (lines 219-243). Fix: each test must also mock the HTTP provider check.
-1. **STALE FEATURE (1 test)**: `test_dependencies_health_onxxruntime_available` asserts `onnx` is in available, but `onnxruntime` was deliberately removed. **Fix: delete the test**.
+2. **CONTRACT DRIFT (3 tests)**: "all_available" tests pre-date the SSRF URL guard added in `_is_safe_url` (lines 219-243). Fix: each test must also mock the HTTP provider check.
+3. **STALE FEATURE (1 test)**: `test_dependencies_health_onxxruntime_available` asserts `onnx` is in available, but `onnxruntime` was deliberately removed. **Fix: delete the test**.
 
 ### Cluster 5: test_git_operations.py (10 failures)
 
@@ -87,7 +93,7 @@ ______________________________________________________________________
 **Root causes:** 2
 
 1. **PRODUCTION BUG (5 tests)**: `session_buddy/server_optimized.py:496` checks `file_path.parts` (absolute) for hidden directories. On this system, pytest's `tmp_path` is under `~/.claude/tmp/...`, so `.claude` makes every part of the path look "hidden" and the filter rejects everything. **Fix**: change to `not any(part.startswith(".") for part in file_path.relative_to(current_dir).parts)`. This is the same bug as Cluster 9 — should be a single fix.
-1. **CONTRACT DRIFT (1 test)**: `test_auto_initializes_for_git_repo` doesn't yield to the event loop after `async with session_lifecycle()`. Production's fire-and-forget `asyncio.create_task(_delayed_session_init(current_dir))` only schedules, doesn't run. Fix: add `await asyncio.sleep(0)` to the test.
+2. **CONTRACT DRIFT (1 test)**: `test_auto_initializes_for_git_repo` doesn't yield to the event loop after `async with session_lifecycle()`. Production's fire-and-forget `asyncio.create_task(_delayed_session_init(current_dir))` only schedules, doesn't run. Fix: add `await asyncio.sleep(0)` to the test.
 
 ### Cluster 9: test_quality_engine.py::TestProjectHeuristics (3 failures)
 
@@ -109,7 +115,7 @@ Tests use the deprecated `asyncio.get_event_loop().run_until_complete(...)` patt
 **Root causes:** 2
 
 1. **CONTRACT DRIFT (1 test)**: `test_store_reflection_parametrized[-tags3-1]` parameterizes over empty content, but production rejects empty content. Fix: remove the empty-content param case.
-1. **CALIBRATION DRIFT (2 tests)**: Quality-score expected ranges are too narrow — production now scores 67/52 against max 60/50. Either widen ranges (e.g., `[45, 80]`, `[40, 65]`) or re-tune the scorer to match the original contract.
+2. **CALIBRATION DRIFT (2 tests)**: Quality-score expected ranges are too narrow — production now scores 67/52 against max 60/50. Either widen ranges (e.g., `[45, 80]`, `[40, 65]`) or re-tune the scorer to match the original contract.
 
 ### Cluster 13: test_intent_tools_registration.py (9 failures)
 

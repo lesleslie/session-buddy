@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: auth
 ---
+
 # JWT Authentication Quick Reference
 
 ## Setup (30 seconds)
@@ -236,9 +235,9 @@ python -m pytest tests/unit/test_mcp_auth.py -v
 For issues or questions:
 
 1. Check `docs/JWT_AUTHENTICATION.md` for detailed docs
-1. Run `python examples/jwt_auth_demo.py` for examples
-1. Review `tests/unit/test_mcp_auth.py` for usage patterns
-1. Open GitHub issue with error details
+2. Run `python examples/jwt_auth_demo.py` for examples
+3. Review `tests/unit/test_mcp_auth.py` for usage patterns
+4. Open GitHub issue with error details
 
 ______________________________________________________________________
 

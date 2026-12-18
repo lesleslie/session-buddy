@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: active role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: lifecycle
+---
+status: active
+role: canonical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: lifecycle
+---
 
 # Contributing to Session Buddy
 
@@ -164,10 +170,10 @@ except:
 #### Code Quality Rules
 
 1. **DRY (Don't Repeat Yourself)**: If you write it twice, you're doing it wrong
-1. **KISS (Keep It Simple, Stupid)**: Complexity is the enemy of maintainability
-1. **YAGNI (You Ain't Gonna Need It)**: Build only what's needed NOW
-1. **Cognitive Complexity ≤15**: Enforced by Ruff
-1. **Maximum Function Length**: 50 lines (soft limit), 100 lines (hard limit)
+2. **KISS (Keep It Simple, Stupid)**: Complexity is the enemy of maintainability
+3. **YAGNI (You Ain't Gonna Need It)**: Build only what's needed NOW
+4. **Cognitive Complexity ≤15**: Enforced by Ruff
+5. **Maximum Function Length**: 50 lines (soft limit), 100 lines (hard limit)
 
 ### Ruff Configuration
 
@@ -353,7 +359,7 @@ Co-Authored-By: Contributor Name <email@example.com>
    pytest --cov=session_buddy --cov-fail-under=85
    ```
 
-1. **Run quality checks**:
+2. **Run quality checks**:
 
    ```bash
    crackerjack lint
@@ -361,9 +367,9 @@ Co-Authored-By: Contributor Name <email@example.com>
    crackerjack security
    ```
 
-1. **Update documentation** if applicable
+3. **Update documentation** if applicable
 
-1. **Add tests** for new functionality (100% coverage on new code)
+4. **Add tests** for new functionality (100% coverage on new code)
 
 ### PR Description Template
 
@@ -402,14 +408,14 @@ Co-Authored-By: Contributor Name <email@example.com>
 ### Review Process
 
 1. **Automated checks**: CI runs tests, linting, type checking
-1. **Code review**: Maintainer reviews for:
+2. **Code review**: Maintainer reviews for:
    - Code quality and style
    - Test coverage
    - Security considerations
    - Documentation
    - Performance impact
-1. **Approval**: At least one maintainer approval required
-1. **Merge**: Squash and merge to main branch
+3. **Approval**: At least one maintainer approval required
+4. **Merge**: Squash and merge to main branch
 
 ## Security Considerations
 
@@ -436,7 +442,7 @@ Include:
        raise ValueError("Invalid path")
    ```
 
-1. **Sanitization**: Remove sensitive data from subprocess environments
+2. **Sanitization**: Remove sensitive data from subprocess environments
 
    ```python
    SENSITIVE_PATTERNS = {"PASSWORD", "TOKEN", "SECRET", "KEY"}
@@ -444,13 +450,13 @@ Include:
           if not any(p in k.upper() for p in SENSITIVE_PATTERNS)}
    ```
 
-1. **Safe Defaults**: Use secure defaults
+3. **Safe Defaults**: Use secure defaults
 
    ```python
    subprocess.run(cmd, shell=False)  # Never shell=True
    ```
 
-1. **Principle of Least Privilege**: Request minimal permissions
+4. **Principle of Least Privilege**: Request minimal permissions
 
 ## Getting Help
 

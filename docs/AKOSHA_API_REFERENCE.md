@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
+
 # Akosha Cloud Sync - API Reference
 
 Developer-facing API documentation for Session-Buddy's Akosha synchronization system.

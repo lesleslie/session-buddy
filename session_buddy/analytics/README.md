@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: complete role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: observability
+---
+status: complete
+role: canonical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: observability
+---
 
 # Session-Buddy Analytics
 
@@ -168,10 +174,10 @@ session_buddy/analytics/
 When adding new analytics features:
 
 1. Add query method to `SessionAnalytics`
-1. Add corresponding CLI command in `cli.py`
-1. Update documentation
-1. Add unit tests
-1. Update this README
+2. Add corresponding CLI command in `cli.py`
+3. Update documentation
+4. Add unit tests
+5. Update this README
 
 ## License
 

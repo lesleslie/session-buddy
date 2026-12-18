@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: learning-pipeline
 ---
@@ -571,30 +569,30 @@ class WorkflowIntegration {
 ### Session Management
 
 1. **Always initialize**: Use `init` at session start
-1. **Regular checkpoints**: Every 30-45 minutes during active development
-1. **Clean endings**: Always use `end` for proper cleanup
-1. **Context before action**: Search before implementing new features
+2. **Regular checkpoints**: Every 30-45 minutes during active development
+3. **Clean endings**: Always use `end` for proper cleanup
+4. **Context before action**: Search before implementing new features
 
 ### Memory Optimization
 
 1. **Progressive search**: Start with `quick_search`, then expand
-1. **Appropriate similarity**: 0.8+ for precise, 0.6+ for exploration
-1. **Tag consistently**: Use meaningful, consistent tags for reflections
-1. **Store insights immediately**: Capture solutions while fresh
+2. **Appropriate similarity**: 0.8+ for precise, 0.6+ for exploration
+3. **Tag consistently**: Use meaningful, consistent tags for reflections
+4. **Store insights immediately**: Capture solutions while fresh
 
 ### Search Strategy
 
 1. **Layer searches**: Combine semantic, concept, and file-based searches
-1. **Use project filtering**: For large knowledge bases
-1. **Time-aware queries**: Consider recency in search terms
-1. **Iterate and refine**: Use search results to refine subsequent searches
+2. **Use project filtering**: For large knowledge bases
+3. **Time-aware queries**: Consider recency in search terms
+4. **Iterate and refine**: Use search results to refine subsequent searches
 
 ### Quality Integration
 
 1. **Monitor trends**: Track quality scores over time
-1. **Act on recommendations**: Implement suggested optimizations
-1. **Document decisions**: Store reasoning behind architectural choices
-1. **Learn from mistakes**: Capture and analyze failure patterns
+2. **Act on recommendations**: Implement suggested optimizations
+3. **Document decisions**: Store reasoning behind architectural choices
+4. **Learn from mistakes**: Capture and analyze failure patterns
 
 ______________________________________________________________________
 

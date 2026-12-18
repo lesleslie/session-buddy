@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: oneiric-config
 ---
+
 # Migration Strategy: Schema v1 → v2
 
 This guide explains how session-buddy migrates legacy `conversations` and `reflections` tables to the enhanced Memori-inspired schema v2.
@@ -40,9 +39,9 @@ This guide explains how session-buddy migrates legacy `conversations` and `refle
 ## Rollout
 
 1. Run with feature flags OFF (default)
-1. Migrate data while v1 continues to work
-1. Enable `use_schema_v2` once validated
-1. Gradually enable LLM extraction and conscious agent
+2. Migrate data while v1 continues to work
+3. Enable `use_schema_v2` once validated
+4. Gradually enable LLM extraction and conscious agent
 
 ## Safety
 

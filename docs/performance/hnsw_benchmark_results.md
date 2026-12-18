@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: observability
 ---
@@ -81,8 +79,8 @@ ______________________________________________________________________
 **The bottleneck is NOT vector similarity search - it's embedding generation:**
 
 1. **Embedding Generation Time:** ~6-25ms per query (ONNX model)
-1. **Actual Vector Search Time:** \<1ms (both HNSW and linear scan are very fast)
-1. **Total Time:** Embedding generation + vector search
+2. **Actual Vector Search Time:** \<1ms (both HNSW and linear scan are very fast)
+3. **Total Time:** Embedding generation + vector search
 
 **The HNSW index IS working** - we can verify this by checking that the indexes are created and used. But since the vector search itself is already sub-millisecond, optimizing it with HNSW doesn't move the needle on total latency.
 
@@ -91,8 +89,8 @@ ______________________________________________________________________
 HNSW provides massive benefits when:
 
 1. **Embeddings are pre-generated and cached** - eliminates 6-25ms overhead
-1. **Search doesn't require embedding generation** - e.g., finding similar items by vector ID
-1. **Much larger datasets** - 100K+ conversations where linear scan becomes slower
+2. **Search doesn't require embedding generation** - e.g., finding similar items by vector ID
+3. **Much larger datasets** - 100K+ conversations where linear scan becomes slower
 
 ## Recommendations
 
@@ -171,18 +169,18 @@ HNSW Settings:
 
 ✅ **All 12 HNSW tests passing:**
 
-1. Index creation on init
-1. Index disabled when setting false
-1. Custom parameters respected
-1. Vector search works with HNSW
-1. ef_search parameter set
-1. Fallback without VSS extension
-1. HNSW disabled no error
-1. Custom HNSW parameters
-1. Different metrics (cosine, l2sq)
-1. Index exists check
-1. Multiple collections independent indexes
-1. Search accuracy with HNSW
+01. Index creation on init
+02. Index disabled when setting false
+03. Custom parameters respected
+04. Vector search works with HNSW
+05. ef_search parameter set
+06. Fallback without VSS extension
+07. HNSW disabled no error
+08. Custom HNSW parameters
+09. Different metrics (cosine, l2sq)
+10. Index exists check
+11. Multiple collections independent indexes
+12. Search accuracy with HNSW
 
 ## Conclusion
 
@@ -201,7 +199,7 @@ HNSW Settings:
 **🎯 Path Forward:**
 
 1. Implement embedding caching (highest impact, lowest effort)
-1. Optimize embedding generation speed (medium effort)
-1. Add batch search capabilities (longer-term)
+2. Optimize embedding generation speed (medium effort)
+3. Add batch search capabilities (longer-term)
 
 The HNSW foundation is solid and ready to provide significant benefits once embedding generation is optimized.

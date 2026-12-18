@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: learning-pipeline
 ---
+
 # Intelligence Engine - Pattern Recognition System
 
 ## Overview
@@ -114,9 +113,9 @@ sequenceDiagram
 ### Core Components
 
 1. **IntelligenceEngine**: Main orchestrator for learning and suggestions
-1. **LearnedSkill**: Consolidated pattern with metadata
-1. **PatternInstance**: Individual pattern occurrence
-1. **SkillLibrary**: Storage and retrieval of learned skills
+2. **LearnedSkill**: Consolidated pattern with metadata
+3. **PatternInstance**: Individual pattern occurrence
+4. **SkillLibrary**: Storage and retrieval of learned skills
 
 ## Key Features
 
@@ -504,9 +503,9 @@ CREATE TABLE intelligence_cross_project_patterns (
 ## Performance Considerations
 
 1. **Skill Library Caching**: Skills are cached in memory after loading
-1. **Semantic Search**: Uses embeddings for pattern matching
-1. **Incremental Learning**: Patterns extracted per checkpoint
-1. **Lazy Consolidation**: Skills consolidated when needed, not eagerly
+2. **Semantic Search**: Uses embeddings for pattern matching
+3. **Incremental Learning**: Patterns extracted per checkpoint
+4. **Lazy Consolidation**: Skills consolidated when needed, not eagerly
 
 ## Troubleshooting
 

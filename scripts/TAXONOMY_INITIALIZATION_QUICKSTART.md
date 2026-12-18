@@ -1,6 +1,12 @@
-______________________________________________________________________
-
-## status: complete role: canonical date: 2026-07-16 last_reviewed: 2026-07-16 superseded_by: null blocks_on: [] topic: architecture
+---
+status: complete
+role: canonical
+date: 2026-07-16
+last_reviewed: 2026-07-16
+superseded_by:
+blocks_on: []
+topic: architecture
+---
 
 # Taxonomy Initialization Quick Reference
 
@@ -19,7 +25,7 @@ python scripts/initialize_taxonomy.py
    python -m session_buddy.storage.migrations migrate
    ```
 
-1. Verify database exists:
+2. Verify database exists:
 
    ```bash
    ls -la .session-buddy/skills.db

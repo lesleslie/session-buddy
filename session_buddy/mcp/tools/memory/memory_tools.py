@@ -1104,11 +1104,18 @@ async def _reset_reflection_database_impl() -> str:
 # ============================================================================
 
 
-def _register_core_memory_tools(mcp: Any) -> None:
+def _register_core_memory_tools(mcp: Any, *, include_reset: bool = True) -> None:
     """Register core memory tools.
 
     Args:
         mcp: FastMCP server instance
+        include_reset: Also register
+            ``session_buddy_reset_reflection_database``. The live server
+            passes ``False``: it registers these tools at import time,
+            outside the tool-profile dispatch, so registering the reset
+            tool here would put it at every tier -- including MINIMAL,
+            which must not expose it. The served reset tool comes from
+            the profile-gated ``register_reflection_reset_tools`` group.
 
     """
 
@@ -1225,12 +1232,19 @@ def _register_core_memory_tools(mcp: Any) -> None:
         """
         return await _delete_reflection_impl(reflection_id)
 
-    @mcp.tool()
-    async def session_buddy_reset_reflection_database() -> str:
-        """Reset the reflection database connection to fix lock issues."""
-        return await _reset_reflection_database_impl()
+    if include_reset:
+
+        @mcp.tool()
+        async def session_buddy_reset_reflection_database() -> str:
+            """Reset the reflection database connection to fix lock issues."""
+            return await _reset_reflection_database_impl()
 
 
-def register_memory_tools(mcp: Any) -> None:
-    """Register all memory management tools with the MCP server."""
-    _register_core_memory_tools(mcp)
+def register_memory_tools(mcp: Any, *, include_reset: bool = True) -> None:
+    """Register all memory management tools with the MCP server.
+
+    Args:
+        mcp: FastMCP server instance
+        include_reset: Forwarded to :func:`_register_core_memory_tools`.
+    """
+    _register_core_memory_tools(mcp, include_reset=include_reset)

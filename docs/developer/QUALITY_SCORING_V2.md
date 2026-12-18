@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: lifecycle
 ---
@@ -17,10 +15,10 @@ topic: lifecycle
 The current quality scoring system (V1) has critical flaws:
 
 1. **Measures Wrong Things**: 50% of score based on permissions and session tools (not code quality)
-1. **Penalizes Modern Tooling**: Missing requirements.txt reduces score even when using UV
-1. **Gameable**: Trust 4 operations = instant +20 points regardless of code quality
-1. **Binary Indicators**: One missing file = -5.7 points, no gradation
-1. **Ignores Actual Quality**: Doesn't check test coverage, lint scores, or code health
+2. **Penalizes Modern Tooling**: Missing requirements.txt reduces score even when using UV
+3. **Gameable**: Trust 4 operations = instant +20 points regardless of code quality
+4. **Binary Indicators**: One missing file = -5.7 points, no gradation
+5. **Ignores Actual Quality**: Doesn't check test coverage, lint scores, or code health
 
 ### Current Algorithm (Flawed)
 
@@ -276,26 +274,26 @@ The flowchart above shows the same 40/30/20/10 split — tabulated here for refe
 ### Phase 1: Crackerjack Integration
 
 1. Use existing `CrackerjackIntegration.get_quality_metrics_history()`
-1. Extract: test_pass_rate, code_coverage, lint_score, security_score, complexity_score
-1. Cache results for 5 minutes to avoid re-running Crackerjack on every checkpoint
+2. Extract: test_pass_rate, code_coverage, lint_score, security_score, complexity_score
+3. Cache results for 5 minutes to avoid re-running Crackerjack on every checkpoint
 
 ### Phase 2: Git Analysis
 
 1. Parse git log for commit patterns
-1. Analyze commit messages for conventional commits format
-1. Check for branch strategy (feature branches vs main-only)
+2. Analyze commit messages for conventional commits format
+3. Check for branch strategy (feature branches vs main-only)
 
 ### Phase 3: Project Structure Analysis
 
 1. Smart detection: UV OR requirements.txt (not penalizing modern tools)
-1. Documentation quality: count docstrings, not just README existence
-1. CI/CD: check workflow status via GitHub API or file timestamps
+2. Documentation quality: count docstrings, not just README existence
+3. CI/CD: check workflow status via GitHub API or file timestamps
 
 ### Phase 4: Security Integration
 
 1. Run bandit/safety via Crackerjack if not cached
-1. Check for .env in .gitignore
-1. Scan for hardcoded secrets patterns
+2. Check for .env in .gitignore
+3. Scan for hardcoded secrets patterns
 
 ## Scoring Examples
 
@@ -347,10 +345,10 @@ hygiene:         4 points   # Clean patterns
 ## Migration Plan
 
 1. **Implement new algorithm** as `calculate_quality_score_v2()`
-1. **Run both algorithms** in parallel for comparison
-1. **Log differences** to analyze scoring changes
-1. **Switch default** after validation period
-1. **Deprecate V1** after 1 month
+2. **Run both algorithms** in parallel for comparison
+3. **Log differences** to analyze scoring changes
+4. **Switch default** after validation period
+5. **Deprecate V1** after 1 month
 
 ## Benefits
 
@@ -395,7 +393,7 @@ quality_data = await calculate_quality_score_v2()
 ## Next Steps
 
 1. Implement `calculate_quality_score_v2()` in `session_buddy/utils/quality_utils_v2.py`
-1. Add Crackerjack integration with caching
-1. Implement git analysis utilities
-1. Create comprehensive test suite
-1. Update MCP tools to use V2
+2. Add Crackerjack integration with caching
+3. Implement git analysis utilities
+4. Create comprehensive test suite
+5. Update MCP tools to use V2

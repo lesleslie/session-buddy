@@ -1477,7 +1477,7 @@ def _register_core_search_tools(mcp: Any) -> None:
         return await _get_more_results_impl(query, offset, limit, project)
 
 
-def _register_specialized_search_tools(mcp: Any) -> None:
+def _register_specialized_search_tools(mcp: Any, *, include_reset: bool = True) -> None:
     """Register specialized search tools (file, concept, code, errors, temporal).
 
     The tool bodies are split across four category-specific helpers to
@@ -1498,11 +1498,13 @@ def _register_specialized_search_tools(mcp: Any) -> None:
 
     Args:
         mcp: FastMCP server instance
+        include_reset: Forwarded to
+            :func:`_register_distillation_and_stats_tools`.
 
     """
     _register_indexed_search_tools(mcp)
     _register_peer_and_temporal_tools(mcp)
-    _register_distillation_and_stats_tools(mcp)
+    _register_distillation_and_stats_tools(mcp, include_reset=include_reset)
     _register_code_and_error_search_tools(mcp)
     _register_distilled_skill_health_tool(mcp)
 
@@ -1668,11 +1670,22 @@ def _register_peer_and_temporal_tools(mcp: Any) -> None:
         return await _session_learning_report_impl(session_id, window_hours)
 
 
-def _register_distillation_and_stats_tools(mcp: Any) -> None:
+def _register_distillation_and_stats_tools(
+    mcp: Any, *, include_reset: bool = True
+) -> None:
     """Register skill distillation and reflection-stats tools.
 
     Extracted from :func:`_register_specialized_search_tools` to keep
     the parent's branch count under the 15-branch pylint ceiling (C901).
+
+    Args:
+        mcp: FastMCP server instance
+        include_reset: Also register
+            ``session_buddy_reset_reflection_database``. The profile
+            dispatch passes ``False`` because the reset tool is its own
+            group (:func:`register_reflection_reset_tools`) that the
+            MINIMAL tier deliberately omits; registering it here would
+            smuggle it into MINIMAL through ``register_search_tools``.
     """
 
     @mcp.tool()
@@ -1704,16 +1717,8 @@ def _register_distillation_and_stats_tools(mcp: Any) -> None:
         """
         return await _search_distilled_skills_impl(query, limit)
 
-    @mcp.tool()
-    async def session_buddy_reset_reflection_database() -> str:
-        """Verify that the reflection database connection is usable.
-
-        Acquires the shared reflection-database connection so a stale or
-        failed handle can be re-established, and reports the outcome.
-        Returns a success confirmation when the connection opens, or a
-        failure message describing the error otherwise.
-        """
-        return await _reset_reflection_database_impl()
+    if include_reset:
+        register_reflection_reset_tools(mcp)
 
     @mcp.tool()
     async def session_buddy_reflection_stats() -> str:
@@ -1913,15 +1918,46 @@ def _register_progressive_search_tools(mcp: Any) -> None:
         return await _tier_stats_impl()
 
 
-def register_search_tools(mcp: Any) -> None:
-    """Register all search-related MCP tools.
+def register_reflection_reset_tools(mcp: Any) -> None:
+    """Register ``session_buddy_reset_reflection_database`` on its own.
+
+    The reset tool is a separate registration group so the tool profile
+    can gate it independently of the search tools: the operator decided
+    on 2026-12-18 that the MINIMAL tier must not expose it, while MINIMAL
+    still needs ``register_search_tools``. This is the implementation the
+    live server has always served (it was registered after, and so
+    replaced, the duplicate in ``memory_tools``).
 
     Args:
         mcp: FastMCP server instance
 
     """
+
+    @mcp.tool()
+    async def session_buddy_reset_reflection_database() -> str:
+        """Verify that the reflection database connection is usable.
+
+        Acquires the shared reflection-database connection so a stale or
+        failed handle can be re-established, and reports the outcome.
+        Returns a success confirmation when the connection opens, or a
+        failure message describing the error otherwise.
+        """
+        return await _reset_reflection_database_impl()
+
+
+def register_search_tools(mcp: Any, *, include_reset: bool = True) -> None:
+    """Register all search-related MCP tools.
+
+    Args:
+        mcp: FastMCP server instance
+        include_reset: Also register the reset tool. ``True`` keeps the
+            historical behaviour for direct callers; the profile dispatch
+            passes ``False`` and registers
+            :func:`register_reflection_reset_tools` as its own group.
+
+    """
     _register_core_search_tools(mcp)
-    _register_specialized_search_tools(mcp)
+    _register_specialized_search_tools(mcp, include_reset=include_reset)
     _register_progressive_search_tools(mcp)
 
 

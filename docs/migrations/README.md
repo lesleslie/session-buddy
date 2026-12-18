@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: oneiric-config
 ---
@@ -19,8 +17,8 @@ Step-by-step guides for migrating between versions and adopting new patterns in 
 ### Core Migrations
 
 1. **[HTTP Client Adapter](http-client-adapter.md)** - Migrate from aiohttp to mcp_common HTTPClientAdapter (11x performance improvement)
-1. **[Health Check Implementation](health-check-implementation.md)** - Add production-ready health checks to your server
-1. **[Oneiric + mcp-common Migration Plan](ONEIRIC_MIGRATION_PLAN.md)** - Internal cutover checklist for Oneiric-only adoption
+2. **[Health Check Implementation](health-check-implementation.md)** - Add production-ready health checks to your server
+3. **[Oneiric + mcp-common Migration Plan](ONEIRIC_MIGRATION_PLAN.md)** - Internal cutover checklist for Oneiric-only adoption
 
 ## Migration Strategy
 
@@ -39,10 +37,10 @@ python -c "from session_buddy.health_checks import get_all_health_checks; import
 ### 2. Plan Migration
 
 1. **Read the relevant migration guide(s)**
-1. **Identify affected code** in your project
-1. **Create a backup** or feature branch
-1. **Follow the step-by-step instructions**
-1. **Test thoroughly** before deploying
+2. **Identify affected code** in your project
+3. **Create a backup** or feature branch
+4. **Follow the step-by-step instructions**
+5. **Test thoroughly** before deploying
 
 ### 3. Testing After Migration
 
@@ -90,18 +88,18 @@ Each migration guide includes:
 If you encounter issues during migration:
 
 1. **Check the troubleshooting section** in the specific migration guide
-1. **Review the ARCHITECTURE.md** for detailed implementation patterns
-1. **Check API_REFERENCE.md** for updated API signatures
-1. **Open an issue** on GitHub with migration details
+2. **Review the ARCHITECTURE.md** for detailed implementation patterns
+3. **Check API_REFERENCE.md** for updated API signatures
+4. **Open an issue** on GitHub with migration details
 
 ## Contributing Migration Guides
 
 To add a new migration guide:
 
 1. Create `docs/migrations/your-migration-name.md`
-1. Follow the [migration guide template](#migration-guide-template)
-1. Add entry to this README
-1. Submit pull request
+2. Follow the [migration guide template](#migration-guide-template)
+3. Add entry to this README
+4. Submit pull request
 
 ### Migration Guide Template
 

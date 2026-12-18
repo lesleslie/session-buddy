@@ -1,14 +1,13 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: observability
 ---
+
 # Crackerjack Metrics Monitoring
 
 ## Overview
@@ -190,8 +189,8 @@ Per-project development activity:
 Actionable insights based on analysis:
 
 1. **CRITICAL: Build success rate declining by 100.0%** - investigate failing builds
-1. **High failure rate for 'test' command (32/76 failed)** - investigate
-1. **Performance: 'all' averaging 117.3s** - consider optimization
+2. **High failure rate for 'test' command (32/76 failed)** - investigate
+3. **Performance: 'all' averaging 117.3s** - consider optimization
 
 ## Use Cases
 
@@ -379,19 +378,19 @@ python scripts/monitor_crackerjack_metrics.py \
 ## Best Practices
 
 1. **Regular Reviews**: Run weekly or monthly reports to track trends
-1. **Alert Thresholds**: Adjust based on your project's tolerance for change
-1. **Historical Context**: Compare similar time periods (account for sprint cycles)
-1. **Action Orientation**: Focus on recommendations with highest impact
-1. **Team Visibility**: Share reports in team meetings or dashboards
-1. **Trend Analysis**: Look for patterns over multiple reports, not single data points
+2. **Alert Thresholds**: Adjust based on your project's tolerance for change
+3. **Historical Context**: Compare similar time periods (account for sprint cycles)
+4. **Action Orientation**: Focus on recommendations with highest impact
+5. **Team Visibility**: Share reports in team meetings or dashboards
+6. **Trend Analysis**: Look for patterns over multiple reports, not single data points
 
 ## Integration with Session Buddy
 
 The monitoring script works seamlessly with Session Buddy's MCP integration:
 
 1. **Automatic Data Collection**: Session Buddy collects metrics during normal development
-1. **No Additional Setup**: Monitoring uses existing data, no configuration needed
-1. **Complementary Tools**: Use alongside Session Buddy's session management features
+2. **No Additional Setup**: Monitoring uses existing data, no configuration needed
+3. **Complementary Tools**: Use alongside Session Buddy's session management features
 
 ## Advanced Usage
 
@@ -437,9 +436,9 @@ for metric, trend in data['metric_trends'].items():
 To enhance the monitoring script:
 
 1. Add new metric types to `CrackerjackMetricsMonitor._analyze_metric_trends()`
-1. Create custom alert logic in `_generate_quality_alerts()`
-1. Add new recommendations in `_generate_recommendations()`
-1. Extend output formats in `format_markdown_report()` or `format_json_report()`
+2. Create custom alert logic in `_generate_quality_alerts()`
+3. Add new recommendations in `_generate_recommendations()`
+4. Extend output formats in `format_markdown_report()` or `format_json_report()`
 
 ## Support
 

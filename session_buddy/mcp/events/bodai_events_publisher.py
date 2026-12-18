@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import socket
 import time
+import typing as t
 from datetime import UTC, datetime
 
 from oneiric.adapters.queue.redis_streams import (
@@ -28,6 +30,30 @@ _tracer = trace.get_tracer(__name__)
 #: ``task.handoff_orphan``, akosha's indexer on
 #: ``websocket_tool_invocation``.
 HEARTBEAT_CHANNEL = "session_buddy.publisher.heartbeat"
+
+
+def encode_stream_fields(data: t.Mapping[str, t.Any]) -> dict[str, t.Any]:
+    """Make a payload dict safe to XADD while keeping flat fields flat.
+
+    Redis stream field values must be ``str | bytes | int | float``; the
+    oneiric adapter passes the mapping straight to ``XADD`` and the client
+    rejects anything else (``union[str, bytes, int, float] object expected;
+    got dict``). ``task.updated`` carries a nested ``diff`` mapping, which
+    made every such publish fail and be swallowed.
+
+    Only containers (``dict``/``list``/``tuple``) are JSON-encoded, each
+    into its own single string field. Scalars are left untouched so the
+    flat wire shape that consumers filter on (``channel`` and friends,
+    without JSON-deserializing) does not change for ``task.created``,
+    ``task.completed`` and the rest. Consumers that want the nested value
+    ``json.loads`` just that field.
+    """
+    return {
+        key: json.dumps(value, separators=(",", ":"), default=str)
+        if isinstance(value, dict | list | tuple)
+        else value
+        for key, value in data.items()
+    }
 
 
 class PublisherHeartbeat(BaseModel):
@@ -64,7 +90,9 @@ class BodaiEventsPublisher:
 
     Writes flat fields via ``adapter.enqueue()`` — ``channel`` is the event
     type, rest of payload is XADD'd as top-level fields. Consumers filter on
-    ``channel`` (in entry["payload"]) without JSON-deserializing.
+    ``channel`` (in entry["payload"]) without JSON-deserializing. A nested
+    value (e.g. ``task.updated``'s ``diff``) is JSON-encoded into its own
+    string field by ``encode_stream_fields`` since XADD cannot carry it.
 
     §3 counters (per mcp-backend-wiring-discipline.md):
       - cycles_total: every publish() call attempt.
@@ -140,7 +168,9 @@ class BodaiEventsPublisher:
                 return None
             self.cycles_total += 1
             try:
-                data = {"channel": event_type} | payload.model_dump(mode="json")
+                data = encode_stream_fields(
+                    {"channel": event_type} | payload.model_dump(mode="json")
+                )
                 message_id = await self._adapter.enqueue(data)
             except Exception as exc:  # noqa: BLE001 — degrade gracefully per spec
                 self.errors_total += 1

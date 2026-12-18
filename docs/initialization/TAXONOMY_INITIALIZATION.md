@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: architecture
 ---
@@ -17,8 +15,8 @@ topic: architecture
 Phase 4 of Session-Buddy introduced three new taxonomy tables for organizing and understanding skills:
 
 1. **skill_categories** - Hierarchical categorization of skills
-1. **skill_modalities** - Multi-modal skill type definitions
-1. **skill_dependencies** - Co-occurrence relationships between skills
+2. **skill_modalities** - Multi-modal skill type definitions
+3. **skill_dependencies** - Co-occurrence relationships between skills
 
 The `initialize_taxonomy.py` script populates these tables with predefined seed data.
 
@@ -37,7 +35,7 @@ Before running the taxonomy initialization:
    python -m session_buddy.storage.migrations migrate
    ```
 
-1. **Database Must Exist**
+2. **Database Must Exist**
 
    The script expects `.session-buddy/skills.db` to exist.
 

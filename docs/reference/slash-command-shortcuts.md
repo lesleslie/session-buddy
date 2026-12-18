@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
@@ -53,10 +51,10 @@ When you run `session-buddy:start` for the first time, the following shortcuts a
 ## How It Works
 
 1. **First-Time Setup**: When `session-buddy:start` runs, it calls `_create_session_shortcuts()`
-1. **Directory Creation**: Creates `~/.claude/commands/` if it doesn't exist
-1. **Shortcut Detection**: Checks if shortcuts already exist to avoid overwriting
-1. **File Creation**: Creates Markdown files with proper Claude Code slash command format
-1. **User Feedback**: Reports which shortcuts were created or already existed
+2. **Directory Creation**: Creates `~/.claude/commands/` if it doesn't exist
+3. **Shortcut Detection**: Checks if shortcuts already exist to avoid overwriting
+4. **File Creation**: Creates Markdown files with proper Claude Code slash command format
+5. **User Feedback**: Reports which shortcuts were created or already existed
 
 ## Architecture
 
@@ -86,9 +84,9 @@ When you run `session-buddy:start` for the first time, the following shortcuts a
 ### Integration Points
 
 1. **Called from**: `_start_impl()` in session_tools.py
-1. **Triggered by**: First `session-buddy:start` execution
-1. **File format**: Markdown with YAML frontmatter (Claude Code standard)
-1. **Location**: Global `~/.claude/commands/` (available in all projects)
+2. **Triggered by**: First `session-buddy:start` execution
+3. **File format**: Markdown with YAML frontmatter (Claude Code standard)
+4. **Location**: Global `~/.claude/commands/` (available in all projects)
 
 ## Claude Code Integration
 
@@ -133,11 +131,11 @@ session-buddy:end
 ## Benefits
 
 1. **Convenience**: Short, memorable commands for frequent operations
-1. **Consistency**: Standardized shortcuts across all projects
-1. **Self-Maintaining**: Automatically created during initialization
-1. **Non-Intrusive**: Only creates shortcuts if they don't already exist
-1. **Discoverable**: Shows up in Claude Code's slash command menu
-1. **Documented**: Each shortcut includes usage descriptions
+2. **Consistency**: Standardized shortcuts across all projects
+3. **Self-Maintaining**: Automatically created during initialization
+4. **Non-Intrusive**: Only creates shortcuts if they don't already exist
+5. **Discoverable**: Shows up in Claude Code's slash command menu
+6. **Documented**: Each shortcut includes usage descriptions
 
 ## Technical Implementation
 

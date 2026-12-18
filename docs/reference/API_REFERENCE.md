@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
@@ -635,8 +633,8 @@ print(f"API Key: {'*' * 8}")  # Never log API keys!
 #### Configuration Priority
 
 1. **Environment Variables** (highest priority): `MY_SERVER_API_KEY=xyz`
-1. **YAML Files**: `config.yaml` or `config.yml`
-1. **Default Values** (lowest priority): Field defaults
+2. **YAML Files**: `config.yaml` or `config.yml`
+3. **Default Values** (lowest priority): Field defaults
 
 #### Example YAML Configuration
 

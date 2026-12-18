@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: mcp-design
 ---
@@ -63,18 +61,18 @@ ______________________________________________________________________
 **`test_websocket_server.py`** (368 lines)
 
 - 12 comprehensive test cases:
-  1. ✅ Server lifecycle (start/stop)
-  1. ✅ Context manager usage
-  1. ✅ Client connections
-  1. ✅ Metrics reception
-  1. ✅ Client registration/unregistration
-  1. ✅ Skill subscriptions
-  1. ✅ Ping/pong heartbeat
-  1. ✅ Multi-client broadcasting
-  1. ✅ Invalid JSON handling
-  1. ✅ Unknown message type handling
-  1. ✅ All-skills subscription
-  1. ✅ Specific skill subscription
+  01. ✅ Server lifecycle (start/stop)
+  02. ✅ Context manager usage
+  03. ✅ Client connections
+  04. ✅ Metrics reception
+  05. ✅ Client registration/unregistration
+  06. ✅ Skill subscriptions
+  07. ✅ Ping/pong heartbeat
+  08. ✅ Multi-client broadcasting
+  09. ✅ Invalid JSON handling
+  10. ✅ Unknown message type handling
+  11. ✅ All-skills subscription
+  12. ✅ Specific skill subscription
 
 ### 3. Examples ✅
 
@@ -397,10 +395,10 @@ ______________________________________________________________________
 ### Production Recommendations
 
 1. **Authentication**: Add JWT token validation
-1. **TLS/SSL**: Enable with certificates
-1. **Rate Limiting**: Per-IP throttling
-1. **Input Validation**: Sanitize all inputs
-1. **Reverse Proxy**: Use nginx/caddy
+2. **TLS/SSL**: Enable with certificates
+3. **Rate Limiting**: Per-IP throttling
+4. **Input Validation**: Sanitize all inputs
+5. **Reverse Proxy**: Use nginx/caddy
 
 ______________________________________________________________________
 
@@ -459,12 +457,12 @@ ______________________________________________________________________
 ## Next Steps
 
 1. ✅ Install dependencies: `pip install -e .`
-1. ✅ Run tests: `pytest tests/test_websocket_server.py -v`
-1. ⏳ Start server: `python examples/run_websocket_server.py`
-1. ⏳ Test with client: `python examples/websocket_client_example.py`
-1. ⏳ Integrate with dashboard/frontend
-1. ⏳ Add authentication for production
-1. ⏳ Deploy with TLS/SSL
+2. ✅ Run tests: `pytest tests/test_websocket_server.py -v`
+3. ⏳ Start server: `python examples/run_websocket_server.py`
+4. ⏳ Test with client: `python examples/websocket_client_example.py`
+5. ⏳ Integrate with dashboard/frontend
+6. ⏳ Add authentication for production
+7. ⏳ Deploy with TLS/SSL
 
 ______________________________________________________________________
 

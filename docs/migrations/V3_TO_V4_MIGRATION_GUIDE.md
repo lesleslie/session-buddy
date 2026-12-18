@@ -1,11 +1,9 @@
-______________________________________________________________________
-
 ---
 status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: oneiric-config
 ---
@@ -452,14 +450,14 @@ ______________________________________________________________________
    lsof ~/.claude/data/session_buddy.db
    ```
 
-1. **Verify V3 migration was applied:**
+2. **Verify V3 migration was applied:**
 
    ```sql
    SELECT * FROM skill_migrations ORDER BY version DESC LIMIT 5;
    -- Should see V3, V2, V1 entries
    ```
 
-1. **Check disk space:**
+3. **Check disk space:**
 
    ```bash
    df -h ~/.claude/data/
@@ -479,7 +477,7 @@ ______________________________________________________________________
    # Kill existing process if needed
    ```
 
-1. **Use different port:**
+2. **Use different port:**
 
    ```python
    server = RealTimeMetricsServer(port=8766)  # Alternate port
@@ -500,14 +498,14 @@ ______________________________________________________________________
    # Need at least 1000 invocations for decent accuracy
    ```
 
-1. **Check feature importance:**
+2. **Check feature importance:**
 
    ```python
    print(result['feature_importance'])
    # Features with importance < 0.05 may not be predictive
    ```
 
-1. **Collect more data:** Model improves with more historical invocations
+3. **Collect more data:** Model improves with more historical invocations
 
 ______________________________________________________________________
 
@@ -521,19 +519,19 @@ After successful migration:
    - Try collaborative filtering recommendations
    - Set up A/B tests for recommendation strategies
 
-1. **Configure Integrations:**
+2. **Configure Integrations:**
 
    - Enable Crackerjack quality gate tracking
    - Set up IDE plugin for context-aware recommendations
    - Configure CI/CD pipeline tracking
 
-1. **Monitor Performance:**
+3. **Monitor Performance:**
 
    - Check anomaly detection reports
    - Review time-series trends
    - Analyze community baselines
 
-1. **Optimize Over Time:**
+4. **Optimize Over Time:**
 
    - Tune predictive models with more data
    - Adjust anomaly detection thresholds
@@ -545,11 +543,9 @@ ______________________________________________________________________
 
 **Documentation:**
 
-
 - `PHASE4_WAVE1_COMPLETION_REPORT.md` - Wave 1 completion (untracked 2026-10-14 in `b69080ea`)
 - `PHASE4_WAVE2_COMPLETION_REPORT.md` - Wave 2 completion (untracked 2026-10-14 in `b69080ea`)
 - `PHASE4_WAVE3_COMPLETION_REPORT.md` - Wave 3 completion (untracked 2026-10-14 in `b69080ea`)
-
 
 **Testing:**
 
