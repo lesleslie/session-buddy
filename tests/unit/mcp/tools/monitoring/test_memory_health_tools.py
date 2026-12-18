@@ -687,3 +687,67 @@ class TestMemoryHealthHelp:
         assert "get_error_hotspots" in text
         assert "get_cleanup_recommendations" in text
         assert "Priority Levels" in text
+
+
+class TestTheToolReadsTheLiveStore:
+    """The tool's analyzer is the registered one -- the live reader.
+
+    The tool used to get a fresh analyzer per call, and that analyzer
+    read a database no writer ever created, so every metric came back
+    zero and the tool reported a healthy, empty store. The registered
+    analyzer reads the live store; the tool has to use it.
+    """
+
+    @pytest.mark.asyncio
+    async def test_the_tool_uses_the_registered_analyzer(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from session_buddy.core.memory_health import MemoryHealthAnalyzer
+        from session_buddy.di import depends
+
+        analyzer = _make_analyzer(
+            reflection_health=_make_metrics(total_reflections=100, stale_reflections=30)
+        )
+        depends.set(MemoryHealthAnalyzer, analyzer)
+        monkeypatch.setattr(
+            memory_health_tools,
+            "get_memory_health_analyzer",
+            lambda: depends.get_sync(MemoryHealthAnalyzer),
+        )
+        try:
+            server = _FakeServer()
+            register_memory_health_tools(server)
+            result = await server.tools["session_buddy_get_reflection_health"]()
+        finally:
+            depends.set(MemoryHealthAnalyzer, None)
+
+        assert result["success"] is True
+        assert result["total_reflections"] == 100
+        assert result["stale_reflections"] == 30
+
+    @pytest.mark.asyncio
+    async def test_a_store_that_cannot_be_read_reports_the_failure_kind(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A store that cannot be read is an error, not a zeroed payload.
+
+        The dead fallback is the failure this plan is about: the tools
+        reported a healthy, empty store when the store was not empty at
+        all. An unreadable store says so.
+        """
+        analyzer = _make_analyzer(
+            get_reflection_health_raises=RuntimeError("the live store is locked")
+        )
+        monkeypatch.setattr(
+            memory_health_tools,
+            "get_memory_health_analyzer",
+            lambda: analyzer,
+        )
+
+        server = _FakeServer()
+        register_memory_health_tools(server)
+        result = await server.tools["session_buddy_get_reflection_health"]()
+
+        assert result["success"] is False
+        assert "the live store is locked" in result["error"]
+        assert "total_reflections" not in result
