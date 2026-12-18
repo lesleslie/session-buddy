@@ -34,12 +34,20 @@ permissions_manager = None
 
 
 @mcp.tool()
-async def search_code_graph(query: str, project: str) -> list[dict[str, object]]:
+async def session_buddy_search_code_graph(
+    query: str, project: str
+) -> list[dict[str, object]]:
     """Search the canonical code graph for symbols matching query in project.
 
     Read-through facade over the ``code_graphs`` v2 table. Additive;
     Akosha and Mahavishnu retain their own indexes as fallback when this
     facade is unreachable. Returns up to 50 hits.
+
+    The name carries the component prefix: every served tool name does,
+    per
+    ``docs/decisions/2026-11-08-mcp-tool-component-prefix-convention.md``
+    Rule 1. The implementation keeps its own name; only the served name
+    is prefixed.
     """
     hits = await _impl_search_code_graph(query=query, project=project)
     return [hit.__dict__ for hit in hits]
@@ -330,7 +338,7 @@ __all__ = [
     "permissions_manager",
     "reflect_on_past",
     "run_server",
-    "search_code_graph",
+    "session_buddy_search_code_graph",
     "session_logger",
     "track_token_usage",
 ]
