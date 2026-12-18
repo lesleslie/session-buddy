@@ -9,7 +9,10 @@ MINIMAL
     Core session lifecycle plus health.  ~3 tools in
     ``MINIMAL_REGISTRATIONS``; health is added via
     ``SESSION_BUDDY_MANDATORY_GROUPS`` so the W0 helper registers it
-    at every profile.
+    at every profile.  MINIMAL deliberately omits the pool tools and the
+    reflection-reset tool (operator decision, 2026-12-18).  Note that
+    ``server_optimized.py`` still registers some groups at import time,
+    outside this dispatch; those are served at every tier.
 STANDARD
     Daily-development essentials on top of MINIMAL.  ~15 tools
     (``STANDARD_REGISTRATIONS``).
@@ -78,6 +81,12 @@ STANDARD_REGISTRATIONS: list[str | Callable] = MINIMAL_REGISTRATIONS + [
     "register_crackerjack_tools",
     "register_feature_flags_tools",
     "register_monitoring_tools",
+    # Pool and reflection-reset groups (operator decision, 2026-12-18):
+    # kept out of MINIMAL, listed here so STANDARD serves exactly the
+    # surface it served when both groups were registered at import time
+    # in server_optimized.py, outside the profile dispatch.
+    "register_pool_tools",
+    "register_reflection_reset_tools",
     "register_access_log_tools",
     "register_channel_session_state_tools",
     "register_channel_tracking_tools",
@@ -168,6 +177,7 @@ from .collaboration.multi_project_tools import register_multi_project_tools
 from .infrastructure.natural_scheduling_tools import (
     register_natural_scheduling_tools,
 )
+from .memory.search_tools import register_reflection_reset_tools
 from .monitoring.prometheus_metrics_tools import register_prometheus_metrics_tools
 from .session.channel_tracking_tools import register_channel_tracking_tools
 
@@ -187,6 +197,18 @@ def register_skills_signer_tools(server: FastMCP) -> None:
     every profile tier per plan §10.3.6.
     """
     logger.debug("skills_signer tools group registered (init in lifespan)")
+
+
+def _register_search_tools(server: FastMCP) -> None:
+    """Register the search tools group without the reflection-reset tool.
+
+    ``register_search_tools`` registers ``session_buddy_reset_reflection_database``
+    by default, and the search group is in MINIMAL. Left as is, that would
+    put the reset tool in MINIMAL, which the operator ruled out on
+    2026-12-18. The reset tool is its own group
+    (``register_reflection_reset_tools``), listed from STANDARD up.
+    """
+    register_search_tools(server, include_reset=False)
 
 
 def _register_skill_tools(server: FastMCP) -> None:
@@ -279,7 +301,10 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
     "register_pool_tools": register_pool_tools,
     "register_prompt_tools": register_prompt_tools,
     "register_prometheus_metrics_tools": register_prometheus_metrics_tools,
-    "register_search_tools": register_search_tools,
+    # Split out of the search group so the profile can gate it: MINIMAL
+    # must not expose the reset tool (operator decision, 2026-12-18).
+    "register_reflection_reset_tools": register_reflection_reset_tools,
+    "register_search_tools": _register_search_tools,
     "register_serverless_tools": register_serverless_tools,
     "register_session_analytics_tools": register_session_analytics_tools,
     "register_session_tools": register_session_tools,
