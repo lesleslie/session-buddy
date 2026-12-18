@@ -3,10 +3,11 @@ status: complete
 role: historical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: auth
 ---
+
 # Security Audit Report - 2025-12-31
 
 ## Executive Summary

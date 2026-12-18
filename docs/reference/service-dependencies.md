@@ -3,7 +3,7 @@ status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: architecture
 ---
@@ -568,9 +568,9 @@ ______________________________________________________________________
 ## Dependency Graph
 
 !!! note "Canonical ecosystem view"
-    This is the canonical Bodai ecosystem-dependencies diagram. Earlier copies appear in
-    `ARCHITECTURE.md:145` and `docs/archive/uncategorized/DOCS_CONSOLIDATION_PLAN.md:593`
-    (archived); those should link here, not duplicate.
+This is the canonical Bodai ecosystem-dependencies diagram. Earlier copies appear in
+`ARCHITECTURE.md:145` and `docs/archive/uncategorized/DOCS_CONSOLIDATION_PLAN.md:593`
+(archived); those should link here, not duplicate.
 
 ```mermaid
 graph TB

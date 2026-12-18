@@ -3,7 +3,7 @@ status: complete
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-09-09
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: learning-pipeline
 ---
@@ -694,6 +694,7 @@ ______________________________________________________________________
 ## 9. 📚 Further Reading
 
 - **[Insights Capture & Deduplication](INSIGHTS_CAPTURE.md)** - Complete technical details
+
 - **[MCP Tools Reference](../user/MCP_TOOLS_REFERENCE.md)** - All intelligence tools
 
 - **[Architecture Overview](../developer/ARCHITECTURE.md)** - System design

@@ -3,7 +3,7 @@ status: active
 role: canonical
 date: 2026-07-16
 last_reviewed: 2026-07-16
-superseded_by: null
+superseded_by:
 blocks_on: []
 topic: lifecycle
 ---
@@ -378,7 +378,7 @@ and this project adheres to Semantic Versioning.
 
 ### Changed
 
-- session-buddy: Delete _lifespan_with_publisher_cleanup wrapper (oneiric-substrate cleanup)
+- session-buddy: Delete \_lifespan_with_publisher_cleanup wrapper (oneiric-substrate cleanup)
 
 ### Fixed
 
@@ -391,7 +391,7 @@ and this project adheres to Semantic Versioning.
 ### Internal
 
 - deps: Bump crackerjack pin to >=0.89.2
-- deps: Bump fastmcp pin to >=4.0.0,<5 (operator correction 2026-10-18)
+- deps: Bump fastmcp pin to >=4.0.0,\<5 (operator correction 2026-10-18)
 - Session-buddy slice — B-list ollama cleanup (plan 5)
 
 ## [0.35.0] - 2026-10-17
@@ -510,7 +510,7 @@ and this project adheres to Semantic Versioning.
 - checkpoint: Add SubagentDetector with per-tree lockfile signal source
 - checkpoint: Add SubagentDetector.write() + lifecycle hook + CLI + MCP tool
 - checkpoint: Module re-exports + cleanup-snapshots CLI
-- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites     Extracts _safe_transient_info and _safe_error_message from orchestrator.py
+- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites Extracts \_safe_transient_info and \_safe_error_message from orchestrator.py
 - Complete Phase 1 ACB config migration
 - complexity-score: Line-weighted cyclomatic average
 - conscious-agent: Multi-worker lock + unconditional access log
@@ -520,14 +520,14 @@ and this project adheres to Semantic Versioning.
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (7 pre-existing flakies documented)
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (F13 sys.modules fix applied; 2 pre-existing flakies documented)
 - coverage: Wave-1 baseline manifest + first backlog doc
-- crackerjack-tools: Harden _format_metrics_section and add unavailable banner
+- crackerjack-tools: Harden \_format_metrics_section and add unavailable banner
 - crackerjack: Producer retry invokes CLI fallback on timeout
 - Delegate MCP auth to mcp_common.auth, keep full backward-compat API
-- fallback: _finalize() single observability-emit point
+- fallback: \_finalize() single observability-emit point
 - fallback: Helper skeleton with lock and disabled check
 - fallback: Parse output, post-filter empty sections, success return
 - fallback: Subprocess invocation with split timeout/cancel handlers
-- fallback: Wire _finalize and OTel span across all outcomes
+- fallback: Wire \_finalize and OTel span across all outcomes
 - feature-flags: Add enable_crackerjack_fallback with full wiring
 - Implement category evolution enhancements with temporal decay
 - Implement Session-Buddy Category Evolution TODOs
@@ -551,7 +551,7 @@ and this project adheres to Semantic Versioning.
 - memory: Cross-tool search_by_source with source_type + project filter
 - Memory_provenance table + memory_lineage MCP tool
 - metrics: Expose Conscious Agent stats as Prometheus counters (Item 6)
-- metrics: Register CRACKERJACK_FALLBACK_* counters and histogram
+- metrics: Register CRACKERJACK_FALLBACK\_\* counters and histogram
 - Migrate launcher to mcp_common.server.launcher.launch() (Phase 4d)
 - Migrate to ACB-backed cache adapters
 - Oneiric secrets adapter for BifrostClient credentials
@@ -564,7 +564,7 @@ and this project adheres to Semantic Versioning.
 - pools: Opt-in per-task reflection storage via reflect_tasks flag
 - pools: Thread source_session_id + source_artifact_uri into task reflections
 - precommit: Add Prometheus counter to channel_session_state_writer (task 145)
-- profiles: Wire new register_*_tools into REGISTRATION_MAP
+- profiles: Wire new register\_\*\_tools into REGISTRATION_MAP
 - quality-scoring: Synthesis emits None + unavailable: True
 - quality-scoring: Wire try_crackerjack_cli into consumer chain
 - reflections: Add source_session_id + source_artifact_uri columns
@@ -676,7 +676,7 @@ and this project adheres to Semantic Versioning.
 - Phase 5 Day 3 - Extract server core modules
 - quality_utils_v2: Fix refurb and complexipy violations
 - Reduce cognitive complexity in OllamaProvider and knowledge graph tools
-- Reduce complexity in cleanup and search functions (17→<15)
+- Reduce complexity in cleanup and search functions (17→\<15)
 - Reduce complexity of highest complexity functions (26, 28 → 10-12)
 - Revert "merge: batch1a module5"
 - Scrub PII from error paths + bounded outer run timeout
@@ -919,7 +919,7 @@ and this project adheres to Semantic Versioning.
 - mcp: Drop spurious await on get_activity_summary
 - mcp: Guard redundant signer init in lifespan wrapper
 - mcp: Install bodai_events publisher before lifespan yield
-- mcp: Restore blanket suppression for _publisher.aclose()
+- mcp: Restore blanket suppression for \_publisher.aclose()
 - memory: Thread project through store_reflection + render real dates in quick_search
 - Move TYPE_CHECKING-only imports to runtime scope
 - multi-project: Add context column to session_links table
@@ -946,7 +946,7 @@ and this project adheres to Semantic Versioning.
 - Resolve two MCP tool bugs
 - scheduling: Make ownership deferral explicit in cancel/execute envelope
 - session-buddy: Adapters/settings.py reads paths.data_dir (nested)
-- session-buddy: Add _coerce_sidecar_meta helper for narrowing read_task_metadata
+- session-buddy: Add \_coerce_sidecar_meta helper for narrowing read_task_metadata
 - session-buddy: Add ty ignore for optional-dep imports
 - session-buddy: Advanced_features + advanced_features_v2 — 2 tests
 - session-buddy: Align v2/legacy reflections schema + cache read paths
@@ -980,7 +980,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Knowledge_graph close resets conn + session_manager DI/template RuntimeError handling
 - session-buddy: Mcp_server_core + server_core git session — 6 tests
 - session-buddy: Metrics + optimized_examples + progressive_search — 3 tests
-- session-buddy: Move sidecar_meta None-handling into _build_task
+- session-buddy: Move sidecar_meta None-handling into \_build_task
 - session-buddy: Narrow union-typed adapter dispatch + use if-expr for sidecar_meta
 - session-buddy: None-coverage defence + workflow patterns outer-exception envelope
 - session-buddy: Phase6 + token_optimization + edge_cases — 3 tests
@@ -999,7 +999,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Remove orphan tool + sync profile docstring
 - session-buddy: Remove unused register_baseline_tools import
 - session-buddy: Remove unused ty ignore directives
-- session-buddy: Rename __code_ingest_file_impl to public code_ingest_file
+- session-buddy: Rename \_\_code_ingest_file_impl to public code_ingest_file
 - session-buddy: Replace 'return None' with bare 'return' in fallback stubs
 - session-buddy: Replace pie chart in QUALITY_SCORING_V2 with table
 - session-buddy: Replace try/except stubs with direct local definitions
@@ -1024,14 +1024,14 @@ and this project adheres to Semantic Versioning.
 - session-buddy: T4 review — extend store_reflection metadata, fix ctx.request_state misuse
 - session-buddy: T5 fix round 1 — persist full task_id in metadata for create/list round-trip
 - session-buddy: T5 fix round 2 — crackerjack ty directive + trivial polish
-- session-buddy: T6 fix round 1 — wire _update_reflection to persist content + tags
+- session-buddy: T6 fix round 1 — wire \_update_reflection to persist content + tags
 - session-buddy: Test_akosha_sync_integration.py — 13 tests
 - session-buddy: Test_cache_tools.py — 2 tests
 - session-buddy: Test_fastmcp_migration.py — 1 test
 - session-buddy: Test_git_operations.py — 2 tests
 - session-buddy: Test_mcp_crackerjack_tools.py integration — 12 tests
 - session-buddy: Test_quality_scoring_helpers.py — 8 tests (cache TTL tz-naive, coverage precision fallback, git RuntimeError catch, CRACKERJACK_AVAILABLE=False contract, coverage-only synthesis)
-- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in _extract_mentioned_files)
+- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in \_extract_mentioned_files)
 - session-buddy: Test_serverless_storage_adapter.py — 9 tests (tz-aware compare)
 - session-buddy: Test_session_tools.py FastMCP 3.4 — 18 tests
 - session-buddy: Test_session_workflows.py — 1 test
@@ -1042,7 +1042,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Widen storage adapter return types + annotate sidecar_meta
 - session-buddy: Wire last_error_at tracking in SignerFeedState
 - session-buddy: Wire register_baseline_tools into registration system
-- session: Allow external workspace paths in _setup_working_directory
+- session: Allow external workspace paths in \_setup_working_directory
 - settings: Remove dead `server_port: 3000` override
 - Simplify checkpoint git commit logic - remove pre-commit hooks interference
 - Single-flight coalescing on tools/call "checkpoint"
@@ -1060,7 +1060,7 @@ and this project adheres to Semantic Versioning.
 - tier 19: fix 11 batch-isolated failures (git_operations + coverage_gaps)
 - tier 20: doctor command + conftest pollution hardening + reflection shim
 - tools: Add asyncio.Lock to lazy singletons + structured ImportError envelope
-- ty: Widen _build_task and _persist_task_update to accept optional dicts
+- ty: Widen \_build_task and \_persist_task_update to accept optional dicts
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
@@ -1131,9 +1131,9 @@ and this project adheres to Semantic Versioning.
 - feature-tracking: Correct TOOL_REGISTRATION_GAPS (2026-09-09)
 - Fix broken badge images in README + Mahavishnu typos in ARCHITECTURE
 - fix: Correct cwd for uv run session-buddy server start
-- frontmatter: Migrate adapter-architecture/* docs
-- frontmatter: Migrate architecture/* docs
-- frontmatter: Migrate auth/* docs
+- frontmatter: Migrate adapter-architecture/\* docs
+- frontmatter: Migrate architecture/\* docs
+- frontmatter: Migrate auth/\* docs
 - frontmatter: Migrate convergence-control-plane/UNIFIED_ROADMAP
 - frontmatter: Migrate docs/api/ + docs/initialization/ (2 files)
 - frontmatter: Migrate docs/design/ (3 files)
@@ -1148,11 +1148,11 @@ and this project adheres to Semantic Versioning.
 - frontmatter: Migrate docs/schemas/ (2 files)
 - frontmatter: Migrate docs/security/SECURITY_ARCHITECTURE.md
 - frontmatter: Migrate docs/user/ (4 files)
-- frontmatter: Migrate learning-pipeline/* docs
-- frontmatter: Migrate lifecycle/* docs (incl. README)
-- frontmatter: Migrate mcp-design/* docs
-- frontmatter: Migrate observability/* docs
-- frontmatter: Migrate oneiric-config/* docs
+- frontmatter: Migrate learning-pipeline/\* docs
+- frontmatter: Migrate lifecycle/\* docs (incl. README)
+- frontmatter: Migrate mcp-design/\* docs
+- frontmatter: Migrate observability/\* docs
+- frontmatter: Migrate oneiric-config/\* docs
 - frontmatter: Migrate storage-consolidation/SYNC_IMPLEMENTATION
 - Mark refactor plans shipped and update PLAN_INDEX
 - Mark SKILL_METRICS_ARCHITECTURE as historical; sibling of unimplemented design
@@ -1309,7 +1309,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Add doc-drift CI guard (2026-08-19)
 - session-buddy: Add tests for 3 uncovered adapters
 - session-buddy: BodaiEventsPublisher e2e Redis round-trip
-- session-buddy: Cross-namespace ACL denies sb.* reads from akosha.* by default
+- session-buddy: Cross-namespace ACL denies sb.\* reads from akosha.\* by default
 - session-buddy: Fix 2 integration test files to new nested shape
 - session-buddy: Fix 6 test files with flat-shape SimpleNamespace fixtures
 - session-buddy: Fix akosha_sync_integration mock to nested cloud_sync
@@ -1446,11 +1446,11 @@ and this project adheres to Semantic Versioning.
 - coverage-wave1: Fix F3 — restore --ignore flag in test_invocation field
 - coverage-wave1: Preflight baseline failure manifest
 - deps: Bump crackerjack>=0.70.0; remove duplicated validator script; fix spec frontmatter
-- deps: Bump mcp-common floor to >=0.26.0,<0.27.0 (Phase 2.5)
+- deps: Bump mcp-common floor to >=0.26.0,\<0.27.0 (Phase 2.5)
 - deps: Bump mcp-common floor to >=0.28.0 for launcher migration (Phase 4)
 - deps: Bump oneiric floor to >=0.19.1
 - discovery: Audit and fill ALL_TOOLS_REGISTRY (Item 5)
-- gitignore: Add .coverage* + untrack .coverage-ratchet.json (bodai 2026-08-17)
+- gitignore: Add .coverage\* + untrack .coverage-ratchet.json (bodai 2026-08-17)
 - gitignore: Add backup file patterns to silence checkpoint tool artifacts
 - gitignore: Also match .lycheecache/ directory form
 - gitignore: Apply Bodai canonical snippet
@@ -1467,7 +1467,7 @@ and this project adheres to Semantic Versioning.
 - Remove .superprofits/ scratch typo, add to .gitignore
 - Remove dead insights pipeline (1,830 LOC) + clean up doc drift
 - Remove session-buddy 1:1 wrapper slash commands
-- Remove tracked .gitignore.bak.* backups
+- Remove tracked .gitignore.bak.\* backups
 - Remove unused ty: ignore directives from mcp/telemetry.py
 - repo: Ignore coverage artifacts
 - Session checkpoint - Phase 4 complete, production-ready
@@ -1477,7 +1477,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Gitignore .superpowers/; archive exceptions for plans/specs
 - session-buddy: Migrate [project.optional-dependencies] → [dependency-groups]
 - session-buddy: Post-Task-1 review follow-ups
-- session-buddy: Raise fastmcp ceiling to <5 (Bodai Phase 3)
+- session-buddy: Raise fastmcp ceiling to \<5 (Bodai Phase 3)
 - session-buddy: Relocate plans to docs/plans/, specs to docs/specs/
 - session-buddy: Remove 6 archived duplicate diagram blocks
 - session-buddy: Remove 6 trivially-low-info diagram blocks from active docs
@@ -1490,7 +1490,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Ty ignore for 11 optional adapter imports
 - session-buddy: Uv python pin 3.14
 - session-buddy: Widen DEFAULT_SKIP_DIRS to include .crackerjack + uv
-- stderr-parsing: Deprecate _parse_stderr_metrics
+- stderr-parsing: Deprecate \_parse_stderr_metrics
 - test-pass-rate: Drop orphan metric from quality_metrics
 - tests: Clean up F401/F841 in test_akosha_sync_integration.py (Item C)
 - Untrack and delete 55 historical *.backup/*.bak files
@@ -1534,7 +1534,7 @@ and this project adheres to Semantic Versioning.
 - checkpoint: Add SubagentDetector with per-tree lockfile signal source
 - checkpoint: Add SubagentDetector.write() + lifecycle hook + CLI + MCP tool
 - checkpoint: Module re-exports + cleanup-snapshots CLI
-- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites     Extracts _safe_transient_info and _safe_error_message from orchestrator.py
+- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites Extracts \_safe_transient_info and \_safe_error_message from orchestrator.py
 - Complete Phase 1 ACB config migration
 - complexity-score: Line-weighted cyclomatic average
 - conscious-agent: Multi-worker lock + unconditional access log
@@ -1544,14 +1544,14 @@ and this project adheres to Semantic Versioning.
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (7 pre-existing flakies documented)
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (F13 sys.modules fix applied; 2 pre-existing flakies documented)
 - coverage: Wave-1 baseline manifest + first backlog doc
-- crackerjack-tools: Harden _format_metrics_section and add unavailable banner
+- crackerjack-tools: Harden \_format_metrics_section and add unavailable banner
 - crackerjack: Producer retry invokes CLI fallback on timeout
 - Delegate MCP auth to mcp_common.auth, keep full backward-compat API
-- fallback: _finalize() single observability-emit point
+- fallback: \_finalize() single observability-emit point
 - fallback: Helper skeleton with lock and disabled check
 - fallback: Parse output, post-filter empty sections, success return
 - fallback: Subprocess invocation with split timeout/cancel handlers
-- fallback: Wire _finalize and OTel span across all outcomes
+- fallback: Wire \_finalize and OTel span across all outcomes
 - feature-flags: Add enable_crackerjack_fallback with full wiring
 - Implement category evolution enhancements with temporal decay
 - Implement Session-Buddy Category Evolution TODOs
@@ -1575,7 +1575,7 @@ and this project adheres to Semantic Versioning.
 - memory: Cross-tool search_by_source with source_type + project filter
 - Memory_provenance table + memory_lineage MCP tool
 - metrics: Expose Conscious Agent stats as Prometheus counters (Item 6)
-- metrics: Register CRACKERJACK_FALLBACK_* counters and histogram
+- metrics: Register CRACKERJACK_FALLBACK\_\* counters and histogram
 - Migrate launcher to mcp_common.server.launcher.launch() (Phase 4d)
 - Migrate to ACB-backed cache adapters
 - Oneiric secrets adapter for BifrostClient credentials
@@ -1588,7 +1588,7 @@ and this project adheres to Semantic Versioning.
 - pools: Opt-in per-task reflection storage via reflect_tasks flag
 - pools: Thread source_session_id + source_artifact_uri into task reflections
 - precommit: Add Prometheus counter to channel_session_state_writer (task 145)
-- profiles: Wire new register_*_tools into REGISTRATION_MAP
+- profiles: Wire new register\_\*\_tools into REGISTRATION_MAP
 - quality-scoring: Synthesis emits None + unavailable: True
 - quality-scoring: Wire try_crackerjack_cli into consumer chain
 - reflections: Add source_session_id + source_artifact_uri columns
@@ -1700,7 +1700,7 @@ and this project adheres to Semantic Versioning.
 - Phase 5 Day 3 - Extract server core modules
 - quality_utils_v2: Fix refurb and complexipy violations
 - Reduce cognitive complexity in OllamaProvider and knowledge graph tools
-- Reduce complexity in cleanup and search functions (17→<15)
+- Reduce complexity in cleanup and search functions (17→\<15)
 - Reduce complexity of highest complexity functions (26, 28 → 10-12)
 - Revert "merge: batch1a module5"
 - Scrub PII from error paths + bounded outer run timeout
@@ -1941,7 +1941,7 @@ and this project adheres to Semantic Versioning.
 - mcp: Align Session-Buddy with streamable-http transport
 - mcp: Drop spurious await on get_activity_summary
 - mcp: Guard redundant signer init in lifespan wrapper
-- mcp: Restore blanket suppression for _publisher.aclose()
+- mcp: Restore blanket suppression for \_publisher.aclose()
 - memory: Thread project through store_reflection + render real dates in quick_search
 - Move TYPE_CHECKING-only imports to runtime scope
 - multi-project: Add context column to session_links table
@@ -1966,7 +1966,7 @@ and this project adheres to Semantic Versioning.
 - Resolve two MCP tool bugs
 - scheduling: Make ownership deferral explicit in cancel/execute envelope
 - session-buddy: Adapters/settings.py reads paths.data_dir (nested)
-- session-buddy: Add _coerce_sidecar_meta helper for narrowing read_task_metadata
+- session-buddy: Add \_coerce_sidecar_meta helper for narrowing read_task_metadata
 - session-buddy: Add ty ignore for optional-dep imports
 - session-buddy: Advanced_features + advanced_features_v2 — 2 tests
 - session-buddy: Align v2/legacy reflections schema + cache read paths
@@ -2000,7 +2000,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Knowledge_graph close resets conn + session_manager DI/template RuntimeError handling
 - session-buddy: Mcp_server_core + server_core git session — 6 tests
 - session-buddy: Metrics + optimized_examples + progressive_search — 3 tests
-- session-buddy: Move sidecar_meta None-handling into _build_task
+- session-buddy: Move sidecar_meta None-handling into \_build_task
 - session-buddy: Narrow union-typed adapter dispatch + use if-expr for sidecar_meta
 - session-buddy: None-coverage defence + workflow patterns outer-exception envelope
 - session-buddy: Phase6 + token_optimization + edge_cases — 3 tests
@@ -2019,7 +2019,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Remove orphan tool + sync profile docstring
 - session-buddy: Remove unused register_baseline_tools import
 - session-buddy: Remove unused ty ignore directives
-- session-buddy: Rename __code_ingest_file_impl to public code_ingest_file
+- session-buddy: Rename \_\_code_ingest_file_impl to public code_ingest_file
 - session-buddy: Replace 'return None' with bare 'return' in fallback stubs
 - session-buddy: Replace pie chart in QUALITY_SCORING_V2 with table
 - session-buddy: Replace try/except stubs with direct local definitions
@@ -2044,14 +2044,14 @@ and this project adheres to Semantic Versioning.
 - session-buddy: T4 review — extend store_reflection metadata, fix ctx.request_state misuse
 - session-buddy: T5 fix round 1 — persist full task_id in metadata for create/list round-trip
 - session-buddy: T5 fix round 2 — crackerjack ty directive + trivial polish
-- session-buddy: T6 fix round 1 — wire _update_reflection to persist content + tags
+- session-buddy: T6 fix round 1 — wire \_update_reflection to persist content + tags
 - session-buddy: Test_akosha_sync_integration.py — 13 tests
 - session-buddy: Test_cache_tools.py — 2 tests
 - session-buddy: Test_fastmcp_migration.py — 1 test
 - session-buddy: Test_git_operations.py — 2 tests
 - session-buddy: Test_mcp_crackerjack_tools.py integration — 12 tests
 - session-buddy: Test_quality_scoring_helpers.py — 8 tests (cache TTL tz-naive, coverage precision fallback, git RuntimeError catch, CRACKERJACK_AVAILABLE=False contract, coverage-only synthesis)
-- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in _extract_mentioned_files)
+- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in \_extract_mentioned_files)
 - session-buddy: Test_serverless_storage_adapter.py — 9 tests (tz-aware compare)
 - session-buddy: Test_session_tools.py FastMCP 3.4 — 18 tests
 - session-buddy: Test_session_workflows.py — 1 test
@@ -2062,7 +2062,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Widen storage adapter return types + annotate sidecar_meta
 - session-buddy: Wire last_error_at tracking in SignerFeedState
 - session-buddy: Wire register_baseline_tools into registration system
-- session: Allow external workspace paths in _setup_working_directory
+- session: Allow external workspace paths in \_setup_working_directory
 - settings: Remove dead `server_port: 3000` override
 - Simplify checkpoint git commit logic - remove pre-commit hooks interference
 - Single-flight coalescing on tools/call "checkpoint"
@@ -2080,7 +2080,7 @@ and this project adheres to Semantic Versioning.
 - tier 19: fix 11 batch-isolated failures (git_operations + coverage_gaps)
 - tier 20: doctor command + conftest pollution hardening + reflection shim
 - tools: Add asyncio.Lock to lazy singletons + structured ImportError envelope
-- ty: Widen _build_task and _persist_task_update to accept optional dicts
+- ty: Widen \_build_task and \_persist_task_update to accept optional dicts
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
@@ -2151,9 +2151,9 @@ and this project adheres to Semantic Versioning.
 - feature-tracking: Correct TOOL_REGISTRATION_GAPS (2026-09-09)
 - Fix broken badge images in README + Mahavishnu typos in ARCHITECTURE
 - fix: Correct cwd for uv run session-buddy server start
-- frontmatter: Migrate adapter-architecture/* docs
-- frontmatter: Migrate architecture/* docs
-- frontmatter: Migrate auth/* docs
+- frontmatter: Migrate adapter-architecture/\* docs
+- frontmatter: Migrate architecture/\* docs
+- frontmatter: Migrate auth/\* docs
 - frontmatter: Migrate convergence-control-plane/UNIFIED_ROADMAP
 - frontmatter: Migrate docs/api/ + docs/initialization/ (2 files)
 - frontmatter: Migrate docs/design/ (3 files)
@@ -2168,11 +2168,11 @@ and this project adheres to Semantic Versioning.
 - frontmatter: Migrate docs/schemas/ (2 files)
 - frontmatter: Migrate docs/security/SECURITY_ARCHITECTURE.md
 - frontmatter: Migrate docs/user/ (4 files)
-- frontmatter: Migrate learning-pipeline/* docs
-- frontmatter: Migrate lifecycle/* docs (incl. README)
-- frontmatter: Migrate mcp-design/* docs
-- frontmatter: Migrate observability/* docs
-- frontmatter: Migrate oneiric-config/* docs
+- frontmatter: Migrate learning-pipeline/\* docs
+- frontmatter: Migrate lifecycle/\* docs (incl. README)
+- frontmatter: Migrate mcp-design/\* docs
+- frontmatter: Migrate observability/\* docs
+- frontmatter: Migrate oneiric-config/\* docs
 - frontmatter: Migrate storage-consolidation/SYNC_IMPLEMENTATION
 - Mark refactor plans shipped and update PLAN_INDEX
 - Mark SKILL_METRICS_ARCHITECTURE as historical; sibling of unimplemented design
@@ -2329,7 +2329,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Add doc-drift CI guard (2026-08-19)
 - session-buddy: Add tests for 3 uncovered adapters
 - session-buddy: BodaiEventsPublisher e2e Redis round-trip
-- session-buddy: Cross-namespace ACL denies sb.* reads from akosha.* by default
+- session-buddy: Cross-namespace ACL denies sb.\* reads from akosha.\* by default
 - session-buddy: Fix 2 integration test files to new nested shape
 - session-buddy: Fix 6 test files with flat-shape SimpleNamespace fixtures
 - session-buddy: Fix akosha_sync_integration mock to nested cloud_sync
@@ -2465,11 +2465,11 @@ and this project adheres to Semantic Versioning.
 - coverage-wave1: Fix F3 — restore --ignore flag in test_invocation field
 - coverage-wave1: Preflight baseline failure manifest
 - deps: Bump crackerjack>=0.70.0; remove duplicated validator script; fix spec frontmatter
-- deps: Bump mcp-common floor to >=0.26.0,<0.27.0 (Phase 2.5)
+- deps: Bump mcp-common floor to >=0.26.0,\<0.27.0 (Phase 2.5)
 - deps: Bump mcp-common floor to >=0.28.0 for launcher migration (Phase 4)
 - deps: Bump oneiric floor to >=0.19.1
 - discovery: Audit and fill ALL_TOOLS_REGISTRY (Item 5)
-- gitignore: Add .coverage* + untrack .coverage-ratchet.json (bodai 2026-08-17)
+- gitignore: Add .coverage\* + untrack .coverage-ratchet.json (bodai 2026-08-17)
 - gitignore: Add backup file patterns to silence checkpoint tool artifacts
 - gitignore: Also match .lycheecache/ directory form
 - gitignore: Apply Bodai canonical snippet
@@ -2485,7 +2485,7 @@ and this project adheres to Semantic Versioning.
 - Remove .idea from git tracking, update dependencies
 - Remove .superprofits/ scratch typo, add to .gitignore
 - Remove dead insights pipeline (1,830 LOC) + clean up doc drift
-- Remove tracked .gitignore.bak.* backups
+- Remove tracked .gitignore.bak.\* backups
 - Remove unused ty: ignore directives from mcp/telemetry.py
 - repo: Ignore coverage artifacts
 - Session checkpoint - Phase 4 complete, production-ready
@@ -2495,7 +2495,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Gitignore .superpowers/; archive exceptions for plans/specs
 - session-buddy: Migrate [project.optional-dependencies] → [dependency-groups]
 - session-buddy: Post-Task-1 review follow-ups
-- session-buddy: Raise fastmcp ceiling to <5 (Bodai Phase 3)
+- session-buddy: Raise fastmcp ceiling to \<5 (Bodai Phase 3)
 - session-buddy: Relocate plans to docs/plans/, specs to docs/specs/
 - session-buddy: Remove 6 archived duplicate diagram blocks
 - session-buddy: Remove 6 trivially-low-info diagram blocks from active docs
@@ -2508,7 +2508,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Ty ignore for 11 optional adapter imports
 - session-buddy: Uv python pin 3.14
 - session-buddy: Widen DEFAULT_SKIP_DIRS to include .crackerjack + uv
-- stderr-parsing: Deprecate _parse_stderr_metrics
+- stderr-parsing: Deprecate \_parse_stderr_metrics
 - test-pass-rate: Drop orphan metric from quality_metrics
 - tests: Clean up F401/F841 in test_akosha_sync_integration.py (Item C)
 - Untrack and delete 55 historical *.backup/*.bak files
@@ -2587,7 +2587,7 @@ and this project adheres to Semantic Versioning.
 - checkpoint: Add SubagentDetector with per-tree lockfile signal source
 - checkpoint: Add SubagentDetector.write() + lifecycle hook + CLI + MCP tool
 - checkpoint: Module re-exports + cleanup-snapshots CLI
-- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites     Extracts _safe_transient_info and _safe_error_message from orchestrator.py
+- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites Extracts \_safe_transient_info and \_safe_error_message from orchestrator.py
 - Complete Phase 1 ACB config migration
 - complexity-score: Line-weighted cyclomatic average
 - conscious-agent: Multi-worker lock + unconditional access log
@@ -2597,14 +2597,14 @@ and this project adheres to Semantic Versioning.
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (7 pre-existing flakies documented)
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (F13 sys.modules fix applied; 2 pre-existing flakies documented)
 - coverage: Wave-1 baseline manifest + first backlog doc
-- crackerjack-tools: Harden _format_metrics_section and add unavailable banner
+- crackerjack-tools: Harden \_format_metrics_section and add unavailable banner
 - crackerjack: Producer retry invokes CLI fallback on timeout
 - Delegate MCP auth to mcp_common.auth, keep full backward-compat API
-- fallback: _finalize() single observability-emit point
+- fallback: \_finalize() single observability-emit point
 - fallback: Helper skeleton with lock and disabled check
 - fallback: Parse output, post-filter empty sections, success return
 - fallback: Subprocess invocation with split timeout/cancel handlers
-- fallback: Wire _finalize and OTel span across all outcomes
+- fallback: Wire \_finalize and OTel span across all outcomes
 - feature-flags: Add enable_crackerjack_fallback with full wiring
 - Implement category evolution enhancements with temporal decay
 - Implement Session-Buddy Category Evolution TODOs
@@ -2628,7 +2628,7 @@ and this project adheres to Semantic Versioning.
 - memory: Cross-tool search_by_source with source_type + project filter
 - Memory_provenance table + memory_lineage MCP tool
 - metrics: Expose Conscious Agent stats as Prometheus counters (Item 6)
-- metrics: Register CRACKERJACK_FALLBACK_* counters and histogram
+- metrics: Register CRACKERJACK_FALLBACK\_\* counters and histogram
 - Migrate launcher to mcp_common.server.launcher.launch() (Phase 4d)
 - Migrate to ACB-backed cache adapters
 - Oneiric secrets adapter for BifrostClient credentials
@@ -2641,7 +2641,7 @@ and this project adheres to Semantic Versioning.
 - pools: Opt-in per-task reflection storage via reflect_tasks flag
 - pools: Thread source_session_id + source_artifact_uri into task reflections
 - precommit: Add Prometheus counter to channel_session_state_writer (task 145)
-- profiles: Wire new register_*_tools into REGISTRATION_MAP
+- profiles: Wire new register\_\*\_tools into REGISTRATION_MAP
 - quality-scoring: Synthesis emits None + unavailable: True
 - quality-scoring: Wire try_crackerjack_cli into consumer chain
 - reflections: Add source_session_id + source_artifact_uri columns
@@ -2750,7 +2750,7 @@ and this project adheres to Semantic Versioning.
 - Phase 5 Day 3 - Extract server core modules
 - quality_utils_v2: Fix refurb and complexipy violations
 - Reduce cognitive complexity in OllamaProvider and knowledge graph tools
-- Reduce complexity in cleanup and search functions (17→<15)
+- Reduce complexity in cleanup and search functions (17→\<15)
 - Reduce complexity of highest complexity functions (26, 28 → 10-12)
 - Revert "merge: batch1a module5"
 - Scrub PII from error paths + bounded outer run timeout
@@ -2996,7 +2996,7 @@ and this project adheres to Semantic Versioning.
 - mcp: Align Session-Buddy with streamable-http transport
 - mcp: Drop spurious await on get_activity_summary
 - mcp: Guard redundant signer init in lifespan wrapper
-- mcp: Restore blanket suppression for _publisher.aclose()
+- mcp: Restore blanket suppression for \_publisher.aclose()
 - memory: Thread project through store_reflection + render real dates in quick_search
 - Move TYPE_CHECKING-only imports to runtime scope
 - multi-project: Add context column to session_links table
@@ -3020,7 +3020,7 @@ and this project adheres to Semantic Versioning.
 - Resolve test infrastructure crisis - 14→0 collection errors
 - Resolve two MCP tool bugs
 - scheduling: Make ownership deferral explicit in cancel/execute envelope
-- session-buddy: Add _coerce_sidecar_meta helper for narrowing read_task_metadata
+- session-buddy: Add \_coerce_sidecar_meta helper for narrowing read_task_metadata
 - session-buddy: Add ty ignore for optional-dep imports
 - session-buddy: Advanced_features + advanced_features_v2 — 2 tests
 - session-buddy: Align v2/legacy reflections schema + cache read paths
@@ -3054,7 +3054,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Knowledge_graph close resets conn + session_manager DI/template RuntimeError handling
 - session-buddy: Mcp_server_core + server_core git session — 6 tests
 - session-buddy: Metrics + optimized_examples + progressive_search — 3 tests
-- session-buddy: Move sidecar_meta None-handling into _build_task
+- session-buddy: Move sidecar_meta None-handling into \_build_task
 - session-buddy: Narrow union-typed adapter dispatch + use if-expr for sidecar_meta
 - session-buddy: None-coverage defence + workflow patterns outer-exception envelope
 - session-buddy: Phase6 + token_optimization + edge_cases — 3 tests
@@ -3071,7 +3071,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Remove orphan tool + sync profile docstring
 - session-buddy: Remove unused register_baseline_tools import
 - session-buddy: Remove unused ty ignore directives
-- session-buddy: Rename __code_ingest_file_impl to public code_ingest_file
+- session-buddy: Rename \_\_code_ingest_file_impl to public code_ingest_file
 - session-buddy: Replace 'return None' with bare 'return' in fallback stubs
 - session-buddy: Replace pie chart in QUALITY_SCORING_V2 with table
 - session-buddy: Replace try/except stubs with direct local definitions
@@ -3096,14 +3096,14 @@ and this project adheres to Semantic Versioning.
 - session-buddy: T4 review — extend store_reflection metadata, fix ctx.request_state misuse
 - session-buddy: T5 fix round 1 — persist full task_id in metadata for create/list round-trip
 - session-buddy: T5 fix round 2 — crackerjack ty directive + trivial polish
-- session-buddy: T6 fix round 1 — wire _update_reflection to persist content + tags
+- session-buddy: T6 fix round 1 — wire \_update_reflection to persist content + tags
 - session-buddy: Test_akosha_sync_integration.py — 13 tests
 - session-buddy: Test_cache_tools.py — 2 tests
 - session-buddy: Test_fastmcp_migration.py — 1 test
 - session-buddy: Test_git_operations.py — 2 tests
 - session-buddy: Test_mcp_crackerjack_tools.py integration — 12 tests
 - session-buddy: Test_quality_scoring_helpers.py — 8 tests (cache TTL tz-naive, coverage precision fallback, git RuntimeError catch, CRACKERJACK_AVAILABLE=False contract, coverage-only synthesis)
-- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in _extract_mentioned_files)
+- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in \_extract_mentioned_files)
 - session-buddy: Test_serverless_storage_adapter.py — 9 tests (tz-aware compare)
 - session-buddy: Test_session_tools.py FastMCP 3.4 — 18 tests
 - session-buddy: Test_session_workflows.py — 1 test
@@ -3113,7 +3113,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Widen storage adapter return types + annotate sidecar_meta
 - session-buddy: Wire last_error_at tracking in SignerFeedState
 - session-buddy: Wire register_baseline_tools into registration system
-- session: Allow external workspace paths in _setup_working_directory
+- session: Allow external workspace paths in \_setup_working_directory
 - settings: Remove dead `server_port: 3000` override
 - Simplify checkpoint git commit logic - remove pre-commit hooks interference
 - Single-flight coalescing on tools/call "checkpoint"
@@ -3131,7 +3131,7 @@ and this project adheres to Semantic Versioning.
 - tier 19: fix 11 batch-isolated failures (git_operations + coverage_gaps)
 - tier 20: doctor command + conftest pollution hardening + reflection shim
 - tools: Add asyncio.Lock to lazy singletons + structured ImportError envelope
-- ty: Widen _build_task and _persist_task_update to accept optional dicts
+- ty: Widen \_build_task and \_persist_task_update to accept optional dicts
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
 - Update config, core, deps, docs, tests
@@ -3203,9 +3203,9 @@ and this project adheres to Semantic Versioning.
 - feature-tracking: Correct TOOL_REGISTRATION_GAPS (2026-09-09)
 - Fix broken badge images in README + Mahavishnu typos in ARCHITECTURE
 - fix: Correct cwd for uv run session-buddy server start
-- frontmatter: Migrate adapter-architecture/* docs
-- frontmatter: Migrate architecture/* docs
-- frontmatter: Migrate auth/* docs
+- frontmatter: Migrate adapter-architecture/\* docs
+- frontmatter: Migrate architecture/\* docs
+- frontmatter: Migrate auth/\* docs
 - frontmatter: Migrate convergence-control-plane/UNIFIED_ROADMAP
 - frontmatter: Migrate docs/api/ + docs/initialization/ (2 files)
 - frontmatter: Migrate docs/design/ (3 files)
@@ -3220,11 +3220,11 @@ and this project adheres to Semantic Versioning.
 - frontmatter: Migrate docs/schemas/ (2 files)
 - frontmatter: Migrate docs/security/SECURITY_ARCHITECTURE.md
 - frontmatter: Migrate docs/user/ (4 files)
-- frontmatter: Migrate learning-pipeline/* docs
-- frontmatter: Migrate lifecycle/* docs (incl. README)
-- frontmatter: Migrate mcp-design/* docs
-- frontmatter: Migrate observability/* docs
-- frontmatter: Migrate oneiric-config/* docs
+- frontmatter: Migrate learning-pipeline/\* docs
+- frontmatter: Migrate lifecycle/\* docs (incl. README)
+- frontmatter: Migrate mcp-design/\* docs
+- frontmatter: Migrate observability/\* docs
+- frontmatter: Migrate oneiric-config/\* docs
 - frontmatter: Migrate storage-consolidation/SYNC_IMPLEMENTATION
 - Mark refactor plans shipped and update PLAN_INDEX
 - Mark SKILL_METRICS_ARCHITECTURE as historical; sibling of unimplemented design
@@ -3384,7 +3384,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Add doc-drift CI guard (2026-08-19)
 - session-buddy: Add tests for 3 uncovered adapters
 - session-buddy: BodaiEventsPublisher e2e Redis round-trip
-- session-buddy: Cross-namespace ACL denies sb.* reads from akosha.* by default
+- session-buddy: Cross-namespace ACL denies sb.\* reads from akosha.\* by default
 - session-buddy: GCSStorageOneiric round-trip via fake-gcs-server
 - session-buddy: Per-repo baseline surface gate
 - session-buddy: Task 4 — align test fixtures to new schema contracts
@@ -3506,11 +3506,11 @@ and this project adheres to Semantic Versioning.
 - coverage-wave1: Fix F3 — restore --ignore flag in test_invocation field
 - coverage-wave1: Preflight baseline failure manifest
 - deps: Bump crackerjack>=0.70.0; remove duplicated validator script; fix spec frontmatter
-- deps: Bump mcp-common floor to >=0.26.0,<0.27.0 (Phase 2.5)
+- deps: Bump mcp-common floor to >=0.26.0,\<0.27.0 (Phase 2.5)
 - deps: Bump mcp-common floor to >=0.28.0 for launcher migration (Phase 4)
 - deps: Bump oneiric floor to >=0.19.1
 - discovery: Audit and fill ALL_TOOLS_REGISTRY (Item 5)
-- gitignore: Add .coverage* + untrack .coverage-ratchet.json (bodai 2026-08-17)
+- gitignore: Add .coverage\* + untrack .coverage-ratchet.json (bodai 2026-08-17)
 - gitignore: Add backup file patterns to silence checkpoint tool artifacts
 - gitignore: Also match .lycheecache/ directory form
 - gitignore: Apply Bodai canonical snippet
@@ -3535,7 +3535,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Gitignore .superpowers/; archive exceptions for plans/specs
 - session-buddy: Migrate [project.optional-dependencies] → [dependency-groups]
 - session-buddy: Post-Task-1 review follow-ups
-- session-buddy: Raise fastmcp ceiling to <5 (Bodai Phase 3)
+- session-buddy: Raise fastmcp ceiling to \<5 (Bodai Phase 3)
 - session-buddy: Relocate plans to docs/plans/, specs to docs/specs/
 - session-buddy: Remove 6 archived duplicate diagram blocks
 - session-buddy: Remove 6 trivially-low-info diagram blocks from active docs
@@ -3547,7 +3547,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Ty ignore for 11 optional adapter imports
 - session-buddy: Uv python pin 3.14
 - session-buddy: Widen DEFAULT_SKIP_DIRS to include .crackerjack + uv
-- stderr-parsing: Deprecate _parse_stderr_metrics
+- stderr-parsing: Deprecate \_parse_stderr_metrics
 - test-pass-rate: Drop orphan metric from quality_metrics
 - tests: Clean up F401/F841 in test_akosha_sync_integration.py (Item C)
 - Untrack and delete 55 historical *.backup/*.bak files
@@ -3570,17 +3570,17 @@ and this project adheres to Semantic Versioning.
 
 ### Fixed
 
-- session-buddy: Add _coerce_sidecar_meta helper for narrowing read_task_metadata
+- session-buddy: Add \_coerce_sidecar_meta helper for narrowing read_task_metadata
 - session-buddy: Correct creosote exclude-deps for coredis + rich
 - session-buddy: Correct relative path to mahavishnu spec in CLAUDE.md
 - session-buddy: Import GCSStorageOneiric + if-else narrow sidecar_meta
-- session-buddy: Move sidecar_meta None-handling into _build_task
+- session-buddy: Move sidecar_meta None-handling into \_build_task
 - session-buddy: Narrow union-typed adapter dispatch + use if-expr for sidecar_meta
 - session-buddy: Propagate union to session adapter + use rebinding for sidecar_meta
 - session-buddy: Resolve ty errors + clean suppressions from comprehensive hook sweep
 - session-buddy: T12 visibility_public reads from sidecar metadata
 - session-buddy: Widen storage adapter return types + annotate sidecar_meta
-- ty: Widen _build_task and _persist_task_update to accept optional dicts
+- ty: Widen \_build_task and \_persist_task_update to accept optional dicts
 
 ### Documentation
 
@@ -3623,7 +3623,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: T4 review — extend store_reflection metadata, fix ctx.request_state misuse
 - session-buddy: T5 fix round 1 — persist full task_id in metadata for create/list round-trip
 - session-buddy: T5 fix round 2 — crackerjack ty directive + trivial polish
-- session-buddy: T6 fix round 1 — wire _update_reflection to persist content + tags
+- session-buddy: T6 fix round 1 — wire \_update_reflection to persist content + tags
 
 ### Documentation
 
@@ -3645,7 +3645,7 @@ and this project adheres to Semantic Versioning.
 ### Testing
 
 - session-buddy: Add __init__.py for tests/cache test package
-- session-buddy: Cross-namespace ACL denies sb.* reads from akosha.* by default
+- session-buddy: Cross-namespace ACL denies sb.\* reads from akosha.\* by default
 - session-buddy: GCSStorageOneiric round-trip via fake-gcs-server
 
 ### Internal
@@ -3798,7 +3798,7 @@ and this project adheres to Semantic Versioning.
 
 ### Internal
 
-- deps: Bump mcp-common floor to >=0.26.0,<0.27.0 (Phase 2.5)
+- deps: Bump mcp-common floor to >=0.26.0,\<0.27.0 (Phase 2.5)
 
 ## [0.26.0] - 2026-09-13
 
@@ -3807,7 +3807,7 @@ and this project adheres to Semantic Versioning.
 - mcp: Phase 1 server-published skills (session_buddy_list_skills + session_buddy_get_skill)
 - mcp: Phase 3 server-published agents (list_agents + get_agent + AgentMetadata schema)
 - mcp: Phase 5 installer_cache substrate (atomic + locked marketplace cache)
-- profiles: Wire new register_*_tools into REGISTRATION_MAP
+- profiles: Wire new register\_\*\_tools into REGISTRATION_MAP
 - Register_multi_project_tools over MultiProjectCoordinator
 - Register_natural_scheduling_tools over ReminderScheduler
 - skills-signer: Phase 1.5 ed25519 signing infrastructure
@@ -3839,9 +3839,9 @@ and this project adheres to Semantic Versioning.
 - design: Mark SKILL_METRICS_IMPLEMENTATION as historical; record proposed layout was not built
 - feature-tracking: Correct TOOL_REGISTRATION_GAPS (2026-09-09)
 - fix: Correct cwd for uv run session-buddy server start
-- frontmatter: Migrate adapter-architecture/* docs
-- frontmatter: Migrate architecture/* docs
-- frontmatter: Migrate auth/* docs
+- frontmatter: Migrate adapter-architecture/\* docs
+- frontmatter: Migrate architecture/\* docs
+- frontmatter: Migrate auth/\* docs
 - frontmatter: Migrate convergence-control-plane/UNIFIED_ROADMAP
 - frontmatter: Migrate docs/api/ + docs/initialization/ (2 files)
 - frontmatter: Migrate docs/design/ (3 files)
@@ -3856,11 +3856,11 @@ and this project adheres to Semantic Versioning.
 - frontmatter: Migrate docs/schemas/ (2 files)
 - frontmatter: Migrate docs/security/SECURITY_ARCHITECTURE.md
 - frontmatter: Migrate docs/user/ (4 files)
-- frontmatter: Migrate learning-pipeline/* docs
-- frontmatter: Migrate lifecycle/* docs (incl. README)
-- frontmatter: Migrate mcp-design/* docs
-- frontmatter: Migrate observability/* docs
-- frontmatter: Migrate oneiric-config/* docs
+- frontmatter: Migrate learning-pipeline/\* docs
+- frontmatter: Migrate lifecycle/\* docs (incl. README)
+- frontmatter: Migrate mcp-design/\* docs
+- frontmatter: Migrate observability/\* docs
+- frontmatter: Migrate oneiric-config/\* docs
 - frontmatter: Migrate storage-consolidation/SYNC_IMPLEMENTATION
 - Mark SKILL_METRICS_ARCHITECTURE as historical; sibling of unimplemented design
 - mechanical: Normalize CLI form in docs/api/WEBSOCKET_API.md
@@ -3900,7 +3900,7 @@ and this project adheres to Semantic Versioning.
 
 ### Internal
 
-- session-buddy: Raise fastmcp ceiling to <5 (Bodai Phase 3)
+- session-buddy: Raise fastmcp ceiling to \<5 (Bodai Phase 3)
 
 ## [0.25.3] - 2026-09-04
 
@@ -4026,7 +4026,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Test_git_operations.py — 2 tests
 - session-buddy: Test_mcp_crackerjack_tools.py integration — 12 tests
 - session-buddy: Test_quality_scoring_helpers.py — 8 tests (cache TTL tz-naive, coverage precision fallback, git RuntimeError catch, CRACKERJACK_AVAILABLE=False contract, coverage-only synthesis)
-- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in _extract_mentioned_files)
+- session-buddy: Test_search_tools_extras.py — 5 tests (KeyError in \_extract_mentioned_files)
 - session-buddy: Test_serverless_storage_adapter.py — 9 tests (tz-aware compare)
 - session-buddy: Test_session_tools.py FastMCP 3.4 — 18 tests
 - session-buddy: Test_session_workflows.py — 1 test
@@ -4074,7 +4074,7 @@ and this project adheres to Semantic Versioning.
 - session-buddy: Fix table names in developer ARCHITECTURE ER diagram
 - session-buddy: Refine canonical diagram per wave-11 review
 - session-buddy: Remove duplicate session lifecycle flowchart from README
-- session-buddy: Rename __code_ingest_file_impl to public code_ingest_file
+- session-buddy: Rename \_\_code_ingest_file_impl to public code_ingest_file
 - session-buddy: Replace pie chart in QUALITY_SCORING_V2 with table
 
 ### Documentation
@@ -4085,7 +4085,7 @@ and this project adheres to Semantic Versioning.
 
 ### Internal
 
-- gitignore: Add .coverage* + untrack .coverage-ratchet.json (bodai 2026-08-17)
+- gitignore: Add .coverage\* + untrack .coverage-ratchet.json (bodai 2026-08-17)
 - session-buddy: Remove 6 archived duplicate diagram blocks
 - session-buddy: Remove 6 trivially-low-info diagram blocks from active docs
 - session-buddy: Strip PostgreSQL + Ollama from canonical diagram
@@ -4106,22 +4106,22 @@ and this project adheres to Semantic Versioning.
 - checkpoint: Add stash-free SnapshotMechanism with hardened restore
 - checkpoint: Add SubagentDetector with per-tree lockfile signal source
 - checkpoint: Module re-exports + cleanup-snapshots CLI
-- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites     Extracts _safe_transient_info and _safe_error_message from orchestrator.py
+- checkpoint: Promote PII-scrubbing helpers + migrate 5 log sites Extracts \_safe_transient_info and \_safe_error_message from orchestrator.py
 - coverage-wave1: Regenerated backlog + end-of-wave delta (10 modules lifted)
 - coverage: Batch 1a gate — 5 modules lifted, 0 new failures
 - coverage: Batch 1a gate — 5 modules lifted, 0 wave-1 regressions (3 pre-existing flakies documented)
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (7 pre-existing flakies documented)
 - coverage: Batch 1b gate — 5 modules lifted, 0 wave-1 regressions (F13 sys.modules fix applied; 2 pre-existing flakies documented)
 - coverage: Wave-1 baseline manifest + first backlog doc
-- crackerjack-tools: Harden _format_metrics_section and add unavailable banner
+- crackerjack-tools: Harden \_format_metrics_section and add unavailable banner
 - crackerjack: Producer retry invokes CLI fallback on timeout
-- fallback: _finalize() single observability-emit point
+- fallback: \_finalize() single observability-emit point
 - fallback: Helper skeleton with lock and disabled check
 - fallback: Parse output, post-filter empty sections, success return
 - fallback: Subprocess invocation with split timeout/cancel handlers
-- fallback: Wire _finalize and OTel span across all outcomes
+- fallback: Wire \_finalize and OTel span across all outcomes
 - feature-flags: Add enable_crackerjack_fallback with full wiring
-- metrics: Register CRACKERJACK_FALLBACK_* counters and histogram
+- metrics: Register CRACKERJACK_FALLBACK\_\* counters and histogram
 - precommit: Add Prometheus counter to channel_session_state_writer (task 145)
 - quality-scoring: Synthesis emits None + unavailable: True
 - quality-scoring: Wire try_crackerjack_cli into consumer chain
@@ -4175,7 +4175,7 @@ and this project adheres to Semantic Versioning.
 - crackerjack-fallback: Address 14 final-review issues in single consolidated patch
 - Env-var gate + call-time substrate compat (S-CHANNEL-DURABLE v1.1)
 - fallback: Route get_feature_flags through module attribute and cover enabled path
-- mcp: Restore blanket suppression for _publisher.aclose()
+- mcp: Restore blanket suppression for \_publisher.aclose()
 - session-buddy: Deprecation-safe loop + symbol mapping in code-graph SQL fallback
 - session-buddy: Remove orphan tool + sync profile docstring
 - utils: 2 worktree MCP bugs (sanitization, timeout)
@@ -4276,7 +4276,7 @@ and this project adheres to Semantic Versioning.
 - deps: Bump crackerjack>=0.70.0; remove duplicated validator script; fix spec frontmatter
 - Normalize LICENSE attribution to Robert Leslie and Wedgwood Web Works
 - pyproject: Add [project.scripts] entry for session-buddy CLI
-- stderr-parsing: Deprecate _parse_stderr_metrics
+- stderr-parsing: Deprecate \_parse_stderr_metrics
 - test-pass-rate: Drop orphan metric from quality_metrics
 
 ## [0.20.0] - 2026-07-21
