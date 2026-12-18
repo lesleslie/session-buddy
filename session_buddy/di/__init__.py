@@ -76,6 +76,7 @@ def configure(*, force: bool = False) -> None:
     _register_lifecycle_manager(force)
     _register_hooks_manager(force)  # Register HooksManager for automation
     _register_reflection_database_adapter(force)  # Register reflection DB adapter
+    _register_memory_health_analyzer(force)  # Register memory health analyzer
 
     _configured = True
 
@@ -347,6 +348,36 @@ def _register_reflection_database_adapter(force: bool) -> None:
     # which each consumer must call after fetching the singleton.
     adapter = ReflectionDatabaseAdapterOneiric()
     depends.set(ReflectionDatabaseAdapterOneiric, adapter)
+
+
+def _register_memory_health_analyzer(force: bool) -> None:
+    """Register MemoryHealthAnalyzer with the DI container.
+
+    Args:
+        force: If True, re-registers even if already registered
+
+    Note:
+        The analyzer is the reader for the memory-health MCP tools. It
+        was never registered, so ``get_memory_health_analyzer`` built a
+        new one on every call -- and that one connected to
+        ``<data_dir>/memory/reflections.db``, a file no writer ever
+        created, so every count came back zero and the tools reported a
+        healthy, empty store.
+
+        Registering it puts the analyzer on the singleton path, and the
+        analyzer reads the live store through the reflection adapter
+        registered just above it.
+
+    """
+    from session_buddy.core.memory_health import MemoryHealthAnalyzer
+
+    if not force:
+        with suppress(Exception):  # Catch all DI resolution errors
+            existing = depends.get_sync(MemoryHealthAnalyzer)
+            if isinstance(existing, MemoryHealthAnalyzer):
+                return
+
+    depends.set(MemoryHealthAnalyzer, MemoryHealthAnalyzer())
 
 
 __all__ = [

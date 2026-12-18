@@ -8,13 +8,12 @@ Phase: Week 5 Day 2 - Session Tools Coverage
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import sys
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 class TestSessionOutputBuilder:
@@ -948,6 +947,126 @@ class TestClientWorkingDirectoryDetection:
                         mock_file.assert_called_once()
                         mock_parent.assert_called_once()
                         mock_repo.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# The lifecycle hook scripts call the tools the server serves.
+# ---------------------------------------------------------------------------
+
+#: The tool each hook script must call.
+EXPECTED_HOOK_CALLS = {
+    "sb_checkpoint.py": "session_buddy_checkpoint",
+    "sb_session_end.py": "session_buddy_end",
+    "pre_compact_sync.py": "session_buddy_pre_compact_sync",
+}
+
+#: The bare names the scripts used to call. Each is a live tool name of
+#: some other server, which is exactly why the collision was invisible.
+RETIRED_HOOK_NAMES = (
+    "checkpoint",
+    "end",
+    "pre_compact_sync",
+    "store_reflection",
+    "_code_ingest_file_impl",
+)
+
+HOOKS_DIR = Path(__file__).resolve().parents[2] / ".claude" / "hooks"
+
+
+def _load_hook(script_name: str):
+    """Import one hook script by path."""
+    path = HOOKS_DIR / script_name
+    spec = spec_from_file_location(f"_hook_{path.stem}", path)
+    assert spec is not None and spec.loader is not None
+    module = module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(("script_name", "tool_name"), sorted(EXPECTED_HOOK_CALLS.items()))
+def test_the_hook_calls_the_prefixed_tool(script_name: str, tool_name: str) -> None:
+    """The hook calls the name the server actually serves.
+
+    The scripts used to live in ``~/.claude/scripts`` and call the old
+    unprefixed names. Every one of those calls has been ``Unknown tool``
+    since the component-prefix convention landed, and the scripts
+    discarded the response, so the hooks reported success while doing
+    nothing.
+    """
+    source = (HOOKS_DIR / script_name).read_text(encoding="utf-8")
+    assert f'"{tool_name}"' in source, f"{script_name} must call {tool_name!r}"
+    for retired in RETIRED_HOOK_NAMES:
+        assert f'"{retired}"' not in source, (
+            f"{script_name} still calls the retired bare name {retired!r}"
+        )
+
+
+def test_the_post_tool_hook_calls_the_prefixed_tools() -> None:
+    """The PostToolUse hook calls the prefixed reflection and index tools."""
+    source = (HOOKS_DIR / "sb_post_tool.py").read_text(encoding="utf-8")
+    assert '"session_buddy_store_reflection"' in source
+    assert '"session_buddy__code_ingest_file_impl"' in source
+    for retired in RETIRED_HOOK_NAMES:
+        assert f'"{retired}"' not in source, (
+            f"sb_post_tool.py still calls the retired bare name {retired!r}"
+        )
+
+
+def test_a_failed_call_is_reported_on_stderr(capsys) -> None:
+    """A tool error reaches stderr; the hook still does not block.
+
+    The hook must not stop Claude Code, so it exits 0 either way. What
+    it must not do is fail quietly: a swallowed error is how this hook
+    went missing for a month.
+    """
+    helper = _load_hook("_sb_mcp.py")
+    body = {"result": {"isError": True, "content": [{"text": "Unknown tool: checkpoint"}]}}
+    with (
+        patch.object(helper, "_post", return_value=(body, "sid")),
+        patch.object(helper, "server_is_up", return_value=True),
+    ):
+        ok = helper.call_tool("session_buddy_checkpoint", {})
+
+    assert ok is False
+    assert "Unknown tool: checkpoint" in capsys.readouterr().err
+
+
+def test_an_mcp_error_is_reported_on_stderr(capsys) -> None:
+    """A JSON-RPC error reaches stderr too."""
+    helper = _load_hook("_sb_mcp.py")
+    body = {"error": {"code": -32602, "message": "tool not found"}}
+    with (
+        patch.object(helper, "_post", return_value=(body, "sid")),
+        patch.object(helper, "server_is_up", return_value=True),
+    ):
+        ok = helper.call_tool("session_buddy_checkpoint", {})
+
+    assert ok is False
+    assert "tool not found" in capsys.readouterr().err
+
+
+def test_a_server_that_is_down_is_not_an_error() -> None:
+    """A server that is not running is not a failure the hook reports.
+
+    The hook is fail-open by design -- Claude Code must not be blocked
+    because Session-Buddy is down. It makes no call at all in that
+    case, and it exits 0.
+    """
+    helper = _load_hook("_sb_mcp.py")
+    hook = _load_hook("sb_checkpoint.py")
+    with (
+        patch.object(helper, "server_is_up", return_value=False),
+        patch.object(helper, "_post") as post,
+    ):
+        assert hook.main() == 0
+    post.assert_not_called()
+
+
+def test_the_hooks_live_in_the_repository() -> None:
+    """The scripts are versioned, not loose in the operator's home."""
+    for name in (*EXPECTED_HOOK_CALLS, "sb_post_tool.py", "_sb_mcp.py"):
+        assert (HOOKS_DIR / name).exists(), f"{name} is not in the repository"
 
 
 if __name__ == "__main__":

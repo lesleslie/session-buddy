@@ -135,10 +135,12 @@ class MemoryHealthAnalyzer:
         """Initialize memory health analyzer.
 
         Args:
-            db_path: Path to memory database directory. When None, resolves
-                to ``get_settings().database_path.parent / "memory"`` so test
-                fixtures that monkeypatch SessionBuddySettings._settings will
-                redirect this path.
+            db_path: Path to the DuckDB file holding the reflections. When
+                None, the analyzer reads the **live** store -- the
+                connection the registered reflection adapter holds -- so
+                the metrics are the store's. A directory is still
+                accepted and read as ``<dir>/reflections.db``, which is
+                how the older call sites passed it.
             logger: Optional logger instance
         """
         import os
@@ -147,24 +149,98 @@ class MemoryHealthAnalyzer:
             # Lazy import to avoid circular dependency with session_buddy.settings
             from session_buddy.settings import get_database_path
 
-            settings_db_path = get_database_path()
-            db_path = str(settings_db_path.parent / "memory")
+            db_path = str(get_database_path())
+            # The live store is one DuckDB file, not a directory beside
+            # it. A caller that passes a path passes a directory, which
+            # is read as ``<dir>/reflections.db`` -- the older
+            # convention, kept so those call sites still work.
+            self._own_file: str | None = db_path
+        else:
+            self._own_file = None
         self.db_path = os.path.expanduser(db_path)
         self.logger = logger or logging.getLogger(__name__)
         self._conn: Any = None
 
     def _get_conn(self) -> Any:
-        """Get or create database connection."""
+        """The live store's connection, or one of our own.
+
+        The live path is the registered reflection adapter: it holds the
+        DuckDB connection to the store the fleet actually writes to, and
+        the analyzer reads through it. Opening a second connection to
+        the same file would fail -- DuckDB holds a process-wide lock --
+        and opening the file the analyzer used to open
+        (``<data_dir>/memory/reflections.db``) read a database no writer
+        ever created, so every count came back zero and the tools
+        reported a healthy, empty store.
+        """
         if self._conn is None:
-            # Connect to reflection database
-            db_file = f"{self.db_path}/reflections.db"
-            self._conn = duckdb.connect(db_file)
+            live = self._live_connection()
+            self._conn = live if live is not None else self._own_connection()
         return self._conn
 
+    def _live_connection(self) -> Any | None:
+        """The registered reflection adapter's connection, when it has one."""
+        if self._own_file is None:
+            # An explicit path means this store, not the live one.
+            return None
+        try:
+            from session_buddy.adapters.reflection_adapter_oneiric import (
+                ReflectionDatabaseAdapterOneiric,
+            )
+            from session_buddy.di import depends
+
+            adapter = depends.get_sync(ReflectionDatabaseAdapterOneiric)
+        except Exception:  # pragma: no cover - the adapter is optional  # noqa: BLE001 - an optional adapter must not break the reader
+            return None
+        if adapter is None:
+            return None
+        try:
+            return adapter._get_conn()
+        except Exception:  # noqa: BLE001 - an unopened adapter is not an error here
+            # The adapter has not opened its connection yet. Nothing to
+            # read through; the caller falls back to its own.
+            return None
+
+    def _own_connection(self) -> Any:
+        """Open the file ourselves, for a store the adapter does not own."""
+        if self._own_file is not None:
+            return duckdb.connect(self._own_file)
+        db_file = f"{self.db_path}/reflections.db"
+        return duckdb.connect(db_file)
+
     async def initialize(self) -> None:
-        """Initialize analyzer (ensures database is ready)."""
+        """Initialize the analyzer (ensures the database is ready).
+
+        When the reflection adapter is registered but has not opened its
+        connection, it is initialized here -- the analyzer reads the
+        live store, and the live store's connection is the adapter's.
+        """
+        await self._initialize_live_store()
         _ = self._get_conn()
         self.logger.info("Memory health analyzer initialized")
+
+    async def _initialize_live_store(self) -> None:
+        """Open the registered reflection adapter's connection, if it is idle."""
+        if self._own_file is None:
+            # An explicit path means this store, not the live one.
+            return
+        try:
+            from session_buddy.adapters.reflection_adapter_oneiric import (
+                ReflectionDatabaseAdapterOneiric,
+            )
+            from session_buddy.di import depends
+
+            adapter = depends.get_sync(ReflectionDatabaseAdapterOneiric)
+        except Exception:  # pragma: no cover - the adapter is optional  # noqa: BLE001 - an optional adapter must not break the reader
+            return
+        if adapter is None:
+            return
+        if getattr(adapter, "_initialized", False):
+            return
+        try:
+            await adapter.initialize()
+        except Exception as exc:  # noqa: BLE001 - a store that will not open is reported, not raised
+            self.logger.warning("memory health: the live store did not open: %s", exc)
 
     async def get_reflection_health(
         self, stale_threshold_days: int = 90
@@ -527,18 +603,36 @@ class MemoryHealthAnalyzer:
 DEPENDENCY_KEY = "memory_health_analyzer"
 
 
+#: The analyzer used when the DI container was never configured. One per
+#: process: a second DuckDB connection to the same file is a lock
+#: conflict.
+_fallback_analyzer: MemoryHealthAnalyzer | None = None
+
+
 def get_memory_health_analyzer() -> MemoryHealthAnalyzer:
     """Get or create memory health analyzer instance.
 
     This is the preferred way to access the analyzer,
     using dependency injection for testability.
 
+    The analyzer is registered in the DI container (see
+    ``session_buddy.di.configure``), so the production path gets the
+    registered singleton -- the one that reads the live store. The
+    fallback here is for a process that never configured the container:
+    it keeps one module-level instance rather than a new one per call,
+    because a second DuckDB connection to the same file is a lock
+    conflict.
+
     Returns:
         Shared MemoryHealthAnalyzer instance
     """
+    global _fallback_analyzer
+
     from session_buddy.di import depends
 
     analyzer = depends.get_sync(MemoryHealthAnalyzer)
     if analyzer is None:
-        analyzer = MemoryHealthAnalyzer()
+        if _fallback_analyzer is None:
+            _fallback_analyzer = MemoryHealthAnalyzer()
+        analyzer = _fallback_analyzer
     return analyzer

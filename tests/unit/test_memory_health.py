@@ -380,3 +380,78 @@ async def test_get_cleanup_recommendations_skips_non_recurring_error_type() -> N
     )
 
     assert await analyzer.get_cleanup_recommendations() == []
+
+
+# ---------------------------------------------------------------------------
+# The analyzer reads the live reflection store.
+# ---------------------------------------------------------------------------
+
+
+def test_the_default_path_is_the_live_store() -> None:
+    """With no path, the analyzer points at the live DuckDB file.
+
+    The analyzer used to connect to ``<data_dir>/memory/reflections.db``
+    -- a file no writer ever created, because the live store is
+    ``<data_dir>/reflection.duckdb``. Every count came back zero, so the
+    memory-health tools reported a healthy, empty store.
+    """
+    analyzer = MemoryHealthAnalyzer(logger=Mock())
+    assert analyzer._own_file is not None
+    assert analyzer._own_file.endswith("reflection.duckdb"), (
+        f"the default path is {analyzer._own_file!r}, not the live store's "
+        "reflection.duckdb"
+    )
+    assert not analyzer._own_file.endswith("/memory/reflections.db"), (
+        "the analyzer must not read the file no writer ever created"
+    )
+
+
+def test_an_explicit_path_means_this_store_not_the_live_one() -> None:
+    """An explicit path is the store the caller asked for."""
+    analyzer = MemoryHealthAnalyzer(db_path="/tmp/memory-health", logger=Mock())
+    assert analyzer._own_file is None
+    assert analyzer._live_connection() is None
+
+
+def test_an_explicit_directory_is_read_as_the_older_convention() -> None:
+    """``<dir>/reflections.db`` is how the older call sites passed it."""
+    analyzer = MemoryHealthAnalyzer(db_path="/tmp/memory-health", logger=Mock())
+    fake_conn = Mock()
+    with patch.object(_memory_health.duckdb, "connect", return_value=fake_conn) as connect:
+        assert analyzer._get_conn() is fake_conn
+    connect.assert_called_once_with("/tmp/memory-health/reflections.db")
+
+
+def test_the_live_store_is_read_through_the_registered_adapter() -> None:
+    """With no path, the analyzer reads the adapter's connection.
+
+    The adapter holds the connection to the store the fleet writes to.
+    Opening a second connection to the same file would fail -- DuckDB
+    holds a process-wide lock.
+    """
+    analyzer = MemoryHealthAnalyzer(logger=Mock())
+    with (
+        patch.object(
+            MemoryHealthAnalyzer, "_live_connection", return_value="the live connection"
+        ),
+        patch.object(_memory_health.duckdb, "connect") as connect,
+    ):
+        assert analyzer._get_conn() == "the live connection"
+    connect.assert_not_called()
+
+
+def test_the_fallback_is_one_instance_per_process() -> None:
+    """Without a container, the analyzer is still a singleton.
+
+    A second DuckDB connection to the same file is a lock conflict, so
+    the fallback cannot build a new analyzer per call.
+    """
+    from session_buddy.di import depends
+
+    depends.set(MemoryHealthAnalyzer, None)
+    try:
+        first = _memory_health.get_memory_health_analyzer()
+        second = _memory_health.get_memory_health_analyzer()
+        assert first is second
+    finally:
+        _memory_health._fallback_analyzer = None
