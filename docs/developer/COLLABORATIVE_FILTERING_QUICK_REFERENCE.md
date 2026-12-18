@@ -227,9 +227,9 @@ def is_cold_start_user(user_id: str) -> bool:
 ## Performance Tips
 
 1. **Use caching**: Similarity calculations are cached for 1 hour
-1. **Batch updates**: Update community baselines periodically, not on every request
-1. **Limit results**: Use `limit` parameter to avoid large result sets
-1. **Set appropriate thresholds**: `min_common_skills` affects performance
+2. **Batch updates**: Update community baselines periodically, not on every request
+3. **Limit results**: Use `limit` parameter to avoid large result sets
+4. **Set appropriate thresholds**: `min_common_skills` affects performance
 
 ## Testing
 
@@ -339,5 +339,5 @@ CREATE TABLE skill_community_baselines (
 For issues or questions:
 
 1. Check documentation in `docs/collaborative_filtering.md`
-1. Review test cases in `tests/test_collaborative_filtering.py`
-1. Examine source code in `session_buddy/analytics/collaborative_filtering.py`
+2. Review test cases in `tests/test_collaborative_filtering.py`
+3. Examine source code in `session_buddy/analytics/collaborative_filtering.py`

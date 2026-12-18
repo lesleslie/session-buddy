@@ -174,10 +174,10 @@ class MyProtocol(Protocol):  # noqa: F401
 ### Common False Positives
 
 1. **MCP Tool Exports**: Tools registered via decorators
-1. **Protocol Implementations**: Abstract base classes
-1. **Dynamic Imports**: `importlib.import_module()`
-1. **Test Fixtures**: Used by pytest discovery
-1. **CLI Commands**: Typer/Click command functions
+2. **Protocol Implementations**: Abstract base classes
+3. **Dynamic Imports**: `importlib.import_module()`
+4. **Test Fixtures**: Used by pytest discovery
+5. **CLI Commands**: Typer/Click command functions
 
 ## Best Practices
 
@@ -233,8 +233,8 @@ $ vulture session_buddy/ --min-confidence 80
 **Action Items**:
 
 1. Review unused imports (`List`, `runtime_checkable`)
-1. Fix unsatisfiable `if` condition in `ollama_provider.py:190`
-1. Clean up exception handler variables (use `_` instead)
+2. Fix unsatisfiable `if` condition in `ollama_provider.py:190`
+3. Clean up exception handler variables (use `_` instead)
 
 ## See Also
 

@@ -37,7 +37,7 @@ The quantization system was implemented in `session_buddy/adapters/reflection_ad
    quantization_accuracy_threshold: float = 0.95  # 95% minimum accuracy
    ```
 
-1. **Quantization Method** (reflection_adapter_oneiric.py lines 500-540):
+2. **Quantization Method** (reflection_adapter_oneiric.py lines 500-540):
 
    ```python
    def _quantize_embedding(embedding: list[float]) -> list[int] | None:
@@ -55,7 +55,7 @@ The quantization system was implemented in `session_buddy/adapters/reflection_ad
        return quantized.tolist()
    ```
 
-1. **Dequantization Method** (reflection_adapter_oneiric.py lines 542-570):
+3. **Dequantization Method** (reflection_adapter_oneiric.py lines 542-570):
 
    ```python
    def _dequantize_embedding(quantized: list[int]) -> list[float] | None:
@@ -70,7 +70,7 @@ The quantization system was implemented in `session_buddy/adapters/reflection_ad
        return dequantized.tolist()
    ```
 
-1. **Global Calibration Data** (reflection_adapter_oneiric.py lines 572-615):
+4. **Global Calibration Data** (reflection_adapter_oneiric.py lines 572-615):
 
    - **Fixed calibration**: min=-0.15, max=0.15 for all-MiniLM-L6-v2
    - **Per-dimension calibration**: 384 separate min/max values (one per dimension)
@@ -116,8 +116,8 @@ Std deviation:     <1%
 Quantization works seamlessly with the embedding cache (Task A):
 
 1. **Cache stores**: Original float32 embeddings (full precision)
-1. **Quantization applied**: When embedding is retrieved from cache
-1. **Benefit**: Cache maintains accuracy while enabling memory savings
+2. **Quantization applied**: When embedding is retrieved from cache
+3. **Benefit**: Cache maintains accuracy while enabling memory savings
 
 **Workflow**:
 
@@ -167,9 +167,9 @@ quantized = db._quantize_embedding(cached)  # uint8 for storage/search
 ### Why This Works So Well
 
 1. **L2-Normalization**: Real embeddings are unit vectors (cosine similarity is the metric)
-1. **Narrow Distribution**: Most dimensions are small (±0.15), making quantization precise
-1. **Global Calibration**: Shared range ensures consistent quantization across dataset
-1. **Linear Scaling**: Simple formula with predictable behavior
+2. **Narrow Distribution**: Most dimensions are small (±0.15), making quantization precise
+3. **Global Calibration**: Shared range ensures consistent quantization across dataset
+4. **Linear Scaling**: Simple formula with predictable behavior
 
 ## Performance Impact
 
@@ -186,16 +186,16 @@ quantized = db._quantize_embedding(cached)  # uint8 for storage/search
 With quantization enabled, the semantic search pipeline becomes:
 
 1. **Generate embedding** (uncached): 4.79ms
-1. **Quantize**: \<0.01ms
-1. **HNSW search**: \<1ms
-1. **Total**: **~5.8ms** for uncached queries
+2. **Quantize**: \<0.01ms
+3. **HNSW search**: \<1ms
+4. **Total**: **~5.8ms** for uncached queries
 
 For **cached queries**:
 
 1. **Retrieve from cache**: 0.003ms
-1. **Quantize**: \<0.01ms
-1. **HNSW search**: \<1ms
-1. **Total**: **~1ms** for cached queries
+2. **Quantize**: \<0.01ms
+3. **HNSW search**: \<1ms
+4. **Total**: **~1ms** for cached queries
 
 **Conclusion**: Quantization overhead is negligible compared to embedding generation.
 
@@ -251,8 +251,8 @@ print(f"Accuracy: {similarity:.2%}")  # Should be >95%
 ### Why Scalar Quantization First?
 
 1. **Balanced trade-off**: 4x compression with >95% accuracy
-1. **Production-ready**: Simple, reliable, well-tested
-1. **Future-proof**: Can add binary quantization later for specific use cases
+2. **Production-ready**: Simple, reliable, well-tested
+3. **Future-proof**: Can add binary quantization later for specific use cases
 
 ## Next Steps
 

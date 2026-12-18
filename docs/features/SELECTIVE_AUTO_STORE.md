@@ -23,7 +23,7 @@ This document describes the implementation of selective automatic reflection sto
 Previously, the checkpoint system would either:
 
 1. Always store reflections (creating noise and storage bloat)
-1. Never store reflections automatically (losing valuable context)
+2. Never store reflections automatically (losing valuable context)
 
 This created a dilemma:
 
@@ -119,9 +119,9 @@ Maintains last 10 scores per project for trend analysis.
 The checkpoint tool now:
 
 1. Calls `checkpoint_session(is_manual=True)` for explicit checkpoints
-1. Receives `AutoStoreDecision` in response
-1. Stores reflection with semantic tags if decision is positive
-1. Shows user-friendly message explaining the decision
+2. Receives `AutoStoreDecision` in response
+3. Stores reflection with semantic tags if decision is positive
+4. Shows user-friendly message explaining the decision
 
 ### Semantic Tagging System
 
@@ -252,9 +252,9 @@ With default configuration, expect:
 ### Potential Improvements
 
 1. **AI-Powered Decisions**: Use LLM to analyze checkpoint significance
-1. **User Feedback Loop**: Learn from which reflections are actually searched
-1. **Project-Specific Thresholds**: Different settings per project type
-1. **Time-Based Decay**: Adjust thresholds based on session duration
+2. **User Feedback Loop**: Learn from which reflections are actually searched
+3. **Project-Specific Thresholds**: Different settings per project type
+4. **Time-Based Decay**: Adjust thresholds based on session duration
 
 ### Extension Points
 

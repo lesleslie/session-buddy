@@ -48,9 +48,9 @@ When a user runs `jupyter nbconvert --to pdf` on a notebook containing SVG outpu
 ### Attack Vector
 
 1. Attacker creates a malicious `inkscape.bat` file in a directory
-1. Attacker creates or places a `.ipynb` file with SVG content in the same directory
-1. Victim runs `jupyter nbconvert --to pdf notebook.ipynb` from that directory on Windows
-1. The malicious `inkscape.bat` is executed instead of the legitimate inkscape binary
+2. Attacker creates or places a `.ipynb` file with SVG content in the same directory
+3. Victim runs `jupyter nbconvert --to pdf notebook.ipynb` from that directory on Windows
+4. The malicious `inkscape.bat` is executed instead of the legitimate inkscape binary
 
 ______________________________________________________________________
 
@@ -62,22 +62,22 @@ ______________________________________________________________________
 
 1. **Platform Exclusion**: The vulnerability is **Windows-specific only**. Session-buddy is developed on macOS (`darwin` platform confirmed).
 
-1. **No Direct Usage**: The vulnerable package (`nbconvert`) is not used directly by session-buddy. It is a transitive dependency:
+2. **No Direct Usage**: The vulnerable package (`nbconvert`) is not used directly by session-buddy. It is a transitive dependency:
 
    ```
    session-buddy -> crackerjack -> creosote -> nbconvert
    ```
 
-1. **No nbconvert Usage**: session-buddy does not:
+3. **No nbconvert Usage**: session-buddy does not:
 
    - Convert Jupyter notebooks
    - Use the `--to pdf` flag
    - Process SVG content through nbconvert
    - Accept user-provided notebook files
 
-1. **Development Dependency**: The vulnerable package is only used via `crackerjack`, which is a development dependency for code quality checking.
+4. **Development Dependency**: The vulnerable package is only used via `crackerjack`, which is a development dependency for code quality checking.
 
-1. **No Fix Available**: The latest version of nbconvert (7.16.6) has no available fix. Removing the dependency would require removing crackerjack, which is a core development tool.
+5. **No Fix Available**: The latest version of nbconvert (7.16.6) has no available fix. Removing the dependency would require removing crackerjack, which is a core development tool.
 
 ______________________________________________________________________
 
@@ -86,17 +86,17 @@ ______________________________________________________________________
 ### Current Mitigation (In Place)
 
 1. **Platform Protection**: Development occurs on macOS, not Windows
-1. **No User Input**: Session-buddy does not accept or process notebooks from users
-1. **Development-Only**: The vulnerable code path is only accessible during development
+2. **No User Input**: Session-buddy does not accept or process notebooks from users
+3. **Development-Only**: The vulnerable code path is only accessible during development
 
 ### Additional Mitigations (If Needed)
 
 If Windows development is required in the future:
 
 1. **Disable nbconvert**: Add to `.gitignore` or explicitly exclude from requirements
-1. **Use Container**: Run crackerjack in a Docker container with isolated file system
-1. **Monitor Updates**: Watch for nbconvert security updates
-1. **Alternative Linters**: Consider alternatives to creosote/crackerjack that don't use nbconvert
+2. **Use Container**: Run crackerjack in a Docker container with isolated file system
+3. **Monitor Updates**: Watch for nbconvert security updates
+4. **Alternative Linters**: Consider alternatives to creosote/crackerjack that don't use nbconvert
 
 ______________________________________________________________________
 
@@ -143,9 +143,9 @@ ______________________________________________________________________
 ## Recommendations
 
 1. **Continue Monitoring**: Run `pip-audit` monthly to check for nbconvert updates
-1. **Document Decision**: Record this risk acceptance in project documentation
-1. **No Immediate Action**: No package removal or changes needed at this time
-1. **Windows Awareness**: If adding Windows developers, ensure they understand the limitation
+2. **Document Decision**: Record this risk acceptance in project documentation
+3. **No Immediate Action**: No package removal or changes needed at this time
+4. **Windows Awareness**: If adding Windows developers, ensure they understand the limitation
 
 ______________________________________________________________________
 

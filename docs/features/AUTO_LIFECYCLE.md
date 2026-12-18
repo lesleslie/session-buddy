@@ -223,13 +223,13 @@ Keep SessionStart hook for MCP server startup only.
    - Run checkpoint → Verify auto-compact when needed
    - Quit various ways → Verify auto-cleanup
 
-1. **Non-Git Directory Tests:**
+2. **Non-Git Directory Tests:**
 
    - Start session in /tmp → Verify NO auto-init
    - Manual `/start` → Verify works
    - Manual `/end` → Verify works
 
-1. **Failure Recovery Tests:**
+3. **Failure Recovery Tests:**
 
    - Force quit Claude Code → Verify cleanup runs
    - Network disconnect → Verify cleanup runs
@@ -261,10 +261,10 @@ Keep SessionStart hook for MCP server startup only.
 ## Migration Path
 
 1. **Update server.py** with lifespan handlers
-1. **Test with git repositories** to verify auto-detection
-1. **Test with non-git directories** to verify no interference
-1. **Update documentation** to reflect new behavior
-1. **Clean up old hooks** from settings.json
+2. **Test with git repositories** to verify auto-detection
+3. **Test with non-git directories** to verify no interference
+4. **Update documentation** to reflect new behavior
+5. **Clean up old hooks** from settings.json
 
 ## Timeline
 

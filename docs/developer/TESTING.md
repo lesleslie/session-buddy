@@ -209,14 +209,14 @@ ______________________________________________________________________
    - Add sorting functionality
    - Implement timeframe-based filtering
 
-1. **InterruptionManager Testing** 📅 Not Started
+2. **InterruptionManager Testing** 📅 Not Started
 
    - Create `tests/unit/test_interruption_manager.py`
    - Test context preservation and recovery
    - Test file system monitoring
    - Test activity pattern detection
 
-1. **NaturalScheduler Testing** 📅 Not Started
+3. **NaturalScheduler Testing** 📅 Not Started
 
    - Create `tests/unit/test_natural_scheduler.py`
    - Test time expression parsing
@@ -234,14 +234,14 @@ ______________________________________________________________________
    - Test cross-project search
    - Test session linking
 
-1. **TokenOptimizer Testing**
+2. **TokenOptimizer Testing**
 
    - Test token counting accuracy
    - Test optimization strategies
    - Test caching mechanisms
    - Test chunking for large content
 
-1. **Parameter Validation Testing**
+3. **Parameter Validation Testing**
 
    - Test all validation models
    - Test edge cases and invalid inputs
@@ -257,7 +257,7 @@ ______________________________________________________________________
    - Worktree management workflows
    - Session lifecycle end-to-end
 
-1. **Performance Baselines**
+2. **Performance Baselines**
 
    - Reflection database operations
    - Search performance with large datasets
@@ -273,7 +273,7 @@ ______________________________________________________________________
    - Access control verification
    - Injection attack scenarios
 
-1. **Property-Based Testing**
+2. **Property-Based Testing**
 
    - Use Hypothesis for generative testing
    - Test concurrency edge cases

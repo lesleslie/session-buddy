@@ -273,10 +273,10 @@ python scripts/monitor_crackerjack_metrics.py --alert-threshold 20
 ## Best Practices
 
 1. **Run Regularly**: Weekly or monthly reports
-1. **Track Trends**: Look at multiple reports, not just one
-1. **Act on Alerts**: Critical alerts need immediate attention
-1. **Share with Team**: Use in standups or reviews
-1. **Adjust Thresholds**: Customize for your project's tolerance
+2. **Track Trends**: Look at multiple reports, not just one
+3. **Act on Alerts**: Critical alerts need immediate attention
+4. **Share with Team**: Use in standups or reviews
+5. **Adjust Thresholds**: Customize for your project's tolerance
 
 ## Integration Examples
 
@@ -311,10 +311,10 @@ python scripts/monitor_crackerjack_metrics.py --days 30 --format json > \
 ## Next Steps
 
 1. **Generate your first report**: `python scripts/monitor_crackerjack_metrics.py`
-1. **Review recommendations**: Check the recommendations section
-1. **Set up automation**: Add to cron or CI/CD
-1. **Customize thresholds**: Adjust for your project
-1. **Track improvements**: Compare reports over time
+2. **Review recommendations**: Check the recommendations section
+3. **Set up automation**: Add to cron or CI/CD
+4. **Customize thresholds**: Adjust for your project
+5. **Track improvements**: Compare reports over time
 
 ## Further Reading
 

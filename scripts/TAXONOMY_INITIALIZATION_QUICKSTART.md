@@ -25,7 +25,7 @@ python scripts/initialize_taxonomy.py
    python -m session_buddy.storage.migrations migrate
    ```
 
-1. Verify database exists:
+2. Verify database exists:
 
    ```bash
    ls -la .session-buddy/skills.db

@@ -501,8 +501,8 @@ def get_workflow_recommendations(project_id: str | None = None) -> str:
 When Mahavishnu orchestrates workflows, it should track:
 
 1. **Which skills are used** in each workflow phase
-1. **Workflow outcomes** (success/failure, duration)
-1. **Skill-workflow correlation** (which skills work best in which contexts)
+2. **Workflow outcomes** (success/failure, duration)
+3. **Skill-workflow correlation** (which skills work best in which contexts)
 
 **Example:**
 
@@ -701,19 +701,19 @@ class WorkflowOptimizer:
    - Skill co-occurrence patterns
    - Optimal skill sequences
 
-1. **Predictive Recommendations**
+2. **Predictive Recommendations**
 
    - Predict which skills will be needed next
    - Suggest skill improvements based on failure patterns
    - Workflow optimization based on historical performance
 
-1. **Team Collaboration**
+3. **Team Collaboration**
 
    - Share skill metrics across team members (optional)
    - Aggregate team-level insights
    - Collaborative skill refinement
 
-1. **Visualization**
+4. **Visualization**
 
    - Export data for external visualization tools
    - Built-in charts for skill usage trends

@@ -14,13 +14,13 @@ This document provides comprehensive guidance on session-buddy's deep integratio
 ## Table of Contents
 
 1. [Quick Start](#quick-start)
-1. [MCP Tool Interface](#mcp-tool-interface)
-1. [Integration Architecture](#integration-architecture)
-1. [Hook Output Parsing](#hook-output-parsing)
-1. [API Reference](#api-reference)
-1. [Workflow Examples](#workflow-examples)
-1. [Configuration](#configuration)
-1. [Troubleshooting](#troubleshooting)
+2. [MCP Tool Interface](#mcp-tool-interface)
+3. [Integration Architecture](#integration-architecture)
+4. [Hook Output Parsing](#hook-output-parsing)
+5. [API Reference](#api-reference)
+6. [Workflow Examples](#workflow-examples)
+7. [Configuration](#configuration)
+8. [Troubleshooting](#troubleshooting)
 
 ______________________________________________________________________
 
@@ -329,8 +329,8 @@ def parse_hook_line(line: str) -> HookResult:
 **Solution:** Parse from right to left:
 
 1. Split on last whitespace: `hook_name....... ❌` → `[hook_name......., ❌]`
-1. Strip dots from right: `hook_name.......` → `hook_name`
-1. Handles any hook name pattern correctly
+2. Strip dots from right: `hook_name.......` → `hook_name`
+3. Handles any hook name pattern correctly
 
 ### Example Parsing
 
@@ -730,8 +730,8 @@ ______________________________________________________________________
 **Solutions:**
 
 1. Check MCP server running: `pgrep -fl session-buddy`
-1. Restart MCP server
-1. Check logs: `tail -f ~/.claude/logs/session-buddy.log`
+2. Restart MCP server
+3. Check logs: `tail -f ~/.claude/logs/session-buddy.log`
 
 ### Hook Parsing Fails
 
@@ -746,8 +746,8 @@ ______________________________________________________________________
 **Solutions:**
 
 1. Check raw hook output
-1. Verify hook configuration
-1. Update `hook_parser.py` if format changed
+2. Verify hook configuration
+3. Update `hook_parser.py` if format changed
 
 ### Command Validation Errors
 

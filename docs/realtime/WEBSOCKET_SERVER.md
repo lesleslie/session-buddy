@@ -384,19 +384,19 @@ pytest tests/test_websocket_server.py -v
    python examples/run_websocket_server.py
    ```
 
-1. **Test Client:**
+2. **Test Client:**
 
    ```bash
    python examples/websocket_client_example.py
    ```
 
-1. **Test Specific Skill:**
+3. **Test Specific Skill:**
 
    ```bash
    python examples/websocket_client_example.py pytest-run
    ```
 
-1. **Test Ping/Pong:**
+4. **Test Ping/Pong:**
 
    ```bash
    python examples/websocket_client_example.py --test-ping
@@ -450,7 +450,7 @@ lsof -ti:8765 | xargs kill -9
            return
    ```
 
-1. **TLS/SSL:**
+2. **TLS/SSL:**
 
    ```python
    import ssl
@@ -466,13 +466,13 @@ lsof -ti:8765 | xargs kill -9
    )
    ```
 
-1. **Rate Limiting:**
+3. **Rate Limiting:**
 
    - Limit connections per IP
    - Throttle message frequency
    - Implement backpressure
 
-1. **Input Validation:**
+4. **Input Validation:**
 
    - Validate all incoming JSON
    - Sanitize skill names

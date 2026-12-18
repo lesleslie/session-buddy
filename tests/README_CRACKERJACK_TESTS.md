@@ -180,19 +180,19 @@ When modifying CrackerjackIntegration:
    pytest tests/unit/test_crackerjack_integration.py::TestCrackerjackIntegrationMethodExists
    ```
 
-1. **Check protocol compliance**:
+2. **Check protocol compliance**:
 
    ```bash
    pytest tests/unit/test_protocol_compliance.py::TestCommandRunnerProtocol
    ```
 
-1. **Verify MCP integration**:
+3. **Verify MCP integration**:
 
    ```bash
    pytest tests/integration/test_mcp_crackerjack_tools.py::TestMCPToolExecution
    ```
 
-1. **Run regression tests**:
+4. **Run regression tests**:
 
    ```bash
    pytest tests/unit/test_protocol_compliance.py::TestRegressionPreventionTests

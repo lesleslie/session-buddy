@@ -633,8 +633,8 @@ print(f"API Key: {'*' * 8}")  # Never log API keys!
 #### Configuration Priority
 
 1. **Environment Variables** (highest priority): `MY_SERVER_API_KEY=xyz`
-1. **YAML Files**: `config.yaml` or `config.yml`
-1. **Default Values** (lowest priority): Field defaults
+2. **YAML Files**: `config.yaml` or `config.yml`
+3. **Default Values** (lowest priority): Field defaults
 
 #### Example YAML Configuration
 

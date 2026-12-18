@@ -31,10 +31,10 @@ The main optimization engine that provides:
 #### Optimization Strategies
 
 1. **`truncate_old`**: Prioritizes recent conversations and truncates older content
-1. **`summarize_content`**: Auto-summarizes long conversations while preserving key information
-1. **`prioritize_recent`**: Scores conversations by recency, relevance, and technical content
-1. **`filter_duplicates`**: Removes duplicate or very similar conversations
-1. **`chunk_response`**: Splits large result sets into manageable chunks
+2. **`summarize_content`**: Auto-summarizes long conversations while preserving key information
+3. **`prioritize_recent`**: Scores conversations by recency, relevance, and technical content
+4. **`filter_duplicates`**: Removes duplicate or very similar conversations
+5. **`chunk_response`**: Splits large result sets into manageable chunks
 
 ### 2. MCP Tool Integration
 
@@ -231,10 +231,10 @@ Based on GPT-4 pricing (~$0.01 per 1K tokens):
 ### Planned Features
 
 1. **Adaptive Optimization**: Learn from usage patterns to optimize strategy selection
-1. **Real-time Cost Monitoring**: Live token usage dashboards
-1. **Custom Summarization**: User-defined summary templates
-1. **Compression Analytics**: Detailed breakdown of optimization effectiveness
-1. **Smart Prefetching**: Predict and pre-optimize likely queries
+2. **Real-time Cost Monitoring**: Live token usage dashboards
+3. **Custom Summarization**: User-defined summary templates
+4. **Compression Analytics**: Detailed breakdown of optimization effectiveness
+5. **Smart Prefetching**: Predict and pre-optimize likely queries
 
 ### Integration Opportunities
 
@@ -268,7 +268,7 @@ ______________________________________________________________________
    uv add tiktoken
    ```
 
-1. **Optimize a search result set**:
+2. **Optimize a search result set**:
 
    ```python
    from session_buddy.token_optimizer import TokenOptimizer
@@ -280,7 +280,7 @@ ______________________________________________________________________
    )
    ```
 
-1. **Monitor usage**:
+3. **Monitor usage**:
 
    ```python
    stats = await get_token_usage_stats()

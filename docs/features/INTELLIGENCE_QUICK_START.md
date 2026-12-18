@@ -132,9 +132,9 @@ flowchart TD
 Session Buddy captures insights when:
 
 1. **You run `/checkpoint`**: Extracts insights from conversation so far
-1. **You end session**: Extracts any new insights (duplicates are filtered out)
-1. **Quality threshold**: Only captures insights with confidence ≥0.5 (configurable)
-1. **Rate limiting**: Max 10 insights per checkpoint (configurable)
+2. **You end session**: Extracts any new insights (duplicates are filtered out)
+3. **Quality threshold**: Only captures insights with confidence ≥0.5 (configurable)
+4. **Rate limiting**: Max 10 insights per checkpoint (configurable)
 
 ### Configuration
 
@@ -616,17 +616,17 @@ ______________________________________________________________________
    grep enable_insight_extraction ~/.claude/settings/session-buddy.yaml
    ```
 
-1. **Check conversation has insights**:
+2. **Check conversation has insights**:
 
    - Look for `★ Insight ─────` delimiters
    - Ensure proper formatting (exact delimiters required)
 
-1. **Check confidence threshold**:
+3. **Check confidence threshold**:
 
    - Insights below threshold (default: 0.5) are filtered out
    - Lower threshold temporarily: `export SESSION_BUDDY_INSIGHT_CONFIDENCE="0.3"`
 
-1. **Check logs**:
+4. **Check logs**:
 
    ```bash
    tail -f ~/.claude/logs/session-buddy.log | grep -i insight
@@ -647,7 +647,7 @@ ______________________________________________________________________
    groups = await coordinator.list_project_groups()
    ```
 
-1. **Check dependencies are defined**:
+2. **Check dependencies are defined**:
 
    ```python
    deps = await coordinator.list_dependencies(
@@ -655,7 +655,7 @@ ______________________________________________________________________
    )
    ```
 
-1. **Verify projects share knowledge**:
+3. **Verify projects share knowledge**:
 
    - Ensure reflections are tagged with project names
    - Check `search_insights` with `project="*"` (search all)
@@ -674,13 +674,13 @@ ______________________________________________________________________
 
    If this returns results, your data is there, just not matching your query.
 
-1. **Lower threshold**:
+2. **Lower threshold**:
 
    ```bash
    /session-buddy:search_insights "your query" min_similarity=0.5
    ```
 
-1. **Check database**:
+3. **Check database**:
 
    ```python
    import duckdb

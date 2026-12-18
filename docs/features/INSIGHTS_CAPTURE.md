@@ -351,9 +351,9 @@ python test_e2e_insights_capture.py
 **Test Scenarios**:
 
 1. ✅ **Checkpoint captures insights correctly** - 2 insights extracted
-1. ✅ **Session end deduplicates previously captured insights** - 0 new (all duplicates)
-1. ✅ **Session end captures new insights** - 2 new insights (4 total unique)
-1. ✅ **Database stores all unique insights without duplicates** - 4 unique insights verified
+2. ✅ **Session end deduplicates previously captured insights** - 0 new (all duplicates)
+3. ✅ **Session end captures new insights** - 2 new insights (4 total unique)
+4. ✅ **Database stores all unique insights without duplicates** - 4 unique insights verified
 
 **Test Output**:
 
@@ -569,9 +569,9 @@ ______________________________________________________________________
 **Checks**:
 
 1. Verify feature flag is enabled: `enable_insight_extraction = True`
-1. Check conversation history has `★ Insight` delimiters
-1. Ensure insights meet confidence threshold (default: 0.5)
-1. Check logs for extraction errors: `grep "Insight extraction" ~/.claude/logs/session-buddy.log`
+2. Check conversation history has `★ Insight` delimiters
+3. Ensure insights meet confidence threshold (default: 0.5)
+4. Check logs for extraction errors: `grep "Insight extraction" ~/.claude/logs/session-buddy.log`
 
 ### Duplicates Appearing in Database
 
@@ -580,8 +580,8 @@ ______________________________________________________________________
 **Checks**:
 
 1. Verify session-level hash tracking is working: Check `_captured_insight_hashes` set
-1. Ensure `filter_duplicate_insights()` is being called
-1. Check hash normalization is working: `normalize_insight_content()`
+2. Ensure `filter_duplicate_insights()` is being called
+3. Check hash normalization is working: `normalize_insight_content()`
 
 ### Search Returns No Results
 
@@ -590,9 +590,9 @@ ______________________________________________________________________
 **Checks**:
 
 1. Verify insights exist in database: Direct SQL query
-1. Check `insight_type IS NOT NULL` filter is not too restrictive
-1. Ensure `quality_score` in metadata is set correctly
-1. Verify wildcard handling: Look for special case in `_text_search_insights()`
+2. Check `insight_type IS NOT NULL` filter is not too restrictive
+3. Ensure `quality_score` in metadata is set correctly
+4. Verify wildcard handling: Look for special case in `_text_search_insights()`
 
 ______________________________________________________________________
 

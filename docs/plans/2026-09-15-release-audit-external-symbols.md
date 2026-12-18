@@ -18,7 +18,7 @@ topic: tooling
 > **Read first:**
 >
 > 1. `crackerjack/checks/release_audit.py` — the audit whose scope this plan extends.
-> 1. The diff for `session-buddy@1d42e7` ("feat: emit health-aggregator metrics from /health probe") — the commit that produced the symbol claim CHANGELOG couldn't satisfy.
+> 2. The diff for `session-buddy@1d42e7` ("feat: emit health-aggregator metrics from /health probe") — the commit that produced the symbol claim CHANGELOG couldn't satisfy.
 
 ______________________________________________________________________
 

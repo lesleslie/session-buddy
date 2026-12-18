@@ -32,7 +32,7 @@ The Session Management MCP server integrates directly with Claude Code through t
    uv sync
    ```
 
-1. **Configure Claude Code** (`.mcp.json`):
+2. **Configure Claude Code** (`.mcp.json`):
 
    ```json
    {
@@ -49,7 +49,7 @@ The Session Management MCP server integrates directly with Claude Code through t
    }
    ```
 
-1. **Restart Claude Code** to load the MCP server
+3. **Restart Claude Code** to load the MCP server
 
 #### Available Slash Commands
 
@@ -1059,18 +1059,18 @@ If you deploy a wrapper HTTP API, expose that service in Kubernetes. The MCP ser
 ### Performance Considerations
 
 1. **Connection Pooling**: Use connection pools for databases
-1. **Caching**: Implement caching for frequently accessed data
-1. **Async Operations**: Use async/await for I/O operations
-1. **Resource Limits**: Set appropriate resource limits in production
-1. **Load Balancing**: Use load balancers for high availability
+2. **Caching**: Implement caching for frequently accessed data
+3. **Async Operations**: Use async/await for I/O operations
+4. **Resource Limits**: Set appropriate resource limits in production
+5. **Load Balancing**: Use load balancers for high availability
 
 ### Security Considerations
 
 1. **API Security**: Implement proper authentication and authorization
-1. **Input Validation**: Validate all inputs to prevent injection attacks
-1. **Network Security**: Use HTTPS and proper network isolation
-1. **Secret Management**: Use secret management systems for sensitive data
-1. **Audit Logging**: Log all security-relevant events
+2. **Input Validation**: Validate all inputs to prevent injection attacks
+3. **Network Security**: Use HTTPS and proper network isolation
+4. **Secret Management**: Use secret management systems for sensitive data
+5. **Audit Logging**: Log all security-relevant events
 
 ______________________________________________________________________
 

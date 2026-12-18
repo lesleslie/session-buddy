@@ -63,10 +63,10 @@ sequenceDiagram
 ### Core Components
 
 1. **HookType**: Enumeration of hook points (PRE_CHECKPOINT, POST_ERROR, etc.)
-1. **Hook**: Callable with metadata (name, priority, enabled status)
-1. **HookContext**: Data passed to hooks (session_id, timestamp, file_path, etc.)
-1. **HookResult**: Return value with success status, causal_chain_id, and modifications
-1. **HooksManager**: Central registry and executor for all hooks
+2. **Hook**: Callable with metadata (name, priority, enabled status)
+3. **HookContext**: Data passed to hooks (session_id, timestamp, file_path, etc.)
+4. **HookResult**: Return value with success status, causal_chain_id, and modifications
+5. **HooksManager**: Central registry and executor for all hooks
 
 ## Hook Types
 
@@ -384,9 +384,9 @@ async def test_custom_hook():
 ## Performance Considerations
 
 1. **Keep hooks fast** - They execute synchronously in the workflow
-1. **Use async I/O** - Database calls, HTTP requests should be async
-1. **Avoid heavy computation** - Move to background tasks if needed
-1. **Set appropriate priorities** - Critical validation should execute first
+2. **Use async I/O** - Database calls, HTTP requests should be async
+3. **Avoid heavy computation** - Move to background tasks if needed
+4. **Set appropriate priorities** - Critical validation should execute first
 
 ## Troubleshooting
 

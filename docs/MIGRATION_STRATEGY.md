@@ -38,9 +38,9 @@ This guide explains how session-buddy migrates legacy `conversations` and `refle
 ## Rollout
 
 1. Run with feature flags OFF (default)
-1. Migrate data while v1 continues to work
-1. Enable `use_schema_v2` once validated
-1. Gradually enable LLM extraction and conscious agent
+2. Migrate data while v1 continues to work
+3. Enable `use_schema_v2` once validated
+4. Gradually enable LLM extraction and conscious agent
 
 ## Safety
 

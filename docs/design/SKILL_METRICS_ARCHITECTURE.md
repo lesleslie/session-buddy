@@ -214,13 +214,13 @@ def init_skill_metrics_db() -> duckdb.DuckDBPyConnection
    CREATE INDEX idx_skill_usage_skill_time ON skill_usage(skill_name, invoked_at);
    ```
 
-1. **Pre-computed aggregates**
+2. **Pre-computed aggregates**
 
    - Avoid repeated full-table scans
    - Fast OLAP queries on aggregated data
    - Refreshed on-demand or scheduled
 
-1. **Time-based partitioning** (future enhancement)
+3. **Time-based partitioning** (future enhancement)
 
    ```sql
    -- Partition by month for faster time-range queries
@@ -301,8 +301,8 @@ def cleanup_old_records(retention_days: int = 90):
 **Synergy Opportunities:**
 
 1. **Session Start:** Show top skills for project
-1. **Checkpoint:** Recommend skill improvements
-1. **Session End:** Capture skill usage patterns
+2. **Checkpoint:** Recommend skill improvements
+3. **Session End:** Capture skill usage patterns
 
 ### Workflow Orchestration Integration
 
@@ -375,13 +375,13 @@ def test_concurrent_collection():
    - Collection duration
    - Error rates
 
-1. **Aggregation Metrics**
+2. **Aggregation Metrics**
 
    - Aggregation computation time
    - Number of aggregates computed
    - Query response times
 
-1. **Usage Metrics**
+3. **Usage Metrics**
 
    - Most requested skills
    - Most effective skills
@@ -409,13 +409,13 @@ def health_check() -> str:
    - Optimal skill sequences
    - Skill dependencies
 
-1. **Predictive Recommendations**
+2. **Predictive Recommendations**
 
    - "You usually use skill X after Y"
    - "Projects like yours benefit from skill Z"
    - Workflow optimization suggestions
 
-1. **Trend Analysis**
+3. **Trend Analysis**
 
    - Skill usage over time
    - Seasonal patterns
@@ -429,13 +429,13 @@ def health_check() -> str:
    - Consensus on effective prompts
    - Skill versioning and evolution
 
-1. **Collaborative Filtering**
+2. **Collaborative Filtering**
 
    - "Teams using X also use Y"
    - Cross-team skill sharing
    - Privacy-preserving aggregation
 
-1. **Quality Metrics**
+3. **Quality Metrics**
 
    - Skill refinement tracking
    - A/B testing for skill variations

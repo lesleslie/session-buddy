@@ -317,7 +317,7 @@ The engine implements two-level caching:
    - Value: List of similar users with similarity scores
    - Reduces expensive Jaccard calculations
 
-1. **Recommendation Cache** (implicit via similar users cache)
+2. **Recommendation Cache** (implicit via similar users cache)
 
    - Recommendations depend on similar users
    - Benefits from similar users cache
@@ -336,12 +336,12 @@ Uses efficient SQL patterns:
    FROM other_user_skills
    ```
 
-1. **Subquery Filtering**
+2. **Subquery Filtering**
 
    - Filters users before similarity calculation
    - Reduces result set size
 
-1. **Indexed Queries**
+3. **Indexed Queries**
 
    - All queries use indexed columns
    - Optimized for large datasets
@@ -383,8 +383,8 @@ def _hash_user_id(self, user_id: str) -> str:
 The cold start problem occurs when:
 
 1. New user has no skill history
-1. No similar users can be found
-1. Cannot generate personalized recommendations
+2. No similar users can be found
+3. Cannot generate personalized recommendations
 
 ### Solution: Fallback to Global Popularity
 
@@ -491,18 +491,18 @@ pytest tests/test_collaborative_filtering.py --cov=session_buddy.analytics.colla
 ### Current Limitations
 
 1. **Sparsity Problem**: Requires minimum common skills threshold
-1. **Popularity Bias**: Favors popular skills over niche ones
-1. **Cold Start**: Relies on fallback for new users
-1. **Scalability**: O(n²) similarity calculation for large user bases
+2. **Popularity Bias**: Favors popular skills over niche ones
+3. **Cold Start**: Relies on fallback for new users
+4. **Scalability**: O(n²) similarity calculation for large user bases
 
 ### Potential Improvements
 
 1. **Item-Based Filtering**: Also recommend based on skill similarity
-1. **Matrix Factorization**: Use SVD or ALSO for better scalability
-1. **Hybrid Approach**: Combine with content-based filtering
-1. **Temporal Weighting**: Weight recent interactions higher
-1. **Context Awareness**: Consider workflow phase, project type
-1. **Diversity**: Ensure diverse skill recommendations
+2. **Matrix Factorization**: Use SVD or ALSO for better scalability
+3. **Hybrid Approach**: Combine with content-based filtering
+4. **Temporal Weighting**: Weight recent interactions higher
+5. **Context Awareness**: Consider workflow phase, project type
+6. **Diversity**: Ensure diverse skill recommendations
 
 ## References
 
@@ -515,10 +515,10 @@ pytest tests/test_collaborative_filtering.py --cov=session_buddy.analytics.colla
 When contributing to the collaborative filtering engine:
 
 1. **Maintain privacy**: Always hash user IDs
-1. **Handle cold start**: Provide fallback recommendations
-1. **Cache aggressively**: Similarity calculations are expensive
-1. **Test thoroughly**: Use realistic test data
-1. **Document changes**: Update this README with algorithm changes
+2. **Handle cold start**: Provide fallback recommendations
+3. **Cache aggressively**: Similarity calculations are expensive
+4. **Test thoroughly**: Use realistic test data
+5. **Document changes**: Update this README with algorithm changes
 
 ## License
 

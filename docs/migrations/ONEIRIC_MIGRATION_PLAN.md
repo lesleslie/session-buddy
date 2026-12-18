@@ -54,7 +54,7 @@ ______________________________________________________________________
 1. ✅ **Phase 6 validation** (complete)
    - Re-ran parity matrix - all tests passing (18/18)
    - FastMCP validation complete - tool registration working
-1. **Phase 7: Documentation updates** (required before release)
+2. **Phase 7: Documentation updates** (required before release)
    - Update user documentation with Oneiric-only usage
    - Add migration notes for Oneiric conversion
    - Update API documentation for new implementations
@@ -437,7 +437,7 @@ ______________________________________________________________________
 ## Appendix C: Rollback Plan (Template)
 
 1. Revert to last known good tag.
-1. Restore previous CLI entrypoints and config files.
-1. Remove `.oneiric_cache/` and re-enable legacy status checks.
-1. Reinstall `acb` if Oneiric-only cutover fails.
-1. Re-run MCP tool smoke checks and document impact.
+2. Restore previous CLI entrypoints and config files.
+3. Remove `.oneiric_cache/` and re-enable legacy status checks.
+4. Reinstall `acb` if Oneiric-only cutover fails.
+5. Re-run MCP tool smoke checks and document impact.

@@ -215,10 +215,10 @@ ______________________________________________________________________
 **Adopt Option 2** (Standalone Quality Gate) for the following reasons:
 
 1. **Simplicity**: No crackerjack dependency required
-1. **Flexibility**: Easy to customize thresholds per project
-1. **CI/CD Integration**: Works with any CI system (GitHub Actions, GitLab CI, etc.)
-1. **Clear Failures**: Explicit error messages for failed checks
-1. **Optional Crackerjack**: Can add crackerjack reporting later if needed
+2. **Flexibility**: Easy to customize thresholds per project
+3. **CI/CD Integration**: Works with any CI system (GitHub Actions, GitLab CI, etc.)
+4. **Clear Failures**: Explicit error messages for failed checks
+5. **Optional Crackerjack**: Can add crackerjack reporting later if needed
 
 ### Implementation Plan
 
@@ -294,9 +294,9 @@ ______________________________________________________________________
 ## Next Steps
 
 1. **Create `scripts/quality_gate.py`** with configurable thresholds
-1. **Add to Session Buddy CLI**: `uv run session-buddy quality-check`
-1. **Test in development workflow** before committing
-1. **Document in CONTRIBUTING.md** for contributors
+2. **Add to Session Buddy CLI**: `uv run session-buddy quality-check`
+3. **Test in development workflow** before committing
+4. **Document in CONTRIBUTING.md** for contributors
 
 ______________________________________________________________________
 

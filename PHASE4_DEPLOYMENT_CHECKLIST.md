@@ -599,9 +599,9 @@ ______________________________________________________________________
 **Issues Encountered?**
 
 1. **Check logs:** `~/.claude/logs/session-buddy.log`
-1. **Run diagnostics:** `python -m pytest tests/test_phase4_integration.py -v`
-1. **Verify migration:** `sqlite3 skills.db "SELECT * FROM skill_migrations WHERE version=4;"`
-1. **Test rollback:** If all else fails, rollback and restore from backup
+2. **Run diagnostics:** `python -m pytest tests/test_phase4_integration.py -v`
+3. **Verify migration:** `sqlite3 skills.db "SELECT * FROM skill_migrations WHERE version=4;"`
+4. **Test rollback:** If all else fails, rollback and restore from backup
 
 **Documentation:**
 

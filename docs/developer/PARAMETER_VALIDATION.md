@@ -15,14 +15,14 @@ This comprehensive guide covers the implementation and usage of Pydantic paramet
 ## Table of Contents
 
 1. [Implementation Summary](#implementation-summary)
-1. [Quick Start Guide](#quick-start-guide)
-1. [Available Parameter Models](#available-parameter-models)
-1. [Migration Examples](#migration-examples)
-1. [Validation Features](#validation-features)
-1. [Best Practices](#best-practices)
-1. [Error Handling](#error-handling)
-1. [Testing Parameter Models](#testing-parameter-models)
-1. [Integration Patterns](#integration-patterns)
+2. [Quick Start Guide](#quick-start-guide)
+3. [Available Parameter Models](#available-parameter-models)
+4. [Migration Examples](#migration-examples)
+5. [Validation Features](#validation-features)
+6. [Best Practices](#best-practices)
+7. [Error Handling](#error-handling)
+8. [Testing Parameter Models](#testing-parameter-models)
+9. [Integration Patterns](#integration-patterns)
 
 ## Implementation Summary
 
@@ -40,19 +40,19 @@ Successfully added comprehensive Pydantic parameter validation models for MCP to
    - Reusable models for common MCP tool parameter patterns
    - Helper functions for validation and integration
 
-1. **`session_buddy/tools/validated_memory_tools.py`** (190 lines)
+2. **`session_buddy/tools/validated_memory_tools.py`** (190 lines)
 
    - Practical integration examples showing parameter validation in action
    - Demonstrates migration from manual validation to Pydantic models
    - Complete working examples with error handling
 
-1. **`tests/unit/test_parameter_models.py`** (38 test cases, 100% passing)
+3. **`tests/unit/test_parameter_models.py`** (38 test cases, 100% passing)
 
    - Comprehensive test coverage for all validation scenarios
    - Edge case testing and property validation
    - Integration tests for realistic workflows
 
-1. **`docs/developer/PARAMETER_VALIDATION.md`** (This file)
+4. **`docs/developer/PARAMETER_VALIDATION.md`** (This file)
 
    - Complete migration guide with before/after examples
    - Best practices and integration patterns
@@ -523,9 +523,9 @@ validated = validate_mcp_params(ReflectionStoreParams, **params)
 ## 📈 Next Steps for Full Integration
 
 1. **Migrate existing tools** to use parameter validation models
-1. **Update documentation** with parameter constraints
-1. **Add more specialized models** as needed for specific tools
-1. **Integrate with FastMCP** native parameter validation when available
+2. **Update documentation** with parameter constraints
+3. **Add more specialized models** as needed for specific tools
+4. **Integrate with FastMCP** native parameter validation when available
 
 ## ✨ Summary
 

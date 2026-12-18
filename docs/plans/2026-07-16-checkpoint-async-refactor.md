@@ -43,10 +43,10 @@ checkpoint calls.
 1. Convert all sync subprocess calls in the `tools/call "checkpoint"`
    code path to async-safe equivalents so the uvicorn event loop stays
    unblocked.
-1. Add **single-flight coalescing** keyed on `(working_directory, is_manual, session_phase)` so concurrent identical requests share
+2. Add **single-flight coalescing** keyed on `(working_directory, is_manual, session_phase)` so concurrent identical requests share
    one computation. The 4-Stop-hook-firing-same-query case becomes
    effectively 1 subprocess run, not 4.
-1. Preserve backward compatibility: direct unit-test calls to internal
+3. Preserve backward compatibility: direct unit-test calls to internal
    helpers stay sync and accept `subprocess.run` monkeypatches.
 
 ## 3. Non-Goals
@@ -54,11 +54,11 @@ checkpoint calls.
 1. Reducing per-call latency below ~30s through caching or fast paths.
    The plan focuses on CONCURRENCY (multiple callers); serial latency
    optimization is a separate effort.
-1. Changing the crackerjack subprocess behavior (what it runs, how
+2. Changing the crackerjack subprocess behavior (what it runs, how
    long it runs).
-1. Multi-tenant isolation or per-session state partitioning. Single-flight
+3. Multi-tenant isolation or per-session state partitioning. Single-flight
    is keyed only on request parameters, not on caller identity.
-1. Replacing `subprocess.run` with `asyncio.create_subprocess_exec` in
+4. Replacing `subprocess.run` with `asyncio.create_subprocess_exec` in
    every helper. The `asyncio.to_thread(sync_fn)` pattern is sufficient
    for non-blocking I/O and keeps the helper signatures unchanged.
 
