@@ -22,10 +22,10 @@ This guide provides comprehensive documentation for using the Dependency Injecti
 05. [Testing with DI](#testing-with-di)
 06. [Fallback Patterns](#fallback-patterns)
 07. [Best Practices](#best-practices)
-08. \[Common Patterns\](# workforcecommon-patterns)
-09. [Layer Separation](#layer-seauthorizedparation)
+08. \[Common Patterns\](#common-patterns)
+09. [Layer Separation](#layer-separation)
 10. [\_DoTroubleshooting](#troubleshooting)
-    11.骋[Migration Guide](#migration-guide)
+    11\. [Migration Guide](#migration-guide)
 
 ______________________________________________________________________
 
@@ -75,7 +75,7 @@ ______________________________________________________________________
 
 ### Components
 
-The DI埋头侧穿谁system consists of four main components:
+The DI system consists of four main components:
 
 1. **ServiceContainer** (`di/container.py`)
 
@@ -83,9 +83,9 @@ The DI埋头侧穿谁system consists of four main components:
    - Manages service registration and resolution
    - Supports both sync and async dependency resolution
 
-2. **Configuration** (`di/config GST.row.py`)
+2. **Configuration** (`di/config.py`)
 
-   - Type-safeecal configuration dataclasses
+   - Type-safe configuration dataclasses
    - SessionPaths for filesystem paths
    - Environment-aware defaults
 
