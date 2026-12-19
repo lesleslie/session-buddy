@@ -199,6 +199,15 @@ filesystem_extraction:
     - ".vscode"
 
 # === Akosha cloud sync ===
+# Credentials are deliberately NOT part of this tracked file. Supply them
+# via the environment:
+#   AKOSHA__STORAGE__COLD__ACCESS_KEY_ID
+#   AKOSHA__STORAGE__COLD__SECRET_ACCESS_KEY
+# (see session_buddy/storage/akosha_config.py). The equivalent settings
+# fields are cloud_sync.cloud_access_key_id / cloud_sync.cloud_secret_access_key
+# — set them in the UNTRACKED local.yaml, or via the
+# SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID /
+# SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY env overrides.
 cloud_sync:
   cloud_bucket: ""
   cloud_endpoint: ""
@@ -230,9 +239,18 @@ task_metadata:
   enabled: true
   path: "tasks_metadata.sqlite"
 
-# === Storage backend (kept flat — StorageAdapterSettings not on
-#     SessionBuddySettings, but operator-tunable via env vars) ===
-# Read by session_buddy/adapters/storage_oneiric.py via
-# SESSION_STORAGE_BACKEND / S3_* / AZURE_* / GCS_* env vars. This
-# section documents the legacy shape but is not consumed by
-# SessionBuddySettings directly.
+# === Storage backend ===
+# DEAD CONFIG — read by nothing. There is no `storage:` key here and no
+# `storage:` group on SessionBuddySettings. The session-storage backend
+# is chosen by StorageAdapterSettings (session_buddy/adapters/settings.py),
+# whose `default_backend` is a hard-coded dataclass default ("file"); it
+# is NOT read from YAML.
+#
+# The previously-documented SESSION_STORAGE_BACKEND / S3_* / AZURE_* /
+# GCS_* environment variables are NOT read anywhere in session_buddy/
+# either. Do not rely on them. The GCS backend, when selected
+# programmatically, is configured through the `storage.gcs.*` fields on
+# StorageAdapterSettings (also not YAML-bound today).
+#
+# The Akosha cold-sync path (the R2 bucket) is configured by the
+# `cloud_sync:` group above.

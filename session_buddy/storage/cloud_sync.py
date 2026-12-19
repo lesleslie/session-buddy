@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import hashlib
+import inspect
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ logger = _get_logger()
 
 # Type for Oneiric S3 adapter (lazy import to avoid dependency if not used)
 S3Adapter: type[Any] | None = None
+S3Settings: type[Any] | None = None
 
 
 def _get_s3_adapter_class() -> type[Any]:
@@ -62,6 +64,34 @@ def _get_s3_adapter_class() -> type[Any]:
                 "Install with: pip install oneiric"
             ) from e
     return S3Adapter
+
+
+def _get_s3_settings_class() -> type[Any]:
+    """Lazy import of Oneiric S3 settings model.
+
+    Oneiric's ``S3StorageAdapter`` takes a validated ``S3StorageSettings``
+    model (``settings=`` keyword). It is NOT a dict-configured adapter —
+    ``S3StorageAdapter(config={...})`` raises ``TypeError``.
+
+    Returns:
+        S3StorageSettings class from oneiric.adapters.storage.s3
+
+    Raises:
+        ImportError: If oneiric package is not installed
+    """
+    global S3Settings
+    if S3Settings is None:
+        try:
+            from oneiric.adapters.storage.s3 import S3StorageSettings
+
+            S3Settings = S3StorageSettings
+        except ImportError as e:
+            logger.error(f"Oneiric S3 settings model not available: {e}")
+            raise ImportError(
+                "Oneiric S3 adapter requires 'oneiric' package. "
+                "Install with: pip install oneiric"
+            ) from e
+    return S3Settings
 
 
 class CloudSyncMethod(SyncMethod):
@@ -129,7 +159,9 @@ class CloudSyncMethod(SyncMethod):
             True  # Bucket configured and Oneiric installed
         """
         if not self.config.cloud_configured:
-            logger.debug("Cloud sync not configured (no bucket)")
+            logger.debug(
+                "Cloud sync not configured (bucket and endpoint are both required)"
+            )
             return False
 
         try:
@@ -249,8 +281,44 @@ class CloudSyncMethod(SyncMethod):
                 original=e,
             ) from e
 
+        finally:
+            # Release the boto3 client. A CloudSyncMethod is built per sync
+            # operation, so leaving the client open would leak a connection
+            # pool on every session end.
+            await self.aclose()
+
+    async def aclose(self) -> None:
+        """Release the S3 adapter's client, if one was created.
+
+        Safe to call when no adapter was created and when the adapter does
+        not expose a ``cleanup()`` hook.
+        """
+        adapter = self._s3_adapter
+        self._s3_adapter = None
+        if adapter is None:
+            return
+
+        cleanup = getattr(adapter, "cleanup", None)
+        if not callable(cleanup):
+            return
+
+        result = cleanup()
+        if inspect.isawaitable(result):
+            await result
+
     async def _create_s3_adapter(self) -> Any:
         """Create Oneiric S3 adapter instance.
+
+        Oneiric's ``S3StorageAdapter`` is constructed from a validated
+        ``S3StorageSettings`` model (passed as ``settings=``). The model
+        field is ``bucket`` — not ``bucket_name`` — and it is a Pydantic
+        model, not a dict.
+
+        The region is ALWAYS forwarded, including the literal value
+        ``"auto"``: Cloudflare R2 requires ``region="auto"``, and dropping
+        it makes boto3 raise ``NoRegionError``. The endpoint is likewise
+        always forwarded so R2/MinIO are not pointed at the AWS default
+        endpoint.
 
         Returns:
             Initialized S3StorageAdapter instance
@@ -260,24 +328,31 @@ class CloudSyncMethod(SyncMethod):
         """
         try:
             S3StorageAdapter = _get_s3_adapter_class()
+            S3StorageSettings = _get_s3_settings_class()
 
-            # Build configuration for Oneiric
-            config: dict[str, Any] = {
-                "bucket_name": self.config.cloud_bucket,
-            }
-
-            # Add endpoint if specified (R2, MinIO, etc.)
-            if self.config.cloud_endpoint:
-                config["endpoint_url"] = self.config.cloud_endpoint
-
-            # Add region if specified
-            if self.config.cloud_region != "auto":
-                config["region"] = self.config.cloud_region
+            # Build the validated settings model for Oneiric.
+            settings = S3StorageSettings(
+                bucket=self.config.cloud_bucket,
+                region=self.config.cloud_region or None,
+                endpoint_url=self.config.cloud_endpoint or None,
+                access_key_id=self.config.cloud_access_key_id or None,
+                secret_access_key=self.config.cloud_secret_access_key or None,
+            )
 
             # Create adapter
-            adapter = S3StorageAdapter(config=config)
+            adapter = S3StorageAdapter(settings=settings)
 
-            logger.info(f"Created S3 adapter: bucket={self.config.cloud_bucket}")
+            # The adapter's boto3 client is created in ``init()``. Without
+            # it ``_client`` stays None and every ``upload()`` raises
+            # ``LifecycleError("s3-client-not-initialized")``.
+            await adapter.init()
+
+            logger.info(
+                f"Created S3 adapter: bucket={self.config.cloud_bucket}, "
+                f"endpoint={self.config.cloud_endpoint}, "
+                f"region={self.config.cloud_region}, "
+                f"credentials={'set' if self.config.cloud_access_key_id else 'unset'}"
+            )
 
             return adapter
 
@@ -486,16 +561,27 @@ class CloudSyncMethod(SyncMethod):
             raise RuntimeError("S3 adapter not initialized")
 
         try:
-            # Oneiric's upload method (signature may vary)
-            # Assuming: upload(path: str, data: bytes) -> None
-            await self._s3_adapter.upload(path=cloud_path, data=data)
+            # Oneiric's signature is ``upload(key: str, data: bytes, *,
+            # content_type=None, metadata=None)`` — the first argument is
+            # named ``key``, not ``path``. Pass an explicit content type:
+            # oneiric 0.33.6 forwards ``content_type=None`` to boto3 as
+            # ``ContentType=None``, which fails request validation.
+            await self._s3_adapter.upload(
+                key=cloud_path,
+                data=data,
+                content_type="application/octet-stream",
+            )
 
         except AttributeError:
             # Fallback: try synchronous upload in executor
             loop = asyncio.get_event_loop()
 
             def _sync_upload() -> None:
-                self._s3_adapter.upload(path=cloud_path, data=data)
+                self._s3_adapter.upload(
+                    key=cloud_path,
+                    data=data,
+                    content_type="application/octet-stream",
+                )
 
             await loop.run_in_executor(None, _sync_upload)
 

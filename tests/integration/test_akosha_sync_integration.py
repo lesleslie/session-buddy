@@ -162,7 +162,10 @@ class TestCloudSyncMethodIntegration:
                 )
 
                 # Verify path was returned but no upload occurred
-                assert cloud_path == "systems/test-system/uploads/test_upload/reflection.duckdb"
+                assert (
+                    cloud_path
+                    == "systems/test-system/uploads/test_upload/reflection.duckdb"
+                )
 
     @pytest.mark.asyncio
     async def test_retry_with_backoff(
@@ -185,12 +188,12 @@ class TestCloudSyncMethodIntegration:
                 nonlocal call_count
                 call_count += 1
                 if call_count < 3:
-                    raise Exception("Upload failed")
+                    raise Exception("Upload failed")  # noqa: TRY002
                 # Success on 3rd try
 
             cloud_sync._s3_adapter.upload.side_effect = failing_upload
 
-            with patch.object(
+            with patch.object(  # noqa: SIM117
                 cloud_sync,
                 "_upload_to_s3",
                 side_effect=failing_upload,
@@ -245,7 +248,10 @@ class TestCloudSyncMethodIntegration:
             )
 
             # Verify manifest path
-            assert manifest_path == f"systems/test-system/uploads/{upload_id}/manifest.json"
+            assert (
+                manifest_path
+                == f"systems/test-system/uploads/{upload_id}/manifest.json"
+            )
 
             # Get the uploaded data (from the mock call)
             upload_call = cloud_sync._s3_adapter.upload.call_args_list[-1]
@@ -270,37 +276,37 @@ class TestHybridAkoshaSyncIntegration:
     """Integration tests for HybridAkoshaSync orchestrator."""
 
     @pytest.mark.asyncio
-    async def test_cloud_to_http_fallback_integration(
+    async def test_cloud_failure_does_not_fall_back_to_http_integration(
         self,
         sample_config: AkoshaSyncConfig,
     ) -> None:
-        """Test complete cloud → HTTP fallback workflow."""
+        """A configured cloud path fails loudly; it never switches to HTTP."""
+        from session_buddy.storage.sync_protocol import HybridSyncError
+
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             hybrid = HybridAkoshaSync(sample_config)
 
-            # Mock cloud unavailable, HTTP available
+            # Cloud is available but fails; HTTP would succeed if it were tried.
             for method in hybrid.methods:
                 if method.get_method_name() == "cloud":
-                    method.is_available = Mock(return_value=False)
+                    method.is_available = Mock(return_value=True)
+                    method.sync = AsyncMock(
+                        side_effect=RuntimeError("cloud upload failed")
+                    )
                 elif method.get_method_name() == "http":
                     method.is_available = Mock(return_value=True)
                     method.sync = AsyncMock(
-                        return_value={
-                            "success": True,
-                            "method": "http",
-                            "files_uploaded": [],
-                            "bytes_transferred": 0,
-                            "duration_seconds": 0.5,
-                            "error": None,
-                        }
+                        return_value={"success": True, "method": "http"}
                     )
 
-            # Perform sync
-            result = await hybrid.sync_memories(force_method="auto")
+            with pytest.raises(HybridSyncError) as exc_info:
+                await hybrid.sync_memories(force_method="auto")
 
-            # Verify HTTP fallback worked
-            assert result["success"] is True
-            assert result["method"] == "http"
+            assert [e["method"] for e in exc_info.value.errors] == ["cloud"]
+            http_method = next(
+                m for m in hybrid.methods if m.get_method_name() == "http"
+            )
+            http_method.sync.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_force_cloud_integration(
@@ -333,13 +339,12 @@ class TestHybridAkoshaSyncIntegration:
         self,
         sample_config: AkoshaSyncConfig,
     ) -> None:
-        """Test error handling when all methods fail."""
+        """In auto mode only the configured method is attempted, and it fails."""
         from session_buddy.storage.sync_protocol import HybridSyncError
 
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             hybrid = HybridAkoshaSync(sample_config)
 
-            # Mock all methods available but failing
             for method in hybrid.methods:
                 method.is_available = Mock(return_value=True)
                 method.sync = AsyncMock(
@@ -350,8 +355,9 @@ class TestHybridAkoshaSyncIntegration:
             with pytest.raises(HybridSyncError) as exc_info:
                 await hybrid.sync_memories(force_method="auto")
 
-            # Verify error contains all method failures
-            assert len(exc_info.value.errors) == 2
+            # Cloud is configured, so HTTP is not tried alongside it.
+            assert len(exc_info.value.errors) == 1
+            assert exc_info.value.errors[0]["method"] == "cloud"
             assert all("error" in e for e in exc_info.value.errors)
 
 
@@ -369,9 +375,11 @@ class TestMCPToolsIntegration:
         sample_config: AkoshaSyncConfig,
     ) -> None:
         """Test sync_to_akosha MCP tool."""
-        from session_buddy.mcp.tools.memory.akosha_tools import session_buddy_sync_to_akosha
+        from session_buddy.mcp.tools.memory.akosha_tools import (
+            session_buddy_sync_to_akosha,
+        )
 
-        with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
+        with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):  # noqa: SIM117
             with patch("session_buddy.settings.get_settings") as mock_settings:
                 # Mock settings
                 mock_settings_obj = Mock()
@@ -405,7 +413,9 @@ class TestMCPToolsIntegration:
         sample_config: AkoshaSyncConfig,
     ) -> None:
         """Test akosha_sync_status MCP tool."""
-        from session_buddy.mcp.tools.memory.akosha_tools import session_buddy_akosha_sync_status
+        from session_buddy.mcp.tools.memory.akosha_tools import (
+            session_buddy_akosha_sync_status,
+        )
 
         with patch("session_buddy.settings.get_settings") as mock_settings:
             # Mock settings. New shape (Phase 3a): the akosha_* fields
@@ -424,7 +434,7 @@ class TestMCPToolsIntegration:
             assert result["cloud_configured"] is True
             assert result["system_id"] == "test-system"
             assert result["should_use_cloud"] is True
-            assert result["should_use_http"] is True
+            assert result["should_use_http"] is False
             assert "configuration" in result
             assert result["configuration"]["cloud_bucket"] == "test-bucket"
 
@@ -449,7 +459,7 @@ class TestSessionEndHookIntegration:
             _queue_akosha_sync_background,
         )
 
-        with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
+        with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):  # noqa: SIM117
             with patch("session_buddy.settings.get_settings") as mock_settings:
                 # Mock settings with upload enabled
                 mock_settings_obj = Mock()

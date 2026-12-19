@@ -17,18 +17,17 @@ operations.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
 from session_buddy.mcp.tools.memory import akosha_tools
 from session_buddy.mcp.tools.memory.akosha_tools import (
-    session_buddy_akosha_sync_status,
     register_akosha_tools,
+    session_buddy_akosha_sync_status,
     session_buddy_sync_to_akosha,
 )
 from session_buddy.storage.akosha_sync import HybridAkoshaSync
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -42,21 +41,21 @@ def _fake_settings(**overrides) -> SimpleNamespace:
     ``settings.cloud_sync.<field>``; the legacy ``akosha_`` prefix
     shim was dropped. The dict uses the nested field names directly.
     """
-    base = dict(
-        cloud_bucket="my-bucket",
-        cloud_endpoint="https://s3.example.com",
-        cloud_region="us-east-1",
-        system_id="test-system",
-        upload_on_session_end=True,
-        enable_fallback=True,
-        force_method="auto",
-        upload_timeout_seconds=300,
-        max_retries=3,
-        retry_backoff_seconds=2.0,
-        enable_compression=True,
-        enable_deduplication=True,
-        chunk_size_mb=5,
-    )
+    base = {
+        "cloud_bucket": "my-bucket",
+        "cloud_endpoint": "https://s3.example.com",
+        "cloud_region": "us-east-1",
+        "system_id": "test-system",
+        "upload_on_session_end": True,
+        "enable_fallback": True,
+        "force_method": "auto",
+        "upload_timeout_seconds": 300,
+        "max_retries": 3,
+        "retry_backoff_seconds": 2.0,
+        "enable_compression": True,
+        "enable_deduplication": True,
+        "chunk_size_mb": 5,
+    }
     base.update(overrides)
     return SimpleNamespace(cloud_sync=SimpleNamespace(**base))
 
@@ -68,12 +67,11 @@ def _fake_settings(**overrides) -> SimpleNamespace:
 
 class TestSyncToAkosha:
     @pytest.mark.asyncio
-    async def test_happy_path_auto(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_happy_path_auto(self, monkeypatch: pytest.MonkeyPatch) -> None:
         fake_settings = _fake_settings()
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -90,9 +88,7 @@ class TestSyncToAkosha:
                 "error": None,
             }
 
-        monkeypatch.setattr(
-            HybridAkoshaSync, "sync_memories", fake_sync_memories
-        )
+        monkeypatch.setattr(HybridAkoshaSync, "sync_memories", fake_sync_memories)
 
         result = await session_buddy_sync_to_akosha(method="auto")
         assert result["method"] == "cloud"
@@ -100,12 +96,11 @@ class TestSyncToAkosha:
         assert result["triggered_by"] == "manual"
 
     @pytest.mark.asyncio
-    async def test_forced_http(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_forced_http(self, monkeypatch: pytest.MonkeyPatch) -> None:
         fake_settings = _fake_settings()
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -120,9 +115,7 @@ class TestSyncToAkosha:
                 "error": None,
             }
 
-        monkeypatch.setattr(
-            HybridAkoshaSync, "sync_memories", fake_sync_memories
-        )
+        monkeypatch.setattr(HybridAkoshaSync, "sync_memories", fake_sync_memories)
 
         result = await session_buddy_sync_to_akosha(method="http")
         assert result["method"] == "http"
@@ -134,7 +127,8 @@ class TestSyncToAkosha:
     ) -> None:
         fake_settings = _fake_settings()
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -156,7 +150,8 @@ class TestSyncToAkosha:
     ) -> None:
         fake_settings = _fake_settings(akosha_enable_fallback=True)
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -175,9 +170,7 @@ class TestSyncToAkosha:
                 "error": None,
             }
 
-        monkeypatch.setattr(
-            HybridAkoshaSync, "sync_memories", fake_sync_memories
-        )
+        monkeypatch.setattr(HybridAkoshaSync, "sync_memories", fake_sync_memories)
 
         await session_buddy_sync_to_akosha(method="cloud", enable_fallback=False)
         # enable_fallback was True in settings, but sync_to_akosha
@@ -185,12 +178,51 @@ class TestSyncToAkosha:
         assert captured_config == [False]
 
     @pytest.mark.asyncio
+    async def test_credentials_survive_fallback_override(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The rebuilt config must keep the env-sourced credentials."""
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID", "env-access-key"
+        )
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY", "env-secret-key"
+        )
+        fake_settings = _fake_settings()
+        monkeypatch.setattr(
+            akosha_tools.settings_module,
+            "get_settings",
+            lambda: fake_settings,
+        )
+
+        captured_config: list = []
+
+        async def fake_sync_memories(self, force_method="auto"):
+            captured_config.append(self.config)
+            return {
+                "method": "cloud",
+                "success": True,
+                "files_uploaded": [],
+                "bytes_transferred": 0,
+                "duration_seconds": 0.1,
+                "upload_id": "upl-3",
+                "error": None,
+            }
+
+        monkeypatch.setattr(HybridAkoshaSync, "sync_memories", fake_sync_memories)
+
+        await session_buddy_sync_to_akosha(method="cloud", enable_fallback=False)
+        assert captured_config[0].cloud_access_key_id == "env-access-key"
+        assert captured_config[0].cloud_secret_access_key == "env-secret-key"
+
+    @pytest.mark.asyncio
     async def test_forced_cloud_propagates_to_sync(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         fake_settings = _fake_settings()
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -208,9 +240,7 @@ class TestSyncToAkosha:
                 "error": None,
             }
 
-        monkeypatch.setattr(
-            HybridAkoshaSync, "sync_memories", fake_sync_memories
-        )
+        monkeypatch.setattr(HybridAkoshaSync, "sync_memories", fake_sync_memories)
 
         await session_buddy_sync_to_akosha(method="cloud")
         assert captured == ["cloud"]
@@ -228,7 +258,8 @@ class TestAkoshaSyncStatus:
     ) -> None:
         fake_settings = _fake_settings()
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: fake_settings,
         )
 
@@ -265,13 +296,37 @@ class TestAkoshaSyncStatus:
         # enough for ``getattr(settings.cloud_sync, ..., default)`` to
         # return ``default`` for every read.
         monkeypatch.setattr(
-            akosha_tools.settings_module, "get_settings",
+            akosha_tools.settings_module,
+            "get_settings",
             lambda: SimpleNamespace(cloud_sync=SimpleNamespace()),
         )
 
         result = await session_buddy_akosha_sync_status()
         assert result["cloud_configured"] is False
         assert result["configuration"]["cloud_bucket"] == ""
+
+    @pytest.mark.asyncio
+    async def test_status_does_not_leak_credentials(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The status payload must never carry the secret access key."""
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID", "env-access-key"
+        )
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY", "super-secret-key"
+        )
+        fake_settings = _fake_settings()
+        monkeypatch.setattr(
+            akosha_tools.settings_module,
+            "get_settings",
+            lambda: fake_settings,
+        )
+
+        result = await session_buddy_akosha_sync_status()
+        assert "super-secret-key" not in str(result)
+        assert "env-access-key" not in str(result)
+        assert "cloud_secret_access_key" not in result["configuration"]
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +343,7 @@ class TestRegister:
             def decorator(fn):
                 tool_calls.append(fn)
                 return fn
+
             return decorator
 
         mcp.tool = tool_decorator

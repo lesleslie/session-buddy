@@ -1,21 +1,15 @@
-"""Hybrid sync orchestrator for cloud + HTTP fallback.
+"""Hybrid sync orchestrator for cloud and direct HTTP sync.
 
-This module implements the HybridAkoshaSync class which orchestrates multiple
-sync methods with automatic fallback. Cloud sync is tried first (fastest),
-then HTTP sync if cloud is unavailable.
-
-Architecture (per agent recommendations):
-- Simplified orchestrator (~80 lines vs 300 lines)
-- Protocol-based method selection
-- Priority-based fallback (cloud -> HTTP)
-- Fast availability detection (1s timeout)
+Cloud sync is used when a cloud bucket is configured; HTTP sync is used when
+no cloud is configured or when explicitly forced. A failed cloud upload does
+not fall back to HTTP: the HTTP path talks to Akosha, not the cloud bucket.
 
 Example:
     >>> config = AkoshaSyncConfig.from_settings(settings)
     >>> hybrid = HybridAkoshaSync(config)
     >>> result = await hybrid.sync_memories()
     >>> print(result['method'])
-    'cloud'  # or 'http' if cloud failed
+    'cloud'  # or 'http' when no cloud is configured
 """
 
 from __future__ import annotations
@@ -23,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -61,10 +56,9 @@ class HttpSyncMethod(SyncMethod):
     """HTTP sync method for direct upload to Akosha.
 
     Pushes memories directly to Akosha's HTTP endpoints (store_memory,
-    batch_store_memories) as a fallback when cloud sync is unavailable.
-
-    This is intended for development environments where cloud storage
-    is not configured.
+    batch_store_memories). This is intended for development environments
+    where cloud storage is not configured; it is not a fallback for a
+    failed cloud upload.
 
     Features:
         - Batch upload of conversations, reflections, and entities
@@ -75,6 +69,15 @@ class HttpSyncMethod(SyncMethod):
     """
 
     AKOSHA_DEFAULT_URL = "http://localhost:8682/mcp"
+
+    def _akosha_url(self) -> str:
+        """Return the configured Akosha MCP URL (never the cloud endpoint)."""
+        return os.getenv("AKOSHA_URL", self.AKOSHA_DEFAULT_URL).rstrip("/")
+
+    def _health_url(self) -> str:
+        base = self._akosha_url()
+        base = base.removesuffix("/mcp")
+        return f"{base}/healthz"
 
     def __init__(self, config: AkoshaSyncConfig) -> None:
         """Initialize HTTP sync method.
@@ -188,7 +191,7 @@ class HttpSyncMethod(SyncMethod):
             HTTPSyncError: If HTTP sync fails
         """
         start_time = time.monotonic()
-        akosha_url = self.config.cloud_endpoint or self.AKOSHA_DEFAULT_URL
+        akosha_url = self._akosha_url()
         batch_size = kwargs.get("batch_size", DEFAULT_BATCH_SIZE)
         incremental = kwargs.get("incremental", True)
 
@@ -1064,7 +1067,7 @@ class HttpSyncMethod(SyncMethod):
         for attempt in range(MAX_RETRIES):
             try:
                 response = await client.post(
-                    f"{akosha_url}/mcp/v1",
+                    akosha_url,
                     json=payload,
                     headers={"Content-Type": "application/json"},
                 )
@@ -1101,28 +1104,27 @@ class HttpSyncMethod(SyncMethod):
         """
         # Quick check with 1s timeout
         try:
-            url = self.config.cloud_endpoint or self.AKOSHA_DEFAULT_URL
-
             # Use synchronous check with timeout
-            response = httpx.get(f"{url}/status", timeout=1.0)
-            return response.status_code < 500
+            response = httpx.get(self._health_url(), timeout=1.0)
+            return 200 <= response.status_code < 300
 
         except httpx.HTTPError, OSError:
             return False
 
 
 class HybridAkoshaSync:
-    """Hybrid sync orchestrator with automatic fallback.
+    """Hybrid sync orchestrator for cloud and direct HTTP sync.
 
-    Tries cloud sync first (fastest), falls back to HTTP sync if cloud
-    is unavailable. Uses protocol-based design for extensibility.
+    Auto mode uses cloud when configured (and fails loudly if it fails),
+    or HTTP when no cloud is configured. Forcing a method selects it
+    explicitly.
 
     Example:
         >>> config = AkoshaSyncConfig.from_settings(settings)
         >>> hybrid = HybridAkoshaSync(config)
         >>> result = await hybrid.sync_memories()
         >>> print(result['method'])
-        'cloud'  # or 'http' if cloud failed
+        'cloud'  # or 'http' when no cloud is configured
     """
 
     def __init__(self, config: AkoshaSyncConfig) -> None:
@@ -1149,7 +1151,10 @@ class HybridAkoshaSync:
         upload_reflections: bool = True,
         upload_knowledge_graph: bool = True,
     ) -> dict[str, Any]:
-        """Sync memories using available methods with automatic fallback.
+        """Sync memories using the configured method.
+
+        In auto mode, cloud is tried when configured (with no HTTP
+        fallback), and HTTP is used only when no cloud is configured.
 
         Args:
             force_method: Force specific method ("auto", "cloud", "http")
@@ -1187,11 +1192,16 @@ class HybridAkoshaSync:
                 upload_knowledge_graph=upload_knowledge_graph,
             )
 
-        # Auto mode: try each available method in priority order
+        # Auto mode: try each method allowed by the configuration
         errors: list[dict[str, Any]] = []
 
         for method in self.methods:
             method_name = method.get_method_name()
+
+            if method_name == "cloud" and not self.config.should_use_cloud:
+                continue
+            if method_name == "http" and not self.config.should_use_http:
+                continue
 
             # Check if method is available
             if not method.is_available():

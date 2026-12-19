@@ -80,7 +80,7 @@ class AkoshaSyncConfig:
     cloud_region: str = "auto"
     system_id: str = ""
     upload_on_session_end: bool = True
-    enable_fallback: bool = True
+    enable_fallback: bool = True  # deprecated compatibility no-op; cloud never falls back to HTTP
     force_method: Literal["auto", "cloud", "http"] = "auto"
     upload_timeout_seconds: int = 300
     max_retries: int = 3
@@ -115,7 +115,7 @@ def should_use_cloud(self) -> bool:
 
 @property
 def should_use_http(self) -> bool:
-    """Check if HTTP sync should be used."""
+    """Check if HTTP sync should be used: forced, or when no cloud is configured."""
 ```
 
 #### Validation Methods
@@ -450,7 +450,9 @@ ______________________________________________________________________
 
 **Location**: `session_buddy.storage.akosha_sync.HybridAkoshaSync`
 
-Orchestrates multiple sync methods with automatic fallback.
+Orchestrates cloud and direct HTTP sync methods. Auto mode selects cloud
+when cloud is configured, otherwise HTTP; a failed cloud upload is reported,
+not retried through HTTP.
 
 #### Constructor
 
@@ -462,8 +464,8 @@ def __init__(self, config: AkoshaSyncConfig) -> None:
         config: Akosha sync configuration
 
     The orchestrator creates sync methods in priority order:
-    1. CloudSyncMethod (fastest)
-    2. HttpSyncMethod (fallback)
+    1. CloudSyncMethod
+    2. HttpSyncMethod
     """
 ```
 
@@ -476,7 +478,7 @@ async def sync_memories(
     upload_reflections: bool = True,
     upload_knowledge_graph: bool = True,
 ) -> dict[str, Any]:
-    """Sync memories using available methods with automatic fallback.
+    """Sync memories using the configured method (no cloud→HTTP fallback).
 
     Args:
         force_method: Force specific method ("auto", "cloud", "http")
@@ -487,10 +489,10 @@ async def sync_memories(
         Sync result dictionary with method, success status, and metadata
 
     Raises:
-        HybridSyncError: If all sync methods fail
+        HybridSyncError: If the selected method fails
 
     Examples:
-        >>> # Auto: cloud → HTTP fallback
+        >>> # Auto: cloud when configured, otherwise HTTP
         >>> await hybrid.sync_memories()
         {'method': 'cloud', 'success': True, ...}
 
@@ -547,16 +549,16 @@ async def sync_to_akosha(
     method: Literal["auto", "cloud", "http"] = "auto",
     enable_fallback: bool = True,
 ) -> dict[str, Any]:
-    """Sync memories to Akosha with automatic fallback."""
+    """Sync memories to Akosha using the configured method."""
 ```
 
 #### Parameters
 
 - `method`: Sync method to use
-  - `"auto"`: Try cloud, fall back to HTTP (recommended)
+  - `"auto"`: Cloud when configured, otherwise HTTP
   - `"cloud"`: Force cloud sync only (fails if unavailable)
   - `"http"`: Force HTTP sync only (dev/testing)
-- `enable_fallback`: Allow cloud → HTTP fallback (default: true)
+- `enable_fallback`: Deprecated compatibility flag; cloud failures do not fall back to HTTP
 
 #### Returns
 
@@ -576,14 +578,14 @@ async def sync_to_akosha(
 #### Examples
 
 ```python
-# Auto: cloud → HTTP fallback
+# Auto: cloud when configured, otherwise HTTP
 result = await sync_to_akosha()
 
 # Force HTTP (dev/testing)
 result = await sync_to_akosha(method="http")
 
-# Force cloud (no fallback)
-result = await sync_to_akosha(method="cloud", enable_fallback=False)
+# Force cloud (fails loudly on upload error)
+result = await sync_to_akosha(method="cloud")
 ```
 
 ### akosha_sync_status
@@ -607,9 +609,9 @@ async def akosha_sync_status() -> dict[str, Any]:
     "cloud_configured": True,     # Whether cloud is configured
     "system_id": "macbook-pro",   # Resolved system ID
     "should_use_cloud": True,     # Whether cloud will be used
-    "should_use_http": True,      # Whether HTTP will be used
+    "should_use_http": False,     # Whether HTTP will be used
     "force_method": "auto",       # Forced method setting
-    "enable_fallback": True,      # Fallback enabled setting
+    "enable_fallback": True,      # Deprecated compatibility setting
     "upload_on_session_end": True,# Auto-upload setting
     "configuration": {            # Full configuration
         "cloud_bucket": "...",
@@ -627,7 +629,7 @@ status = await akosha_sync_status()
 if status["cloud_configured"]:
     print(f"Cloud sync enabled: {status['configuration']['cloud_bucket']}")
 else:
-    print("Cloud sync disabled, will use HTTP fallback")
+    print("Cloud sync disabled, will use HTTP")
 ```
 
 ______________________________________________________________________
@@ -694,7 +696,7 @@ Session end completes immediately (non-blocking)
 Background task runs:
     - Load configuration
     - Create sync orchestrator
-    - Perform sync (cloud → HTTP fallback)
+    - Perform sync (cloud when configured, otherwise HTTP; no fallback)
     - Log result
 ```
 
@@ -918,7 +920,7 @@ async def test_cloud_sync_success():
 
 ```python
 @pytest.mark.asyncio
-async def test_hybrid_fallback():
+async def test_hybrid_sync():
     config = AkoshaSyncConfig.from_settings(settings)
     hybrid = HybridAkoshaSync(config)
 
@@ -943,7 +945,7 @@ async with httpx.AsyncClient() as client:
 After:
 
 ```python
-# Use hybrid sync with automatic fallback
+# Use hybrid sync with the configured method
 from session_buddy.storage.akosha_sync import HybridAkoshaSync
 
 hybrid = HybridAkoshaSync(config)

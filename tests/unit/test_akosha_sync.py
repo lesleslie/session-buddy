@@ -6,10 +6,8 @@ with mocked external dependencies.
 
 from __future__ import annotations
 
-import asyncio
-from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -17,11 +15,9 @@ from session_buddy.storage.akosha_config import AkoshaSyncConfig
 from session_buddy.storage.akosha_sync import HttpSyncMethod, HybridAkoshaSync
 from session_buddy.storage.cloud_sync import CloudSyncMethod
 from session_buddy.storage.sync_protocol import (
-    CloudUploadError,
     HTTPSyncError,
     HybridSyncError,
 )
-
 
 # ============================================================================
 # Fixtures
@@ -95,7 +91,7 @@ class TestAkoshaSyncConfig:
         # Empty system_id should fallback to hostname
         config = AkoshaSyncConfig(cloud_bucket="test", system_id="")
         assert len(config.system_id_resolved) > 0
-        assert config.system_id_resolved != "unknown-system" or True  # May be unknown in tests
+        assert True  # May be unknown in tests
 
     def test_should_use_cloud_property(self, sample_config: AkoshaSyncConfig) -> None:
         """Test should_use_cloud computed property."""
@@ -115,15 +111,19 @@ class TestAkoshaSyncConfig:
 
     def test_should_use_http_property(self, sample_config: AkoshaSyncConfig) -> None:
         """Test should_use_http computed property."""
-        # Auto mode with fallback enabled
-        assert sample_config.should_use_http is True
+        # Auto mode with cloud configured: cloud only, no HTTP fallback
+        assert sample_config.should_use_http is False
 
-        # Disable fallback
+        # Disable fallback (flag no longer changes the cloud-only decision)
         config = AkoshaSyncConfig(
             cloud_bucket="test",
+            cloud_endpoint="https://test.r2.cloudflarestorage.com",
             enable_fallback=False,
         )
         assert config.should_use_http is False
+
+        # No cloud configured: HTTP is the only path
+        assert AkoshaSyncConfig(cloud_bucket="").should_use_http is True
 
         # Force HTTP mode
         config = AkoshaSyncConfig(force_method="http")
@@ -225,7 +225,9 @@ class TestCloudSyncMethod:
         """Test cloud path generation."""
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             cloud_sync = CloudSyncMethod(sample_config)
-            path = cloud_sync._get_cloud_path("reflection.duckdb", "20250208_123456_test")
+            path = cloud_sync._get_cloud_path(
+                "reflection.duckdb", "20250208_123456_test"
+            )
 
             # Format: systems/{system_id}/uploads/{upload_id}/{db_name}
             assert path.startswith("systems/")
@@ -235,7 +237,6 @@ class TestCloudSyncMethod:
     @pytest.mark.asyncio
     async def test_sync_success(self, sample_config: AkoshaSyncConfig) -> None:
         """Test successful sync operation."""
-        from session_buddy.storage.sync_protocol import SyncMethod
 
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             cloud_sync = CloudSyncMethod(sample_config)
@@ -248,7 +249,7 @@ class TestCloudSyncMethod:
             with patch.object(Path, "exists", return_value=True):
                 mock_stat = Mock()
                 mock_stat.st_size = 42000000  # 42MB
-                with patch.object(Path, "stat", return_value=mock_stat):
+                with patch.object(Path, "stat", return_value=mock_stat):  # noqa: SIM117
                     with patch.object(
                         cloud_sync,
                         "_upload_database",
@@ -310,29 +311,33 @@ class TestHttpSyncMethod:
     @pytest.mark.asyncio
     async def test_sync_failure(self, sample_config: AkoshaSyncConfig) -> None:
         """Test HTTP sync failure."""
-        from session_buddy.storage.sync_protocol import HTTPSyncError
 
         http_sync = HttpSyncMethod(sample_config)
 
         # Mock _batch_upload_memories to raise an exception,
         # simulating an HTTP failure during upload
-        with patch.object(
-            http_sync,
-            "_batch_upload_memories",
-            new_callable=AsyncMock,
-            side_effect=Exception("Connection refused"),
-        ), patch.object(
-            http_sync,
-            "_fetch_conversations",
-            new_callable=AsyncMock,
-            return_value=[{
-                "id": "test-1",
-                "content": "test content",
-                "timestamp": "2026-01-01T00:00:00Z",
-            }],
+        with (
+            patch.object(
+                http_sync,
+                "_batch_upload_memories",
+                new_callable=AsyncMock,
+                side_effect=Exception("Connection refused"),
+            ),
+            patch.object(
+                http_sync,
+                "_fetch_conversations",
+                new_callable=AsyncMock,
+                return_value=[
+                    {
+                        "id": "test-1",
+                        "content": "test content",
+                        "timestamp": "2026-01-01T00:00:00Z",
+                    }
+                ],
+            ),
+            pytest.raises(HTTPSyncError),
         ):
-            with pytest.raises(HTTPSyncError):
-                await http_sync.sync()
+            await http_sync.sync()
 
 
 # ============================================================================
@@ -396,26 +401,43 @@ class TestHybridAkoshaSync:
             assert result["method"] == "cloud"
 
     @pytest.mark.asyncio
-    async def test_sync_memories_auto_fallback_to_http(
+    async def test_sync_memories_auto_does_not_fall_back_to_http(
         self,
         sample_config: AkoshaSyncConfig,
     ) -> None:
-        """Test auto mode falls back to HTTP when cloud unavailable."""
+        """Test auto mode does not fall back to HTTP when cloud fails."""
         with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
             hybrid = HybridAkoshaSync(sample_config)
 
             # Mock cloud unavailable, HTTP available
+            http_sync_mock = None
             for method in hybrid.methods:
                 if method.get_method_name() == "cloud":
                     method.is_available = Mock(return_value=False)
                 elif method.get_method_name() == "http":
                     method.is_available = Mock(return_value=True)
                     method.sync = AsyncMock(
-                        return_value={
-                            "success": True,
-                            "method": "http",
-                            "files_uploaded": [],
-                        }
+                        return_value={"success": True, "method": "http"}
+                    )
+                    http_sync_mock = method.sync
+
+            with pytest.raises(HybridSyncError):
+                await hybrid.sync_memories(force_method="auto")
+
+            assert http_sync_mock is not None
+            http_sync_mock.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_sync_memories_auto_uses_http_when_no_cloud_configured(self) -> None:
+        """Auto mode uses HTTP when no cloud bucket is configured."""
+        config = AkoshaSyncConfig(cloud_bucket="", force_method="auto")
+        with patch("session_buddy.storage.cloud_sync._get_s3_adapter_class"):
+            hybrid = HybridAkoshaSync(config)
+            for method in hybrid.methods:
+                if method.get_method_name() == "http":
+                    method.is_available = Mock(return_value=True)
+                    method.sync = AsyncMock(
+                        return_value={"success": True, "method": "http"}
                     )
 
             result = await hybrid.sync_memories(force_method="auto")
@@ -475,7 +497,9 @@ class TestHybridAkoshaSync:
             hybrid = HybridAkoshaSync(config)
 
             # Remove cloud method (simulate unavailable)
-            hybrid.methods = [m for m in hybrid.methods if m.get_method_name() != "cloud"]
+            hybrid.methods = [
+                m for m in hybrid.methods if m.get_method_name() != "cloud"
+            ]
 
             with pytest.raises(
                 HybridSyncError,

@@ -27,18 +27,20 @@ async def session_buddy_sync_to_akosha(
     method: Literal["auto", "cloud", "http"] = "auto",
     enable_fallback: bool = True,
 ) -> dict[str, Any]:
-    """Sync memories to Akosha with automatic fallback.
+    """Sync memories to Akosha using the configured method.
 
     This tool uploads Session-Buddy memories to Akosha using the specified
-    sync method. The default "auto" mode tries cloud sync first, then falls
-    back to HTTP sync if cloud is unavailable.
+    sync method. The default "auto" mode uses cloud sync when cloud is
+    configured; HTTP is for dev environments without cloud and is never a
+    fallback for a failed cloud upload.
 
     Args:
         method: Sync method to use
-            - "auto": Try cloud, fall back to HTTP (recommended)
+            - "auto": Cloud when configured, otherwise HTTP
             - "cloud": Force cloud sync only (fails if unavailable)
             - "http": Force HTTP sync only (dev/testing)
-        enable_fallback: Allow cloud → HTTP fallback (default: true)
+        enable_fallback: Deprecated compatibility flag; cloud failures do not
+            fall back to HTTP
 
     Returns:
         Sync result dictionary with:
@@ -51,16 +53,16 @@ async def session_buddy_sync_to_akosha(
             - error: str | None - Error message if failed
 
     Examples:
-        >>> # Auto: cloud → HTTP fallback
-        >>> await sync_to_akosha()
+        >>> # Auto: cloud when configured, otherwise HTTP
+        >>> await session_buddy_sync_to_akosha()
         {'method': 'cloud', 'success': True, ...}
 
         >>> # Force HTTP (dev/testing)
-        >>> await sync_to_akosha(method="http")
+        >>> await session_buddy_sync_to_akosha(method="http")
         {'method': 'http', 'success': True, ...}
 
-        >>> # Force cloud (no fallback)
-        >>> await sync_to_akosha(method="cloud", enable_fallback=False)
+        >>> # Force cloud (fails loudly if it cannot upload)
+        >>> await session_buddy_sync_to_akosha(method="cloud")
         {'method': 'cloud', 'success': True, ...}
     """
     try:
@@ -76,6 +78,8 @@ async def session_buddy_sync_to_akosha(
                 cloud_bucket=config.cloud_bucket,
                 cloud_endpoint=config.cloud_endpoint,
                 cloud_region=config.cloud_region,
+                cloud_access_key_id=config.cloud_access_key_id,
+                cloud_secret_access_key=config.cloud_secret_access_key,
                 system_id=config.system_id,
                 upload_on_session_end=config.upload_on_session_end,
                 enable_fallback=False,  # Override
@@ -121,17 +125,17 @@ async def session_buddy_akosha_sync_status() -> dict[str, Any]:
             - should_use_cloud: bool - Whether cloud sync will be used
             - should_use_http: bool - Whether HTTP sync will be used
             - force_method: str - Forced method setting
-            - enable_fallback: bool - Fallback enabled setting
+            - enable_fallback: bool - Deprecated compatibility setting
             - upload_on_session_end: bool - Auto-upload setting
             - configuration: dict - Full configuration details
 
     Example:
-        >>> await akosha_sync_status()
+        >>> await session_buddy_akosha_sync_status()
         {
             'cloud_configured': True,
             'system_id': 'macbook-pro-les',
             'should_use_cloud': True,
-            'should_use_http': True,
+            'should_use_http': False,
             'force_method': 'auto',
             'enable_fallback': True,
             'upload_on_session_end': True,

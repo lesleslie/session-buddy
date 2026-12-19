@@ -31,26 +31,25 @@ are seeded in tmp_path so the tests don't read the real DB.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import duckdb
 import httpx2 as httpx
 import pytest
 
 from session_buddy.storage import akosha_sync
+from session_buddy.storage.akosha_config import AkoshaSyncConfig
 from session_buddy.storage.akosha_sync import (
     HttpSyncMethod,
     HybridAkoshaSync,
 )
-from session_buddy.storage.akosha_config import AkoshaSyncConfig
 from session_buddy.storage.sync_protocol import (
     HTTPSyncError,
     HybridSyncError,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -74,7 +73,9 @@ def tmp_config(tmp_path: Path) -> AkoshaSyncConfig:
 
 
 @pytest.fixture
-def http_sync(tmp_config: AkoshaSyncConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HttpSyncMethod:
+def http_sync(
+    tmp_config: AkoshaSyncConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> HttpSyncMethod:
     """Build an HttpSyncMethod with DB paths redirected to tmp_path.
 
     Patches the module-level references so the constructor reads tmp DBs.
@@ -84,12 +85,8 @@ def http_sync(tmp_config: AkoshaSyncConfig, tmp_path: Path, monkeypatch: pytest.
     state_file = tmp_path / "akosha_sync_state.json"
 
     # Monkeypatch the XDG resolvers to redirect the default paths.
-    monkeypatch.setattr(
-        akosha_sync, "data_dir", lambda: tmp_path / "data"
-    )
-    monkeypatch.setattr(
-        akosha_sync, "state_dir", lambda: tmp_path / "state"
-    )
+    monkeypatch.setattr(akosha_sync, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(akosha_sync, "state_dir", lambda: tmp_path / "state")
 
     # Build the instance. The constructor resolves the state file and the
     # DB paths through the XDG resolvers — redirecting them handles all.
@@ -103,11 +100,11 @@ def http_sync(tmp_config: AkoshaSyncConfig, tmp_path: Path, monkeypatch: pytest.
 
 
 def _make_config(**overrides) -> AkoshaSyncConfig:
-    base = dict(
-        system_id="sys",
-        cloud_endpoint="",
-        upload_timeout_seconds=5,
-    )
+    base = {
+        "system_id": "sys",
+        "cloud_endpoint": "",
+        "upload_timeout_seconds": 5,
+    }
     base.update(overrides)
     return AkoshaSyncConfig(**base)
 
@@ -128,9 +125,19 @@ def _seed_reflection_db(db_path: Path) -> None:
             "user_id, source_type) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                "c1", "content 1", "facts", 0.7, "long_term", "default",
-                datetime.now(UTC), "search 1", "reasoning 1",
-                "proj-a", "sess-1", "user-1", "manual",
+                "c1",
+                "content 1",
+                "facts",
+                0.7,
+                "long_term",
+                "default",
+                datetime.now(UTC),
+                "search 1",
+                "reasoning 1",
+                "proj-a",
+                "sess-1",
+                "user-1",
+                "manual",
             ],
         )
         conn.execute(
@@ -140,9 +147,19 @@ def _seed_reflection_db(db_path: Path) -> None:
             "user_id, source_type) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                "c2", "content 2", "skills", 0.9, "long_term", "default",
-                datetime.now(UTC), "search 2", None,
-                None, None, "default", None,
+                "c2",
+                "content 2",
+                "skills",
+                0.9,
+                "long_term",
+                "default",
+                datetime.now(UTC),
+                "search 2",
+                None,
+                None,
+                None,
+                "default",
+                None,
             ],
         )
         # reflections_v2 with TEXT[] tags + embedding.
@@ -154,9 +171,19 @@ def _seed_reflection_db(db_path: Path) -> None:
             "namespace, access_count, last_accessed) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                "r1", "reflection 1", None, "context", 0.6, "long_term",
-                ["tag1", "tag2"], ["ent_a"], datetime.now(UTC),
-                "proj-a", "default", 0, None,
+                "r1",
+                "reflection 1",
+                None,
+                "context",
+                0.6,
+                "long_term",
+                ["tag1", "tag2"],
+                ["ent_a"],
+                datetime.now(UTC),
+                "proj-a",
+                "default",
+                0,
+                None,
             ],
         )
         conn.commit()
@@ -200,7 +227,9 @@ def _seed_kg_db(db_path: Path) -> None:
         conn.execute(
             "INSERT INTO kg_entities VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                "e1", "alice", "person",
+                "e1",
+                "alice",
+                "person",
                 ["obs1", "obs2"],
                 json.dumps({"k": "v"}),
                 datetime.now(UTC),
@@ -212,7 +241,10 @@ def _seed_kg_db(db_path: Path) -> None:
         conn.execute(
             "INSERT INTO kg_relationships VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                "rel1", "alice", "python", "uses",
+                "rel1",
+                "alice",
+                "python",
+                "uses",
                 json.dumps({"weight": "0.8"}),
                 datetime.now(UTC),
                 datetime.now(UTC),
@@ -224,7 +256,9 @@ def _seed_kg_db(db_path: Path) -> None:
         conn.close()
 
 
-def _make_response(status_code: int = 200, json_payload: dict | None = None) -> MagicMock:
+def _make_response(
+    status_code: int = 200, json_payload: dict | None = None
+) -> MagicMock:
     """Build a MagicMock httpx.Response."""
     response = MagicMock()
     response.status_code = status_code
@@ -253,9 +287,7 @@ class TestInit:
         # No state file → empty dict.
         assert http_sync._last_sync_timestamp == {}
 
-    def test_init_loads_existing_state(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    def test_init_loads_existing_state(self, http_sync: HttpSyncMethod) -> None:
         # Write a state file, then re-instantiate.
         http_sync._sync_state_file.parent.mkdir(parents=True, exist_ok=True)
         http_sync._sync_state_file.write_text(
@@ -268,9 +300,7 @@ class TestInit:
             "conversations": "2026-01-01T00:00:00+00:00"
         }
 
-    def test_init_handles_corrupt_state_file(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    def test_init_handles_corrupt_state_file(self, http_sync: HttpSyncMethod) -> None:
         http_sync._sync_state_file.parent.mkdir(parents=True, exist_ok=True)
         http_sync._sync_state_file.write_text("not valid json {")
         http_sync._last_sync_timestamp = {"stale": "value"}
@@ -297,9 +327,7 @@ class TestSaveSyncState:
         http_sync._save_sync_state()
         assert json.loads(http_sync._sync_state_file.read_text()) == {"k": "v"}
 
-    def test_save_handles_oserror(
-        self, http_sync: HttpSyncMethod, monkeypatch
-    ) -> None:
+    def test_save_handles_oserror(self, http_sync: HttpSyncMethod, monkeypatch) -> None:
         def boom(self, *args, **kwargs):
             raise OSError("denied")
 
@@ -327,9 +355,7 @@ class TestIsAvailable:
         monkeypatch.setattr(httpx, "get", boom_get)
         assert http_sync.is_available() is False
 
-    def test_returns_true_for_2xx(
-        self, http_sync: HttpSyncMethod, monkeypatch
-    ) -> None:
+    def test_returns_true_for_2xx(self, http_sync: HttpSyncMethod, monkeypatch) -> None:
         response = MagicMock()
         response.status_code = 200
         monkeypatch.setattr(httpx, "get", lambda *a, **k: response)
@@ -340,6 +366,42 @@ class TestIsAvailable:
     ) -> None:
         response = MagicMock()
         response.status_code = 500
+        monkeypatch.setattr(httpx, "get", lambda *a, **k: response)
+        assert http_sync.is_available() is False
+
+    def test_uses_health_endpoint_not_cloud_endpoint(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        http_sync.config = replace(
+            http_sync.config,
+            cloud_endpoint="https://bucket.r2.cloudflarestorage.com",
+        )
+        seen: list[str] = []
+        response = MagicMock(status_code=200)
+        monkeypatch.setattr(
+            httpx, "get", lambda url, **k: (seen.append(str(url)), response)[1]
+        )
+
+        assert http_sync.is_available() is True
+        assert seen == ["http://localhost:8682/healthz"]
+
+    def test_akosha_url_uses_env_not_cloud_endpoint(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        http_sync.config = replace(
+            http_sync.config,
+            cloud_endpoint="https://bucket.r2.cloudflarestorage.com",
+        )
+        monkeypatch.setenv("AKOSHA_URL", "http://akosha.test:9999/mcp/")
+
+        assert http_sync._akosha_url() == "http://akosha.test:9999/mcp"
+        assert http_sync._health_url() == "http://akosha.test:9999/healthz"
+
+    def test_non_2xx_is_unavailable(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        response = MagicMock()
+        response.status_code = 404
         monkeypatch.setattr(httpx, "get", lambda *a, **k: response)
         assert http_sync.is_available() is False
 
@@ -369,7 +431,7 @@ class TestSerializeConversation:
             "namespace": "ns",
             "session_id": "sess",
             "user_id": "user",
-            "timestamp": datetime(2026, 1, 1),
+            "timestamp": datetime(2026, 1, 1),  # noqa: DTZ001
             "embedding": [0.1, 0.2],
         }
         result = http_sync._serialize_conversation(conv)
@@ -404,7 +466,7 @@ class TestSerializeConversation:
         conv = {
             "id": "c1",
             "content": "x",
-            "timestamp": datetime(2026, 6, 1, 12, 0, 0),
+            "timestamp": datetime(2026, 6, 1, 12, 0, 0),  # noqa: DTZ001
         }
         result = http_sync._serialize_conversation(conv)
         assert result["metadata"]["created_at"] == "2026-06-01T12:00:00"
@@ -423,7 +485,7 @@ class TestSerializeReflection:
             "related_entities": ["e1"],
             "project": "proj",
             "namespace": "ns",
-            "timestamp": datetime(2026, 1, 1),
+            "timestamp": datetime(2026, 1, 1),  # noqa: DTZ001
         }
         result = http_sync._serialize_reflection(reflection)
         assert result["reflection_id"] == "r1"
@@ -452,7 +514,7 @@ class TestSerializeEntity:
             "observations": ["obs1"],
             "properties": {"custom": "v"},
             "metadata": {"m": "n"},
-            "created_at": datetime(2026, 1, 1),
+            "created_at": datetime(2026, 1, 1),  # noqa: DTZ001
         }
         result = http_sync._serialize_entity(entity)
         assert result["name"] == "alice"
@@ -485,7 +547,7 @@ class TestSerializeRelationship:
             "relation_type": "uses",
             "properties": {"weight": 0.8},
             "metadata": {},
-            "created_at": datetime(2026, 1, 1),
+            "created_at": datetime(2026, 1, 1),  # noqa: DTZ001
         }
         result = http_sync._serialize_relationship(rel)
         assert result["from_entity"] == "alice"
@@ -529,9 +591,7 @@ class TestSyncStatsHelpers:
         result = http_sync._build_sync_result(stats, 0.1)
         assert result["errors"] == [{"x": "y"}]
 
-    def test_update_sync_state_sets_timestamp(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    def test_update_sync_state_sets_timestamp(self, http_sync: HttpSyncMethod) -> None:
         http_sync._update_sync_state()
         assert "last_sync" in http_sync._last_sync_timestamp
         # The timestamp is parseable.
@@ -550,9 +610,7 @@ class TestFetchConversations:
     ) -> None:
         # http_sync points reflection_db_path at a tmp_path file that
         # doesn't exist.
-        result = await http_sync._fetch_conversations(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_conversations(incremental=True, batch_size=10)
         assert result == []
 
     @pytest.mark.asyncio
@@ -560,9 +618,7 @@ class TestFetchConversations:
         self, http_sync: HttpSyncMethod
     ) -> None:
         _seed_reflection_db(http_sync.reflection_db_path)
-        result = await http_sync._fetch_conversations(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_conversations(incremental=True, batch_size=10)
         assert len(result) == 2
         ids = sorted(r["id"] for r in result)
         assert ids == ["c1", "c2"]
@@ -576,9 +632,7 @@ class TestFetchConversations:
         http_sync._last_sync_timestamp["conversations"] = (
             datetime.now(UTC) + timedelta(minutes=1)
         ).isoformat()
-        result = await http_sync._fetch_conversations(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_conversations(incremental=True, batch_size=10)
         assert result == []
 
 
@@ -587,9 +641,7 @@ class TestFetchReflections:
     async def test_returns_empty_when_db_missing(
         self, http_sync: HttpSyncMethod
     ) -> None:
-        result = await http_sync._fetch_reflections(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_reflections(incremental=True, batch_size=10)
         assert result == []
 
     @pytest.mark.asyncio
@@ -597,9 +649,7 @@ class TestFetchReflections:
         self, http_sync: HttpSyncMethod
     ) -> None:
         _seed_reflection_db(http_sync.reflection_db_path)
-        result = await http_sync._fetch_reflections(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_reflections(incremental=True, batch_size=10)
         assert len(result) == 1
         assert result[0]["id"] == "r1"
         assert result[0]["tags"] == ["tag1", "tag2"]
@@ -610,9 +660,7 @@ class TestFetchEntities:
     async def test_returns_empty_when_db_missing(
         self, http_sync: HttpSyncMethod
     ) -> None:
-        result = await http_sync._fetch_entities(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_entities(incremental=True, batch_size=10)
         assert result == []
 
     @pytest.mark.asyncio
@@ -620,9 +668,7 @@ class TestFetchEntities:
         self, http_sync: HttpSyncMethod
     ) -> None:
         _seed_kg_db(http_sync.knowledge_graph_db_path)
-        result = await http_sync._fetch_entities(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_entities(incremental=True, batch_size=10)
         assert len(result) == 1
         assert result[0]["id"] == "e1"
         assert result[0]["observations"] == ["obs1", "obs2"]
@@ -634,9 +680,7 @@ class TestFetchRelationships:
     async def test_returns_empty_when_db_missing(
         self, http_sync: HttpSyncMethod
     ) -> None:
-        result = await http_sync._fetch_relationships(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_relationships(incremental=True, batch_size=10)
         assert result == []
 
     @pytest.mark.asyncio
@@ -644,9 +688,7 @@ class TestFetchRelationships:
         self, http_sync: HttpSyncMethod
     ) -> None:
         _seed_kg_db(http_sync.knowledge_graph_db_path)
-        result = await http_sync._fetch_relationships(
-            incremental=True, batch_size=10
-        )
+        result = await http_sync._fetch_relationships(incremental=True, batch_size=10)
         assert len(result) == 1
         assert result[0]["id"] == "rel1"
         assert result[0]["relation_type"] == "uses"
@@ -671,6 +713,7 @@ class TestCallMcpTool:
             arguments={"memories": []},
         )
         assert result == {"status": "completed", "stored": 3}
+        assert client.post.call_args.args[0] == "http://localhost:8682/mcp"
 
     @pytest.mark.asyncio
     async def test_returns_error_payload(self, http_sync: HttpSyncMethod) -> None:
@@ -701,9 +744,7 @@ class TestCallMcpTool:
         assert result == {"custom": "field"}
 
     @pytest.mark.asyncio
-    async def test_handles_non_dict_response(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    async def test_handles_non_dict_response(self, http_sync: HttpSyncMethod) -> None:
         client = AsyncMock()
         # response.json() returns a non-dict (e.g. a bare list).
         client.post.return_value = _make_response(200, ["not", "a", "dict"])
@@ -740,9 +781,7 @@ class TestCallMcpTool:
 
 class TestBatchUploadMemories:
     @pytest.mark.asyncio
-    async def test_empty_memories_returns_zero(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    async def test_empty_memories_returns_zero(self, http_sync: HttpSyncMethod) -> None:
         client = AsyncMock()
         result = await http_sync._batch_upload_memories(
             client=client,
@@ -753,9 +792,7 @@ class TestBatchUploadMemories:
         assert result == {"count": 0, "bytes": 0, "errors": []}
 
     @pytest.mark.asyncio
-    async def test_happy_path(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
+    async def test_happy_path(self, http_sync: HttpSyncMethod) -> None:
         client = AsyncMock()
         client.post.return_value = _make_response(
             200, {"result": {"status": "completed", "stored": 2}}
@@ -827,6 +864,7 @@ class TestBatchUploadMemories:
     ) -> None:
         client = AsyncMock()
         client.post.return_value = _make_response(500)
+
         # Patch asyncio.sleep to skip the backoff delay.
         async def fast_sleep(seconds):
             return None
@@ -887,11 +925,11 @@ class TestSync:
             200, {"result": {"status": "completed", "stored": 2}}
         )
         monkeypatch.setattr(
-            akosha_sync.httpx, "AsyncClient",
-            lambda **kwargs: _patched_client_method(
-                client.post.return_value
-            )[0],
+            akosha_sync.httpx,
+            "AsyncClient",
+            lambda **kwargs: _patched_client_method(client.post.return_value)[0],
         )
+
         # Monkeypatch the AsyncClient class so the cm pattern works.
         class FakeAsyncClient:
             def __init__(self, **kwargs):
@@ -1026,9 +1064,7 @@ class TestSyncMemoriesForced:
         http_mock = AsyncMock()
         http_mock.get_method_name = lambda: "http"
         http_mock.is_available = lambda: True
-        http_mock.sync = AsyncMock(
-            return_value={"method": "http", "success": True}
-        )
+        http_mock.sync = AsyncMock(return_value={"method": "http", "success": True})
         hybrid = HybridAkoshaSync(tmp_config)
         hybrid.methods = [http_mock]
 
@@ -1053,9 +1089,7 @@ class TestSyncMemoriesAuto:
         first = AsyncMock()
         first.get_method_name = lambda: "first"
         first.is_available = lambda: True
-        first.sync = AsyncMock(
-            return_value={"method": "first", "success": True}
-        )
+        first.sync = AsyncMock(return_value={"method": "first", "success": True})
         # Second method should not even be tried.
         second = AsyncMock()
         second.get_method_name = lambda: "second"
@@ -1080,9 +1114,7 @@ class TestSyncMemoriesAuto:
         second = AsyncMock()
         second.get_method_name = lambda: "second"
         second.is_available = lambda: True
-        second.sync = AsyncMock(
-            return_value={"method": "second", "success": True}
-        )
+        second.sync = AsyncMock(return_value={"method": "second", "success": True})
 
         hybrid = HybridAkoshaSync(tmp_config)
         hybrid.methods = [first, second]
@@ -1103,9 +1135,7 @@ class TestSyncMemoriesAuto:
         second = AsyncMock()
         second.get_method_name = lambda: "second"
         second.is_available = lambda: True
-        second.sync = AsyncMock(
-            return_value={"method": "second", "success": True}
-        )
+        second.sync = AsyncMock(return_value={"method": "second", "success": True})
 
         hybrid = HybridAkoshaSync(tmp_config)
         hybrid.methods = [first, second]
@@ -1124,9 +1154,7 @@ class TestSyncMemoriesAuto:
         second = AsyncMock()
         second.get_method_name = lambda: "second"
         second.is_available = lambda: True
-        second.sync = AsyncMock(
-            return_value={"method": "second", "success": True}
-        )
+        second.sync = AsyncMock(return_value={"method": "second", "success": True})
 
         hybrid = HybridAkoshaSync(tmp_config)
         hybrid.methods = [first, second]
@@ -1146,8 +1174,11 @@ class TestSyncMemoriesAuto:
         second.get_method_name = lambda: "second"
         second.is_available = lambda: True
         second.sync = AsyncMock(
-            return_value={"method": "second", "success": False,
-                          "error": "second failed"}
+            return_value={
+                "method": "second",
+                "success": False,
+                "error": "second failed",
+            }
         )
 
         hybrid = HybridAkoshaSync(tmp_config)

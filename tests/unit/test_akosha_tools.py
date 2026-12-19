@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from session_buddy.mcp.tools.memory.akosha_tools import (
-    session_buddy_akosha_sync_status,
     register_akosha_tools,
+    session_buddy_akosha_sync_status,
     session_buddy_sync_to_akosha,
 )
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
@@ -67,7 +67,9 @@ async def test_sync_to_akosha_disables_fallback_without_losing_config() -> None:
             return_value=sync_instance,
         ) as sync_class,
     ):
-        result = await session_buddy_sync_to_akosha(method="http", enable_fallback=False)
+        result = await session_buddy_sync_to_akosha(
+            method="http", enable_fallback=False
+        )
 
     rebuilt_config = sync_class.call_args.args[0]
     assert rebuilt_config == AkoshaSyncConfig(
@@ -114,7 +116,7 @@ async def test_akosha_sync_status_reports_resolved_configuration() -> None:
         "cloud_configured": True,
         "system_id": "test-system",
         "should_use_cloud": True,
-        "should_use_http": True,
+        "should_use_http": False,
         "force_method": "auto",
         "enable_fallback": True,
         "upload_on_session_end": False,
@@ -152,7 +154,10 @@ def test_register_akosha_tools_registers_both_public_tools() -> None:
 
     register_akosha_tools(mcp_instance)
 
-    assert registered == [session_buddy_sync_to_akosha, session_buddy_akosha_sync_status]
+    assert registered == [
+        session_buddy_sync_to_akosha,
+        session_buddy_akosha_sync_status,
+    ]
     assert mcp_instance.tool.call_count == 2
 
 

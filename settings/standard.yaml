@@ -58,6 +58,15 @@ auto_cleanup_old_sessions: true
 session_retention_days: 365
 
 # === Storage Settings ===
+# DEAD CONFIG — this block is not read by any Python code.
+# There is no `storage:` group on SessionBuddySettings, and
+# StorageAdapterSettings (session_buddy/adapters/settings.py) takes
+# `default_backend` from a hard-coded dataclass default ("file") rather
+# than from YAML. The session/checkpoint/handoff registry always runs on
+# the file backend regardless of what is written here.
+#
+# The R2 cold-storage bucket is configured by the `cloud_sync:` group in
+# settings/session-buddy.yaml (plus env-sourced credentials).
 storage:
   default_backend: "file"
   file:

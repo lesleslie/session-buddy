@@ -6,12 +6,13 @@ that the existing test_akosha_sync.py doesn't cover.
 
 from __future__ import annotations
 
+import platform
+from dataclasses import FrozenInstanceError
 from unittest.mock import Mock
 
 import pytest
 
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
-
 
 # ============================================================================
 # _validate_bucket_name — exhaustive coverage
@@ -60,9 +61,12 @@ class TestValidateEndpointUrl:
     """Static-method endpoint URL validator."""
 
     def test_https_endpoint_accepted(self) -> None:
-        assert AkoshaSyncConfig._validate_endpoint_url(
-            "https://example.r2.cloudflarestorage.com"
-        ) == []
+        assert (
+            AkoshaSyncConfig._validate_endpoint_url(
+                "https://example.r2.cloudflarestorage.com"
+            )
+            == []
+        )
 
     def test_http_endpoint_rejected(self) -> None:
         errs = AkoshaSyncConfig._validate_endpoint_url("http://localhost:9000")
@@ -100,6 +104,7 @@ class TestValidateConsistency:
         """
         cfg = AkoshaSyncConfig(
             cloud_bucket="my-bucket",
+            cloud_endpoint="https://example.r2.cloudflarestorage.com",
             system_id="my-host",
         )
         assert cfg.validate() == []
@@ -187,14 +192,18 @@ class TestComputedProperties:
 
     def test_force_http_disables_cloud(self) -> None:
         cfg = AkoshaSyncConfig(
-            cloud_bucket="my-bucket", force_method="http"
+            cloud_bucket="my-bucket",
+            cloud_endpoint="https://example.r2.cloudflarestorage.com",
+            force_method="http",
         )
         assert cfg.should_use_cloud is False
         assert cfg.should_use_http is True
 
     def test_force_cloud_disables_http(self) -> None:
         cfg = AkoshaSyncConfig(
-            cloud_bucket="my-bucket", force_method="cloud"
+            cloud_bucket="my-bucket",
+            cloud_endpoint="https://example.r2.cloudflarestorage.com",
+            force_method="cloud",
         )
         assert cfg.should_use_cloud is True
         assert cfg.should_use_http is False
@@ -214,6 +223,7 @@ class TestComputedProperties:
         """enable_fallback=False with cloud configured → no HTTP fallback."""
         cfg = AkoshaSyncConfig(
             cloud_bucket="my-bucket",
+            cloud_endpoint="https://example.r2.cloudflarestorage.com",
             force_method="auto",
             enable_fallback=False,
         )
@@ -230,27 +240,145 @@ class TestComputedProperties:
 
 
 class TestSystemIdResolution:
-    """system_id_resolved fallback chain (system_id → HOSTNAME → COMPUTERNAME)."""
+    """system_id_resolved fallback chain.
+
+    Explicit config → ``SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID`` → ``HOSTNAME`` →
+    ``platform.node()`` (kernel hostname; works under launchd) →
+    ``COMPUTERNAME`` → ``unknown-system``.
+    """
 
     def test_explicit_system_id_used(self) -> None:
         cfg = AkoshaSyncConfig(system_id="my-laptop")
         assert cfg.system_id_resolved == "my-laptop"
 
-    def test_falls_back_to_unknown_when_no_env(
+    def test_explicit_system_id_beats_env(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        monkeypatch.setenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", "env-system")
+        monkeypatch.setenv("HOSTNAME", "host-env")
+        cfg = AkoshaSyncConfig(system_id="my-laptop")
+        assert cfg.system_id_resolved == "my-laptop"
+
+    def test_akosha_system_id_env_is_used(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", "env-system")
+        monkeypatch.delenv("HOSTNAME", raising=False)
+        cfg = AkoshaSyncConfig(system_id="")
+        assert cfg.system_id_resolved == "env-system"
+
+    def test_falls_back_to_platform_node_when_no_env(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Under launchd HOSTNAME is unset — the kernel hostname is used."""
+        monkeypatch.delenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", raising=False)
         monkeypatch.delenv("HOSTNAME", raising=False)
         monkeypatch.delenv("COMPUTERNAME", raising=False)
+        monkeypatch.setattr(platform, "node", lambda: "kernel-host")
+        cfg = AkoshaSyncConfig(system_id="")
+        assert cfg.system_id_resolved == "kernel-host"
+
+    def test_falls_back_to_unknown_when_nothing_available(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", raising=False)
+        monkeypatch.delenv("HOSTNAME", raising=False)
+        monkeypatch.delenv("COMPUTERNAME", raising=False)
+        monkeypatch.setattr(platform, "node", lambda: "")
         cfg = AkoshaSyncConfig(system_id="")
         assert cfg.system_id_resolved == "unknown-system"
 
-    def test_uses_hostname_env_var(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_uses_hostname_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("HOSTNAME", "test-host-1")
         monkeypatch.delenv("COMPUTERNAME", raising=False)
         cfg = AkoshaSyncConfig(system_id="")
         assert cfg.system_id_resolved == "test-host-1"
+
+
+class TestCloudConfiguredRequiresEndpoint:
+    """A bucket without an endpoint cannot reach R2 — it is not 'configured'."""
+
+    def test_bucket_and_endpoint_configured(self) -> None:
+        cfg = AkoshaSyncConfig(
+            cloud_bucket="session-buddy-cold",
+            cloud_endpoint="https://example.r2.cloudflarestorage.com",
+        )
+        assert cfg.cloud_configured is True
+
+    def test_bucket_without_endpoint_is_not_configured(self) -> None:
+        cfg = AkoshaSyncConfig(cloud_bucket="session-buddy-cold")
+        assert cfg.cloud_configured is False
+
+    def test_endpoint_without_bucket_is_not_configured(self) -> None:
+        cfg = AkoshaSyncConfig(
+            cloud_endpoint="https://example.r2.cloudflarestorage.com"
+        )
+        assert cfg.cloud_configured is False
+
+    def test_blank_endpoint_is_not_configured(self) -> None:
+        cfg = AkoshaSyncConfig(cloud_bucket="session-buddy-cold", cloud_endpoint="   ")
+        assert cfg.cloud_configured is False
+
+    def test_bucket_without_endpoint_does_not_use_cloud(self) -> None:
+        cfg = AkoshaSyncConfig(
+            cloud_bucket="session-buddy-cold",
+            force_method="auto",
+            enable_fallback=False,
+        )
+        assert cfg.should_use_cloud is False
+        # HTTP is the only remaining path.
+        assert cfg.should_use_http is True
+
+
+class TestCredentialSourcing:
+    """Credentials are env-sourced; the settings field wins when set."""
+
+    def test_credentials_read_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID", "env-access-key"
+        )
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY", "env-secret-key"
+        )
+        settings = Mock()
+        settings.cloud_sync = Mock(spec=[])
+        cfg = AkoshaSyncConfig.from_settings(settings)
+        assert cfg.cloud_access_key_id == "env-access-key"
+        assert cfg.cloud_secret_access_key == "env-secret-key"
+
+    def test_settings_value_beats_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID", "env-access-key"
+        )
+        monkeypatch.setenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY", "env-secret-key"
+        )
+        settings = Mock()
+        settings.cloud_sync = Mock()
+        settings.cloud_sync.cloud_access_key_id = "settings-access-key"
+        settings.cloud_sync.cloud_secret_access_key = "settings-secret-key"
+        cfg = AkoshaSyncConfig.from_settings(settings)
+        assert cfg.cloud_access_key_id == "settings-access-key"
+        assert cfg.cloud_secret_access_key == "settings-secret-key"
+
+    def test_credentials_absent_by_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID", raising=False
+        )
+        monkeypatch.delenv(
+            "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY", raising=False
+        )
+        settings = Mock()
+        settings.cloud_sync = Mock(spec=[])
+        cfg = AkoshaSyncConfig.from_settings(settings)
+        assert cfg.cloud_access_key_id == ""
+        assert cfg.cloud_secret_access_key == ""
+
+    def test_secret_is_not_in_repr(self) -> None:
+        cfg = AkoshaSyncConfig(cloud_secret_access_key="super-secret")
+        assert "super-secret" not in repr(cfg)
 
 
 class TestCustomGetattr:
@@ -282,5 +410,5 @@ class TestFrozenDataclass:
 
     def test_cannot_set_cloud_bucket(self) -> None:
         cfg = AkoshaSyncConfig()
-        with pytest.raises(Exception):  # FrozenInstanceError
+        with pytest.raises(FrozenInstanceError):
             cfg.cloud_bucket = "new"

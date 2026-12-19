@@ -834,12 +834,33 @@ class AkoshaSyncConfig(_BaseConfig):
     cloud_bucket: str = Field(default="", description="Akosha cloud bucket name")
     cloud_endpoint: str = Field(default="", description="Akosha cloud endpoint")
     cloud_region: str = Field(default="auto", description="Akosha cloud region")
+    cloud_access_key_id: str = Field(
+        default="",
+        repr=False,
+        description=(
+            "S3/R2 access key ID. Env-sourced only — the tracked "
+            "settings/*.yaml files leave this empty; set it in the "
+            "untracked local.yaml or via SESSION_BUDDY_CLOUD_SYNC__"
+            "CLOUD_ACCESS_KEY_ID."
+        ),
+    )
+    cloud_secret_access_key: str = Field(
+        default="",
+        repr=False,
+        description=(
+            "S3/R2 secret access key. Env-sourced only — the tracked "
+            "settings/*.yaml files leave this empty; set it in the "
+            "untracked local.yaml or via SESSION_BUDDY_CLOUD_SYNC__"
+            "CLOUD_SECRET_ACCESS_KEY."
+        ),
+    )
     system_id: str = Field(default="", description="Akosha system identifier")
     upload_on_session_end: bool = Field(
         default=True, description="Upload to Akosha on session end"
     )
     enable_fallback: bool = Field(
-        default=True, description="Enable Akosha upload fallback"
+        default=True,
+        description="Deprecated compatibility flag; cloud failures do not fall back to HTTP",
     )
     force_method: t.Literal["auto", "sync", "async"] = Field(
         default="auto", description="Force upload method"

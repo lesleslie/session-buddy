@@ -21,13 +21,45 @@ Example:
 from __future__ import annotations
 
 import os
+import platform
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 from session_buddy.utils.error_management import _get_logger
 
 logger = _get_logger()
+
+# ==========================================================================
+# Environment variable names
+# ==========================================================================
+
+# S3/R2 credentials are env-sourced ONLY. They are never written to a
+# tracked YAML file (the repo's ``settings/*.yaml`` are checked in) and
+# never inlined into a plist. The operator keeps the values in
+# ``~/.config/secrets.env`` under these names.
+#
+# These names are SESSION-BUDDY-scoped on purpose. The previous values
+# were ``AKOSHA__STORAGE__COLD__*`` — Akosha's namespace — which made
+# Session-Buddy read another component's configuration. It also coupled
+# the two components: a Session-Buddy-only deployment had to know that
+# Akosha existed.
+#
+# These are the same env vars the settings layer already binds to
+# ``settings.cloud_sync`` (``SESSION_BUDDY_CLOUD_SYNC__*``), so the
+# settings-field path and this fallback resolve to the same source of
+# truth.
+CLOUD_ACCESS_KEY_ID_ENV = "SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID"
+CLOUD_SECRET_ACCESS_KEY_ENV = "SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY"
+
+# Optional explicit system identifier. Overrides the hostname-derived
+# default so uploads land under a stable ``systems/<system_id>/`` prefix
+# even when the process runs under launchd (where ``HOSTNAME`` is unset).
+SYSTEM_ID_ENV = "SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID"
+
+# Fallback used only when neither an explicit id nor any hostname source
+# is available (e.g. a stripped container with no kernel hostname).
+UNKNOWN_SYSTEM_ID = "unknown-system"
 
 
 @dataclass(frozen=True)
@@ -43,11 +75,13 @@ class AkoshaSyncConfig:
         cloud_bucket: S3/R2 bucket name for cloud sync
         cloud_endpoint: S3/R2 endpoint URL
         cloud_region: Storage region (default: auto)
+        cloud_access_key_id: S3/R2 access key ID (env-sourced)
+        cloud_secret_access_key: S3/R2 secret access key (env-sourced)
         system_id: Unique system identifier
 
         # Behavior settings
         upload_on_session_end: Auto-upload on session end
-        enable_fallback: Allow cloud → HTTP fallback
+        enable_fallback: Deprecated; cloud failures no longer fall back to HTTP
         force_method: Force specific sync method (auto|cloud|http)
 
         # Performance settings
@@ -85,13 +119,32 @@ class AkoshaSyncConfig:
     cloud_region: str = "auto"
     """Storage region for cloud operations.
 
-    Default "auto" lets the SDK detect region automatically.
+    Default "auto" lets the SDK detect region automatically. Cloudflare R2
+    REQUIRES the literal value "auto" — boto3 raises ``NoRegionError`` when
+    the region is omitted, so the value is always forwarded to the adapter.
+    """
+
+    cloud_access_key_id: str = field(default="", repr=False)
+    """S3/R2 access key ID.
+
+    Env-sourced only: ``SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID`` (or the
+    ``cloud_sync.cloud_access_key_id`` settings field). Never store the
+    value in a tracked YAML file — the tracked ``settings/*.yaml`` files
+    leave this empty.
+    """
+
+    cloud_secret_access_key: str = field(default="", repr=False)
+    """S3/R2 secret access key.
+
+    Env-sourced only: ``SESSION_BUDDY_CLOUD_SYNC__CLOUD_SECRET_ACCESS_KEY`` (or the
+    ``cloud_sync.cloud_secret_access_key`` settings field). Never store the
+    value in a tracked YAML file.
     """
 
     system_id: str = ""
     """Unique system identifier for this Session-Buddy instance.
 
-    Defaults to hostname if empty. Used for organizing uploads in cloud
+    Defaults to the hostname if empty. Used for organizing uploads in cloud
     storage under systems/<system_id>/ prefix.
     """
 
@@ -107,16 +160,12 @@ class AkoshaSyncConfig:
     """
 
     enable_fallback: bool = True
-    """Allow graceful fallback from cloud → HTTP sync.
+    """Deprecated compatibility flag; no longer enables cloud → HTTP fallback.
 
-    If True (recommended), when cloud sync is selected but fails (e.g.
-    network error during upload), HTTP sync is used as the fallback.
-    If False, cloud-sync failures propagate rather than falling back.
-
-    Note: this flag does NOT control the no-cloud → HTTP path. When
-    ``cloud_bucket`` and ``cloud_endpoint`` are both unset, HTTP sync
-    is used regardless of ``enable_fallback`` (it is the only path
-    available). See ``should_use_http`` for the full decision tree.
+    A failed cloud upload now propagates instead of being retried against
+    Akosha's HTTP endpoint, which is a different service. HTTP sync is used
+    only when no cloud bucket is configured or when ``force_method`` is
+    ``"http"``. See ``should_use_http`` for the decision tree.
     """
 
     force_method: Literal["auto", "cloud", "http"] = "auto"
@@ -199,18 +248,36 @@ class AkoshaSyncConfig:
     def cloud_configured(self) -> bool:
         """Check if cloud sync is properly configured.
 
+        Both a bucket AND an endpoint are required. A bucket without an
+        endpoint routes the client at the AWS default endpoint, which
+        cannot authenticate against Cloudflare R2 (or any S3-compatible
+        provider that is not ``s3.<region>.amazonaws.com``). Treating
+        that combination as "not configured" keeps the HTTP sync path
+        available instead of failing at upload time.
+
         Returns:
-            True if bucket is non-empty string
+            True if both bucket and endpoint are non-empty strings
 
         Example:
             >>> config.cloud_configured
-            True  # Bucket configured, cloud sync available
+            True  # Bucket + endpoint configured, cloud sync available
         """
-        return bool(self.cloud_bucket)
+        return bool(self.cloud_bucket.strip()) and bool(self.cloud_endpoint.strip())
 
     @property
     def system_id_resolved(self) -> str:
-        """Get resolved system ID (hostname if empty).
+        """Get resolved system ID.
+
+        Resolution order:
+            1. ``system_id`` (explicit config value)
+            2. ``SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID`` environment variable
+            3. ``HOSTNAME`` environment variable
+            4. ``platform.node()`` — the kernel hostname. Unlike
+               ``HOSTNAME`` this is available under launchd, where the
+               environment is not populated, so uploads no longer land
+               under ``systems/unknown-system/``.
+            5. ``COMPUTERNAME`` environment variable (Windows)
+            6. ``"unknown-system"``
 
         Returns:
             System identifier string
@@ -219,9 +286,29 @@ class AkoshaSyncConfig:
             >>> config.system_id_resolved
             'macbook-pro-les'
         """
-        return self.system_id or os.getenv(
-            "HOSTNAME", os.getenv("COMPUTERNAME", "unknown-system")
-        )
+        explicit = self.system_id.strip()
+        if explicit:
+            return explicit
+
+        env_id = os.getenv(SYSTEM_ID_ENV, "").strip()
+        if env_id:
+            return env_id
+
+        hostname = os.getenv("HOSTNAME", "").strip()
+        if hostname:
+            return hostname
+
+        # ``platform.node()`` reads the kernel hostname (uname) directly,
+        # so it works under launchd where ``HOSTNAME`` is not exported.
+        node = platform.node().strip()
+        if node:
+            return node
+
+        computer_name = os.getenv("COMPUTERNAME", "").strip()
+        if computer_name:
+            return computer_name
+
+        return UNKNOWN_SYSTEM_ID
 
     @property
     def should_use_cloud(self) -> bool:
@@ -247,26 +334,27 @@ class AkoshaSyncConfig:
         Resolution order:
         1. ``force_method == "cloud"`` → False (never use HTTP)
         2. ``force_method == "http"`` → True (always use HTTP)
-        3. ``enable_fallback`` is True → True (HTTP as fallback when cloud fails)
-        4. ``cloud_configured`` is False → True (HTTP is the only available path)
-        5. otherwise → False (use cloud)
+        3. ``cloud_configured`` is True → False (cloud only)
+        4. otherwise → True (HTTP is the only available path)
 
-        Note: ``enable_fallback=False`` does NOT block HTTP when
-        ``cloud_bucket``/``cloud_endpoint`` are unset — HTTP is the only
-        available path in that case regardless of the flag.
+        A failed cloud upload does not fall back to HTTP: the HTTP path talks
+        to a different service (Akosha MCP), not the cloud bucket, so an
+        automatic switch would hide the cloud failure behind a second,
+        unrelated error. ``enable_fallback`` is retained for settings
+        compatibility but no longer enables that switch.
 
         Returns:
             True if HTTP should be used for sync
 
         Example:
             >>> config.should_use_http
-            True  # Fallback enabled or forced to HTTP
+            False  # cloud is configured and is the only auto path
         """
         if self.force_method == "cloud":
             return False
         if self.force_method == "http":
             return True
-        return self.enable_fallback or not self.cloud_configured
+        return not self.cloud_configured
 
     # ==========================================================================
     # Factory Methods
@@ -334,11 +422,27 @@ class AkoshaSyncConfig:
             "Literal['auto', 'cloud', 'http']", force_method_raw
         )
 
+        # Credentials are env-sourced. The settings field wins when it is
+        # set (an operator override in the untracked local.yaml, or the
+        # ``SESSION_BUDDY_CLOUD_SYNC__CLOUD_ACCESS_KEY_ID`` env override);
+        # otherwise the well-known secret env vars are used. Nothing here
+        # ever reads a value out of a tracked YAML file.
+        access_key_id = (
+            _string("akosha_cloud_access_key_id", "")
+            or os.getenv(CLOUD_ACCESS_KEY_ID_ENV, "").strip()
+        )
+        secret_access_key = (
+            _string("akosha_cloud_secret_access_key", "")
+            or os.getenv(CLOUD_SECRET_ACCESS_KEY_ENV, "").strip()
+        )
+
         return cls(
             # Cloud settings
             cloud_bucket=_string("akosha_cloud_bucket", ""),
             cloud_endpoint=_string("akosha_cloud_endpoint", ""),
             cloud_region=_string("akosha_cloud_region", "auto"),
+            cloud_access_key_id=access_key_id,
+            cloud_secret_access_key=secret_access_key,
             system_id=_string("akosha_system_id", ""),
             # Behavior
             upload_on_session_end=_bool("akosha_upload_on_session_end", True),
@@ -392,12 +496,15 @@ class AkoshaSyncConfig:
         if self.cloud_configured and not self.system_id_resolved:
             errors.append(
                 "system_id is required when cloud_bucket is configured. "
-                "Set AKOSHA_SYSTEM_ID or hostname will be used."
+                f"Set {SYSTEM_ID_ENV} or hostname will be used."
             )
 
         # Validate force_method consistency
         if self.force_method == "cloud" and not self.cloud_configured:
-            errors.append("force_method='cloud' requires cloud_bucket to be configured")
+            errors.append(
+                "force_method='cloud' requires cloud_bucket and "
+                "cloud_endpoint to be configured"
+            )
 
         return errors
 

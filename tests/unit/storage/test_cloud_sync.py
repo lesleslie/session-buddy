@@ -24,19 +24,19 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import inspect
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from oneiric.adapters.storage.s3 import S3StorageAdapter, S3StorageSettings
 
 from session_buddy.storage import cloud_sync
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
 from session_buddy.storage.cloud_sync import CloudSyncMethod
 from session_buddy.storage.sync_protocol import CloudUploadError
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -45,17 +45,17 @@ from session_buddy.storage.sync_protocol import CloudUploadError
 
 def _make_config(**overrides) -> AkoshaSyncConfig:
     """Build a config that passes validation."""
-    base = dict(
-        cloud_bucket="my-bucket",
-        cloud_endpoint="https://s3.example.com",
-        cloud_region="us-east-1",
-        system_id="test-system",
-        upload_timeout_seconds=10,
-        max_retries=3,
-        retry_backoff_seconds=0.1,
-        enable_compression=True,
-        enable_deduplication=True,
-    )
+    base = {
+        "cloud_bucket": "my-bucket",
+        "cloud_endpoint": "https://s3.example.com",
+        "cloud_region": "us-east-1",
+        "system_id": "test-system",
+        "upload_timeout_seconds": 10,
+        "max_retries": 3,
+        "retry_backoff_seconds": 0.1,
+        "enable_compression": True,
+        "enable_deduplication": True,
+    }
     base.update(overrides)
     return AkoshaSyncConfig(**base)
 
@@ -115,9 +115,7 @@ class TestInit:
 
 
 class TestIsAvailable:
-    def test_false_when_cloud_not_configured(
-        self, tmp_path, monkeypatch
-    ) -> None:
+    def test_false_when_cloud_not_configured(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(cloud_sync.Path, "home", lambda: tmp_path)
         config = AkoshaSyncConfig(cloud_bucket="", system_id="x")
         instance = CloudSyncMethod(config)
@@ -151,9 +149,7 @@ class TestGetMethodName:
 
 
 class TestGenerateUploadId:
-    def test_format_matches_pattern(
-        self, cloud_sync_instance: CloudSyncMethod
-    ) -> None:
+    def test_format_matches_pattern(self, cloud_sync_instance: CloudSyncMethod) -> None:
         upload_id = cloud_sync_instance._generate_upload_id()
         # YYYYMMDD_HHMMSS_system-id
         parts = upload_id.split("_", 2)
@@ -262,7 +258,14 @@ class TestUploadToS3:
         adapter = _make_s3_adapter()
         cloud_sync_instance._s3_adapter = adapter
         await cloud_sync_instance._upload_to_s3("path/to/file", b"data")
-        adapter.upload.assert_awaited_once_with(path="path/to/file", data=b"data")
+        # Oneiric's upload signature names the first argument ``key``.
+        # content_type is passed explicitly: oneiric 0.33.6 sends None
+        # to boto3, which rejects it during request validation.
+        adapter.upload.assert_awaited_once_with(
+            key="path/to/file",
+            data=b"data",
+            content_type="application/octet-stream",
+        )
 
     @pytest.mark.asyncio
     async def test_raises_when_adapter_uninitialized(
@@ -411,10 +414,12 @@ class TestUploadManifest:
 
         # Capture the data passed to upload so we can decode the JSON.
         captured_data: dict[str, bytes] = {}
+        captured_content_type: list[str | None] = []
 
-        async def capture(path, data):
-            captured_data["path"] = path
+        async def capture(key, data, *, content_type=None):
+            captured_data["path"] = key
             captured_data["data"] = data
+            captured_content_type.append(content_type)
 
         adapter.upload.side_effect = capture
 
@@ -438,6 +443,7 @@ class TestUploadManifest:
         assert manifest["files"][0]["name"] == "reflection.duckdb"
         assert manifest["files"][1]["name"] == "knowledge_graph.duckdb"
         assert manifest["metadata"]["uploader"] == "session-buddy"
+        assert captured_content_type == ["application/octet-stream"]
 
     @pytest.mark.asyncio
     async def test_compression_flag_reflects_config(
@@ -450,7 +456,7 @@ class TestUploadManifest:
 
         captured: dict[str, bytes] = {}
 
-        async def capture(path, data):
+        async def capture(key, data, *, content_type=None):
             captured["data"] = data
 
         adapter.upload.side_effect = capture
@@ -488,13 +494,9 @@ class TestSync:
         adapter.upload.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_uploads_both_dbs(
-        self, cloud_sync_instance: CloudSyncMethod
-    ) -> None:
+    async def test_uploads_both_dbs(self, cloud_sync_instance: CloudSyncMethod) -> None:
         _seed_db(cloud_sync_instance.reflection_db_path, b"reflection content")
-        _seed_db(
-            cloud_sync_instance.knowledge_graph_db_path, b"kg content"
-        )
+        _seed_db(cloud_sync_instance.knowledge_graph_db_path, b"kg content")
         adapter = _make_s3_adapter()
         cloud_sync_instance._s3_adapter = adapter
 
@@ -504,12 +506,12 @@ class TestSync:
         assert len(result["files_uploaded"]) == 3
         assert adapter.upload.await_count == 3
         # Bytes is sum of local file sizes (pre-compression).
-        assert result["bytes_transferred"] == len(b"reflection content") + len(b"kg content")
+        assert result["bytes_transferred"] == len(b"reflection content") + len(
+            b"kg content"
+        )
 
     @pytest.mark.asyncio
-    async def test_only_reflections(
-        self, cloud_sync_instance: CloudSyncMethod
-    ) -> None:
+    async def test_only_reflections(self, cloud_sync_instance: CloudSyncMethod) -> None:
         _seed_db(cloud_sync_instance.reflection_db_path)
         adapter = _make_s3_adapter()
         cloud_sync_instance._s3_adapter = adapter
@@ -547,13 +549,16 @@ class TestSync:
             return _make_s3_adapter()
 
         monkeypatch.setattr(CloudSyncMethod, "_create_s3_adapter", fake_create)
-        # _s3_adapter is initially None.
+        # _s3_adapter is initially None — no adapter is built at
+        # construction time.
         assert cloud_sync_instance._s3_adapter is None
         await cloud_sync_instance.sync()
         assert create_called["n"] == 1
-        # Second sync call should NOT recreate (lazy: only once).
+        # The adapter is released when the sync finishes, so the next sync
+        # gets a fresh client rather than reusing a closed one.
+        assert cloud_sync_instance._s3_adapter is None
         await cloud_sync_instance.sync()
-        assert create_called["n"] == 1
+        assert create_called["n"] == 2
 
     @pytest.mark.asyncio
     async def test_raises_clouduploaderror_on_failure(
@@ -585,3 +590,196 @@ class TestSync:
         monkeypatch.setattr(CloudSyncMethod, "_create_s3_adapter", boom_create)
         with pytest.raises(CloudUploadError, match="Cloud upload failed"):
             await cloud_sync_instance.sync()
+
+
+# ---------------------------------------------------------------------------
+# _create_s3_adapter — oneiric adapter contract (R2 target)
+# ---------------------------------------------------------------------------
+
+
+class _RecordingS3Adapter:
+    """Stand-in for oneiric's ``S3StorageAdapter``.
+
+    Records the ``settings`` model it was constructed with so the tests
+    can assert the adapter was built the way oneiric expects, without
+    creating a real boto3 client. ``init()`` / ``cleanup()`` mirror the
+    oneiric lifecycle so the tests can assert the adapter is initialized
+    before use and released afterwards.
+    """
+
+    def __init__(self, settings, *, client=None, client_factory=None) -> None:
+        self.settings = settings
+        self.client = client
+        self.client_factory = client_factory
+        self.initialized = False
+        self.cleaned_up = False
+
+    async def init(self) -> None:
+        self.initialized = True
+
+    async def cleanup(self) -> None:
+        self.cleaned_up = True
+
+
+@pytest.fixture
+def recording_adapter(monkeypatch: pytest.MonkeyPatch) -> type[_RecordingS3Adapter]:
+    """Route ``_get_s3_adapter_class`` to the recording stand-in."""
+    monkeypatch.setattr(
+        cloud_sync, "_get_s3_adapter_class", lambda: _RecordingS3Adapter
+    )
+    return _RecordingS3Adapter
+
+
+class TestCreateS3Adapter:
+    """The adapter is built from a validated ``S3StorageSettings`` model."""
+
+    @pytest.mark.asyncio
+    async def test_adapter_is_constructed_with_settings_kwarg(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert isinstance(adapter, recording_adapter)
+        # Oneiric's constructor takes ``settings=`` — a dict-based
+        # ``config=`` call raises TypeError.
+        assert isinstance(adapter.settings, S3StorageSettings)
+
+    @pytest.mark.asyncio
+    async def test_settings_use_bucket_field_not_bucket_name(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert adapter.settings.bucket == "my-bucket"
+        # ``bucket_name`` is not a field on oneiric's settings model.
+        assert not hasattr(adapter.settings, "bucket_name")
+
+    @pytest.mark.asyncio
+    async def test_region_is_forwarded(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert adapter.settings.region == "us-east-1"
+
+    @pytest.mark.asyncio
+    async def test_region_auto_is_forwarded(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recording_adapter
+    ) -> None:
+        """Cloudflare R2 requires region="auto"; dropping it raises NoRegionError."""
+        monkeypatch.setattr(cloud_sync.Path, "home", lambda: tmp_path)
+        instance = CloudSyncMethod(_make_config(cloud_region="auto"))
+        adapter = await instance._create_s3_adapter()
+        assert adapter.settings.region == "auto"
+
+    @pytest.mark.asyncio
+    async def test_endpoint_is_always_forwarded(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert adapter.settings.endpoint_url == "https://s3.example.com"
+
+    @pytest.mark.asyncio
+    async def test_credentials_are_forwarded_to_the_adapter(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recording_adapter
+    ) -> None:
+        monkeypatch.setattr(cloud_sync.Path, "home", lambda: tmp_path)
+        instance = CloudSyncMethod(
+            _make_config(
+                cloud_access_key_id="AKIAEXAMPLE",
+                cloud_secret_access_key="s3cr3t",
+            )
+        )
+        adapter = await instance._create_s3_adapter()
+        assert adapter.settings.access_key_id == "AKIAEXAMPLE"
+        assert adapter.settings.secret_access_key == "s3cr3t"
+
+    @pytest.mark.asyncio
+    async def test_missing_credentials_become_none(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        """No credentials → None, so boto3 falls back to its default chain."""
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert adapter.settings.access_key_id is None
+        assert adapter.settings.secret_access_key is None
+
+    @pytest.mark.asyncio
+    async def test_failure_is_wrapped_in_clouduploaderror(
+        self, cloud_sync_instance: CloudSyncMethod, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def boom():
+            raise ImportError("oneiric missing")
+
+        monkeypatch.setattr(cloud_sync, "_get_s3_adapter_class", boom)
+        with pytest.raises(CloudUploadError, match="Failed to create S3 adapter"):
+            await cloud_sync_instance._create_s3_adapter()
+
+    @pytest.mark.asyncio
+    async def test_adapter_is_initialized(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter
+    ) -> None:
+        """The boto3 client is created in ``init()``; skipping it makes every
+        upload raise ``LifecycleError("s3-client-not-initialized")``."""
+        adapter = await cloud_sync_instance._create_s3_adapter()
+        assert adapter.initialized is True
+
+
+class TestAdapterLifecycle:
+    """The adapter's client is released when the sync finishes."""
+
+    @pytest.mark.asyncio
+    async def test_adapter_is_released_after_sync(
+        self, cloud_sync_instance: CloudSyncMethod, recording_adapter, monkeypatch
+    ) -> None:
+        created: list[_RecordingS3Adapter] = []
+        original = cloud_sync.CloudSyncMethod._create_s3_adapter
+
+        async def create(self):
+            adapter = await original(self)
+            created.append(adapter)
+            return adapter
+
+        monkeypatch.setattr(cloud_sync.CloudSyncMethod, "_create_s3_adapter", create)
+        await cloud_sync_instance.sync()
+
+        assert created, "adapter was never created"
+        assert created[0].cleaned_up is True
+        # The cache is cleared so the next sync gets a fresh client.
+        assert cloud_sync_instance._s3_adapter is None
+
+    @pytest.mark.asyncio
+    async def test_aclose_is_safe_without_adapter(
+        self, cloud_sync_instance: CloudSyncMethod
+    ) -> None:
+        await cloud_sync_instance.aclose()
+        assert cloud_sync_instance._s3_adapter is None
+
+    @pytest.mark.asyncio
+    async def test_aclose_tolerates_adapter_without_cleanup(
+        self, cloud_sync_instance: CloudSyncMethod
+    ) -> None:
+        cloud_sync_instance._s3_adapter = SimpleNamespace()
+        await cloud_sync_instance.aclose()
+        assert cloud_sync_instance._s3_adapter is None
+
+
+class TestOneiricS3Contract:
+    """Guard the oneiric API shape this module depends on."""
+
+    def test_adapter_constructor_takes_settings_not_config(self) -> None:
+        sig = inspect.signature(S3StorageAdapter.__init__)
+        assert "settings" in sig.parameters
+        assert "config" not in sig.parameters
+
+    def test_upload_signature_uses_key(self) -> None:
+        sig = inspect.signature(S3StorageAdapter.upload)
+        assert "key" in sig.parameters
+        assert "path" not in sig.parameters
+
+    def test_settings_model_has_r2_fields(self) -> None:
+        fields = set(S3StorageSettings.model_fields)
+        for name in (
+            "bucket",
+            "region",
+            "endpoint_url",
+            "access_key_id",
+            "secret_access_key",
+        ):
+            assert name in fields
