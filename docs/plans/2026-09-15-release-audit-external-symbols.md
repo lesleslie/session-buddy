@@ -1,6 +1,6 @@
 ---
 status: active
-role: followup
+role: implementation
 date: 2026-09-15
 last_reviewed: 2026-09-15
 superseded_by:

@@ -1,6 +1,6 @@
 # Plan Index
 
-_Regenerated 2026-12-14 by `crackerjack.tools.plan_index_sync` (phase)._
+_Regenerated 2026-12-19 by `crackerjack.tools.plan_index_sync` (phase)._
 
 ### Docs: adr
 
@@ -12,6 +12,9 @@ _Regenerated 2026-12-14 by `crackerjack.tools.plan_index_sync` (phase)._
 
 | Path | Date | Status | Role | Topic | Title |
 |---|---|---|---|---|---|
+| [`docs/plans/2026-07-16-checkpoint-async-refactor.md`](2026-07-16-checkpoint-async-refactor.md) | 2026-07-16 | `shipped` | `implementation` | `persistence` | Checkpoint Async Refactor (Multi-Session MCP Contention Fix) |
+| [`docs/plans/2026-07-16-p7-cross-repo-playbook.md`](2026-07-16-p7-cross-repo-playbook.md) | 2026-07-16 | `active` | `implementation` | `lifecycle` | P7 Cross-Repo Plan-Lifecycle-Unification Playbook |
+| [`docs/plans/2026-09-15-release-audit-external-symbols.md`](2026-09-15-release-audit-external-symbols.md) | 2026-09-15 | `active` | `implementation` | `tooling` | Release Audit: Cross-Repo / Dependency Symbol Claims |
 | [`docs/plans/2026-10-29-embedding-dimension-migration.md`](2026-10-29-embedding-dimension-migration.md) | 2026-10-29 | `shipped` | `implementation` | `embeddings` | Embedding Dimension Migration — 2026-10-29 |
 | [`docs/plans/2026-10-29-openai-embedding-provider-chain.md`](2026-10-29-openai-embedding-provider-chain.md) | 2026-10-29 | `complete` | `implementation` | `embeddings` | OpenAI Embedding Provider Chain — 2026-10-29 |
 | [`docs/plans/2026-10-29-reflection-delete-tool.md`](2026-10-29-reflection-delete-tool.md) | 2026-10-29 | `active` | `implementation` | `memory-architecture` | Per-Reflection Delete Tool |
@@ -53,8 +56,8 @@ _Regenerated 2026-12-14 by `crackerjack.tools.plan_index_sync` (phase)._
 | Role \\ Lifecycle | draft | active | partial | shipped | complete | Total |
 |---|---|---|---|---|---|---|
 | `canonical` | 4 | 5 | · | · | · | **9** |
-| `implementation` | 3 | 4 | · | 2 | 1 | **10** |
+| `implementation` | 3 | 6 | · | 3 | 1 | **13** |
 | `umbrella` | · | · | · | · | · | **0** |
 | `historical` | · | · | · | · | · | **0** |
 | `superseded` | · | · | · | · | · | **0** |
-| **Total** | **7** | **9** | **·** | **2** | **1** | **19** |
+| **Total** | **7** | **11** | **·** | **3** | **1** | **22** |

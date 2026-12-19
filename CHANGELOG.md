@@ -15,6 +15,30 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.40.0] - 2026-12-19
+
+### Changed
+
+- docs: Land the merge gate's markdown formatting for the restored frontmatter
+- Feature/r2-cloud-sync -> main
+
+### Fixed
+
+- JSON-encode nested payload fields before XADD so task.updated reaches bodai:events
+- mcp: The code-graph tool carries the component prefix
+- profiles: Keep pool and reflection-reset tools out of the minimal tier
+- The lifecycle hooks call the tools the server serves
+
+### Documentation
+
+- Repair the collapsed ordered-list numbering
+- Repair the corrupted text in the DI usage guide
+- Restore the frontmatter that b36d2625 collapsed
+
+### Testing
+
+- memory-health: The tool reads the registered analyzer, and an unreadable store says so
+
 ## [0.39.3] - 2026-12-14
 
 ### Added
