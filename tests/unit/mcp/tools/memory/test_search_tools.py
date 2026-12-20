@@ -75,7 +75,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -528,7 +528,7 @@ class TestExtractMentionedFiles:
     ) -> None:
         """SAFE_PATTERNS missing 'python_files' key → KeyError → empty list."""
         class _FakeMod:
-            SAFE_PATTERNS = {}  # missing all expected keys
+            SAFE_PATTERNS: ClassVar[dict[str, object]] = {}  # missing all expected keys
 
         monkeypatch.setitem(
             __import__("sys").modules,
@@ -1337,15 +1337,15 @@ class TestProgressiveSearchImpl:
         # Build a fake result
         class _Tier:
             tier = "CATEGORIES"
-            results = [{"content": "alpha async"}]
+            results: ClassVar[list[dict[str, str]]] = [{"content": "alpha async"}]
 
         class _Result:
-            tier_results = [_Tier()]
+            tier_results: ClassVar[list[_Tier]] = [_Tier()]
             total_results = 1
-            tiers_searched = ["CATEGORIES"]
+            tiers_searched: ClassVar[list[str]] = ["CATEGORIES"]
             early_stop = True
             total_latency_ms = 42.0
-            metadata = {"early_stop_reason": "high_quality"}
+            metadata: ClassVar[dict[str, str]] = {"early_stop_reason": "high_quality"}
 
         class _Engine:
             async def search_progressive(self, **kwargs):

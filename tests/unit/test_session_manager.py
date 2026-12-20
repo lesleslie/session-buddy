@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Unit tests for SessionLifecycleManager class."""
 
+from __future__ import annotations
+
 import tempfile
 import threading
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import Mock, patch
 
 import pytest
@@ -939,7 +942,7 @@ class TestSessionLifecycleManagerBranchCoverage:
 
         class TrustObj:
             total = 80.0
-            details = {
+            details: ClassVar[dict[str, object]] = {
                 "permissions_count": 25,
                 "session_available": True,
                 "tool_count": 12,

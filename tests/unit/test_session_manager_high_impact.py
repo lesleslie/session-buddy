@@ -5,6 +5,7 @@ import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -226,7 +227,7 @@ def test_format_quality_results_includes_trust_object_and_checkpoint_details(
 def test_format_trust_score_ignores_non_dict_details(manager: SessionLifecycleManager) -> None:
     class BadTrust:
         total = 7
-        details = ["invalid"]
+        details: ClassVar[list[str]] = ["invalid"]
 
     assert manager._format_trust_score(BadTrust()) == [
         "\n🔐 Trust score: 7/100 (separate metric)",

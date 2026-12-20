@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -129,8 +130,8 @@ async def test_extract_and_store_memory_cover_disabled_and_enabled_paths(
 
     class FakePersist:
         memory_id = "mem-1"
-        entity_ids = ["ent-1"]
-        relationship_ids = ["rel-1"]
+        entity_ids: ClassVar[list[str]] = ["ent-1"]
+        relationship_ids: ClassVar[list[str]] = ["rel-1"]
 
     def fake_insert_processed_memory(
         processed_memory,
