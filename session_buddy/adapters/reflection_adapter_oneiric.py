@@ -1305,22 +1305,18 @@ class ReflectionDatabaseAdapterOneiric:
         """
         # HTTP embedding is stateless — no initialization needed
 
-    async def _generate_embedding(self, text: str) -> list[float] | None:
-        """Generate embedding for text via HTTP provider chain.
+    async def _generate_embedding(self, text: str) -> list[float]:
+        """Generate embedding for text via the HTTP provider chain.
 
-        Delegates to generate_embedding() from embeddings.py which calls
-        llama-server. HTTP providers return pre-normalized vectors, so no
-        mean-pooling or normalization needed.
+        Delegates to generate_embedding() from embeddings.py. HTTP providers
+        return pre-normalized vectors, so no mean-pooling or normalization is
+        needed.
 
         The returned vector width is validated against ``embedding_dim``
-        before it leaves this method. A provider/model swap can silently
-        change the vector width; binding a wrong-width vector into the
-        ``FLOAT[N]`` column corrupts the column's child vector and later
-        fails DuckDB's checkpoint fatally, which invalidates the whole
-        database instance and is persisted in the WAL. Dropping the
-        embedding here degrades that row to "no vector" instead.
-
-        Cache is handled by generate_embedding()'s thread-safe dict cache.
+        before it leaves this method. A missing vector or a wrong-width one
+        raises ``ValueError``: the write boundary must not store an
+        embedding-less row. Cache is handled by generate_embedding()'s
+        thread-safe dict cache.
         """
         # Import here to avoid circular imports
         from session_buddy.reflection.embeddings import (
@@ -1332,12 +1328,13 @@ class ReflectionDatabaseAdapterOneiric:
             # the schema is the authority on what fits, and it can differ
             # from the constant while a database is being migrated.
             embedding = await http_generate_embedding(text, self.embedding_dim)
-        except Exception:
+        except Exception as exc:
             logger.exception("HTTP embedding failed")
-            return None
-
-        if embedding is None:
-            return None
+            msg = (
+                "Embedding generation failed; refusing to store an "
+                f"embedding-less row (required width {self.embedding_dim})"
+            )
+            raise ValueError(msg) from exc
 
         return coerce_embedding(embedding, self.embedding_dim)
 
@@ -1639,6 +1636,12 @@ class ReflectionDatabaseAdapterOneiric:
         Returns:
             Conversation ID (existing ID if duplicate found and deduplicate=True)
 
+        Raises:
+            ValueError: When embeddings are enabled and no valid vector of
+                the column's width can be generated. The row is not written.
+                With ``enable_embeddings=False`` the row is stored with a
+                NULL embedding as an explicit configuration mode.
+
         """
         if not self._initialized:
             await self.initialize()
@@ -1699,10 +1702,13 @@ class ReflectionDatabaseAdapterOneiric:
             else None
         )
 
-        # Generate embedding if enabled
-        embedding = None
+        # Generate embedding if enabled. A missing or wrong-width vector
+        # raises here, before any row is written: no degraded row is stored.
+        embedding: list[float] | None = None
         if self.settings.enable_embeddings:
-            embedding = await self._generate_embedding(redacted_content)
+            embedding = coerce_embedding(
+                await self._generate_embedding(redacted_content), self.embedding_dim
+            )
 
         # Convert MinHash fingerprint to bytes for storage
         fingerprint_bytes = fingerprint.to_bytes()
@@ -2272,10 +2278,16 @@ class ReflectionDatabaseAdapterOneiric:
             List of matching conversations with scores
 
         """
-        # Generate query embedding
-        query_embedding = None
+        # Generate query embedding; fall back to text search if unavailable.
+        query_embedding: list[float] | None = None
         if self.settings.enable_embeddings:
-            query_embedding = await self._generate_embedding(query)
+            try:
+                query_embedding = await self._generate_embedding(query)
+            except ValueError:
+                logger.warning(
+                    "Query embedding unavailable; falling back to text search",
+                    exc_info=True,
+                )
 
         if query_embedding and self.settings.enable_vss:
             results = self._vector_search_conversations(
@@ -2555,6 +2567,12 @@ class ReflectionDatabaseAdapterOneiric:
         Returns:
             Unique reflection ID (existing ID if duplicate found and deduplicate=True)
 
+        Raises:
+            ValueError: When embeddings are enabled and no valid vector of
+                the column's width can be generated. The row is not written.
+                With ``enable_embeddings=False`` the row is stored with a
+                NULL embedding as an explicit configuration mode.
+
         """
         if not self._initialized:
             await self.initialize()
@@ -2596,14 +2614,13 @@ class ReflectionDatabaseAdapterOneiric:
         source_session_id = extracted_sid
         source_artifact_uri = extracted_uri
 
-        # Generate embedding if available
+        # Generate embedding if enabled. A missing or wrong-width vector
+        # raises before the INSERT: no degraded row is stored.
         embedding: list[float] | None = None
         if self.settings.enable_embeddings:
-            try:
-                embedding = await self._generate_embedding(content)
-            except Exception:
-                logger.exception("Failed to generate embedding for reflection")
-                embedding = None
+            embedding = coerce_embedding(
+                await self._generate_embedding(content), self.embedding_dim
+            )
 
         # Convert MinHash fingerprint to bytes for storage
         fingerprint_bytes = fingerprint.to_bytes()
@@ -2935,8 +2952,15 @@ class ReflectionDatabaseAdapterOneiric:
         if not self._initialized:
             await self.initialize()
 
-        # Generate query embedding
-        query_embedding = await self._generate_embedding(query)
+        # Generate query embedding; fall back to text search if unavailable.
+        try:
+            query_embedding = await self._generate_embedding(query)
+        except ValueError:
+            logger.warning(
+                "Query embedding unavailable; falling back to text search",
+                exc_info=True,
+            )
+            return await self._text_search_reflections(query, limit, project)
         if not query_embedding:
             return await self._text_search_reflections(query, limit, project)
 

@@ -110,10 +110,10 @@ async def test_conversation_storage(tmp_path) -> None:
 
         embedding_pct = (with_embeddings / count * 100) if count > 0 else 0
         print(f"   Embeddings: {with_embeddings}/{count} ({embedding_pct:.1f}%)")
-        # Note: Embeddings require LLM provider configuration
-        # Skip assertion in CI/environments without embedding support
-        if embedding_pct == 0:
-            print("   ℹ️  No embeddings (LLM provider may not be configured)")
+        assert with_embeddings == count, (
+            "Every stored conversation should have the deterministic test embedding"
+        )
+        assert embedding_pct == 100.0
     finally:
         db.close()
 
@@ -152,6 +152,27 @@ async def test_conversation_storage(tmp_path) -> None:
     print("\n" + "=" * 70)
     print("✅ All conversation storage tests passed!")
     print("=" * 70)
+
+
+async def test_conversation_storage_makes_no_live_provider_calls(
+    monkeypatch,
+) -> None:
+    """The integration stub supplies vectors without reaching a provider."""
+    from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+    from session_buddy.reflection import embeddings
+
+    async def fail_post(*args, **kwargs):
+        raise AssertionError("integration test attempted a live embedding call")
+
+    monkeypatch.setattr(embeddings, "_post_embeddings", fail_post, raising=False)
+
+    vector = await embeddings.generate_embedding(
+        "live-call guard", width=DEFAULT_EMBEDDING_DIM
+    )
+
+    assert vector is not None
+    assert len(vector) == DEFAULT_EMBEDDING_DIM
+    assert any(value != 0.0 for value in vector)
 
 
 async def test_settings_integration() -> None:

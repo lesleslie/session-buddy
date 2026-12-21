@@ -19,10 +19,13 @@ mismatch. See ``session_buddy/memory/duckdb_open.py`` for that recovery.
 The width still has to match, but because the column is a fixed-size
 ARRAY, not because a mismatch corrupts the instance.
 
-Historically this was 384 (all-MiniLM-L6-v2), then 4096 (the llama-server's
-Qwen3-8B). It is now **768**, the width both current providers serve:
-OpenAI's ``text-embedding-3-large`` (shortened via its ``dimensions``
-parameter) and Google's EmbeddingGemma-300M (native).
+Historically this was 384 (all-MiniLM-L6-v2), then 768 (``text-embedding-3-small``
+shortened via ``dimensions``), then 4096 (the llama-server's Qwen3-8B). It is
+now **1024**, the fleet-standard width, served by OpenAI's
+``text-embedding-3-large`` (natively 3072, shortened via its ``dimensions``
+parameter). This constant is the single source of truth: every provider leg
+and the reflection embedding module derive their width from it rather than
+writing the literal again.
 """
 
 from __future__ import annotations
@@ -35,8 +38,8 @@ from typing import Any
 # embedding provider's output width. The provider chain in
 # ``session_buddy/reflection/embeddings.py`` only admits a leg whose width
 # matches this, so changing the constant switches providers as well as
-# schema -- see ``docs/plans/2026-10-29-openai-embedding-provider-chain.md``.
-DEFAULT_EMBEDDING_DIM = 768
+# schema -- see ``docs/plans/2026-11-19-fleet-standardisation.md``.
+DEFAULT_EMBEDDING_DIM = 1024
 
 logger = logging.getLogger(__name__)
 
@@ -44,36 +47,38 @@ logger = logging.getLogger(__name__)
 def coerce_embedding(
     embedding: list[float] | None,
     embedding_dim: int = DEFAULT_EMBEDDING_DIM,
-) -> list[float] | None:
-    """Return ``embedding`` only when its width matches ``embedding_dim``.
+) -> list[float]:
+    """Return ``embedding`` when its width matches ``embedding_dim``, else raise.
 
-    A wrong-width vector cannot be bound into a ``FLOAT[N]`` column: DuckDB
-    raises a ``ConversionException`` and the write fails. Dropping the
-    vector here degrades the row to "no embedding" instead -- the row is
-    still stored, and the instance stays healthy.
-
-    This is the authoritative width gate for the provider chain, so it
-    catches a provider that returns a vector of the wrong width even when
-    that provider declared the right one.
+    This is the authoritative width gate at the write boundary: a missing
+    vector or a wrong-width vector cannot be bound into a ``FLOAT[N]``
+    column, and storing the row without a vector would silently create an
+    embedding-less row. Both conditions raise ``ValueError`` so no degraded
+    row is stored.
 
     Args:
-        embedding: Candidate vector, or ``None``.
+        embedding: Candidate vector, or ``None`` when generation failed.
         embedding_dim: Expected width.
 
     Returns:
-        The vector unchanged when it matches, otherwise ``None``.
+        The vector unchanged when it matches.
+
+    Raises:
+        ValueError: The embedding is missing or its length differs from
+            ``embedding_dim``.
     """
     if embedding is None:
-        return None
-    if len(embedding) != embedding_dim:
-        logger.warning(
-            "Embedding width mismatch: got %d dims, expected %d — storing "
-            "without a vector. Update the embedding model or embedding_dim "
-            "to match.",
-            len(embedding),
-            embedding_dim,
+        msg = (
+            "Refusing to store an embedding-less row: embedding is missing "
+            f"(required width {embedding_dim})"
         )
-        return None
+        raise ValueError(msg)
+    if len(embedding) != embedding_dim:
+        msg = (
+            f"Embedding width mismatch: got {len(embedding)} dims, "
+            f"expected {embedding_dim}"
+        )
+        raise ValueError(msg)
     return embedding
 
 

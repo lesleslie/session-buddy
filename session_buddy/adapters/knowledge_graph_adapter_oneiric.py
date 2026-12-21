@@ -586,7 +586,11 @@ class KnowledgeGraphDatabaseAdapterOneiric(Phase3RelationshipMixin):
         now = datetime.now(tz=UTC)
 
         # Generate embeddings only when we have richer content to embed.
-        # Minimal entity creation should stay fast for the hybrid sync/async path.
+        # Minimal entity creation should stay fast for the hybrid sync/async
+        # path, and an entity with empty observations has no text to embed --
+        # that is an explicit exception to the strict embedding rule.
+        # Entities with observations are embedded strictly and fail before
+        # INSERT if generation fails or returns the wrong width.
         embedding = None
         if entity_observations:
             embedding = await self._generate_entity_embedding(
@@ -639,7 +643,7 @@ class KnowledgeGraphDatabaseAdapterOneiric(Phase3RelationshipMixin):
         entity_name: str,
         entity_type: str,
         observations: list[str],
-    ) -> list[float] | None:
+    ) -> list[float]:
         """Generate embedding for an entity using the reflection system.
 
         Args:
@@ -648,11 +652,16 @@ class KnowledgeGraphDatabaseAdapterOneiric(Phase3RelationshipMixin):
             observations: List of observations
 
         Returns:
-            Float vector of the column's width, or None if embedding unavailable
+            Float vector of the column's width. Never returns ``None``.
 
+        Raises:
+            RuntimeError: The embedding system itself is unavailable.
+            ValueError: Generation failed or returned a missing/wrong-width
+                vector; the caller must not insert the entity.
         """
         if not EMBEDDING_AVAILABLE:
-            return None
+            msg = "Embedding system unavailable; refusing to store an entity without a vector"
+            raise RuntimeError(msg)
 
         # Combine entity information for rich semantic representation
         text_parts = [entity_name, entity_type]
@@ -666,12 +675,15 @@ class KnowledgeGraphDatabaseAdapterOneiric(Phase3RelationshipMixin):
             # database that has not been migrated yet keeps the old width,
             # and a vector of the wrong width is rejected by the binding.
             embedding = await generate_embedding(text, width=self.embedding_dim)
-        except Exception:  # noqa: BLE001 - best-effort optional embedding; any provider failure must yield None so storage proceeds without it
-            # Silently fail - embeddings are optional
-            return None
-        # Final width gate: a provider that returns a vector of the wrong
-        # width is dropped rather than raising, so the entity is still
-        # stored (without a vector) and the instance stays healthy.
+        except Exception as exc:
+            logger.exception("Entity embedding generation failed")
+            msg = (
+                "Entity embedding generation failed; refusing to store an "
+                f"embedding-less row (required width {self.embedding_dim})"
+            )
+            raise ValueError(msg) from exc
+        # Final width gate: a missing or wrong-width vector raises rather
+        # than storing an embedding-less entity.
         return coerce_embedding(embedding, self.embedding_dim)
 
     async def _find_similar_entities(

@@ -180,42 +180,103 @@ class TestExtractAndStoreMemory:
         assert result["relationship_ids"] == []
 
     @pytest.mark.asyncio
-    async def test_embedding_failure_still_succeeds(
+    async def test_embedding_failure_returns_structured_error(
         self,
         mock_feature_flags_enabled,
         mock_extraction_result,
         mock_persist_result,
     ) -> None:
-        """If embedding generation raises, extraction still succeeds with embedding=None."""
-        with mock_feature_flags_enabled:
-            with patch(
+        """If embedding generation raises, no persist call is made."""
+        with (
+            mock_feature_flags_enabled,
+            patch(
                 "session_buddy.mcp.tools.advanced.entity_extraction_tools.EntityExtractionEngine"
-            ) as MockEngine:
-                mock_engine = MagicMock()
-                mock_engine.extract_entities = AsyncMock(
-                    return_value=mock_extraction_result
-                )
-                MockEngine.return_value = mock_engine
+            ) as MockEngine,
+            patch(
+                "session_buddy.mcp.tools.advanced.entity_extraction_tools.insert_processed_memory",
+                return_value=mock_persist_result,
+            ) as mock_insert,
+            patch(
+                "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            ) as MockDB,
+        ):
+            mock_engine = MagicMock()
+            mock_engine.extract_entities = AsyncMock(
+                return_value=mock_extraction_result
+            )
+            MockEngine.return_value = mock_engine
+            MockDB.return_value.__aenter__ = AsyncMock(
+                side_effect=ValueError("embedding model not available")
+            )
+            MockDB.return_value.__aexit__ = AsyncMock()
 
-                with patch(
-                    "session_buddy.mcp.tools.advanced.entity_extraction_tools.insert_processed_memory",
-                    return_value=mock_persist_result,
-                ):
-                    with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
-                    ) as MockDB:
-                        MockDB.return_value.__aenter__ = AsyncMock(
-                            side_effect=RuntimeError("Embedding model not available")
-                        )
-                        MockDB.return_value.__aexit__ = AsyncMock()
+            result = await extract_and_store_memory(
+                user_input="Test",
+                ai_output="Result",
+            )
 
-                        result = await extract_and_store_memory(
-                            user_input="Test",
-                            ai_output="Result",
-                        )
+        assert result["status"] == "error"
+        assert result["reason"] == "embedding_unavailable"
+        assert "embedding model not available" in result["error"]
+        mock_insert.assert_not_called()
 
-        assert result["status"] == "ok"
-        assert result["memory_id"] == "mem_abc123"
+    @pytest.mark.asyncio
+    async def test_embedding_failure_writes_no_row(
+        self,
+        mock_feature_flags_enabled,
+        mock_extraction_result,
+        tmp_path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Real persistence path stores no row when embedding generation fails."""
+        from contextlib import contextmanager
+
+        import duckdb
+
+        from session_buddy.memory import persistence
+        from session_buddy.memory.schema_v2 import schema_v2_sql
+
+        db_path = tmp_path / "extraction_failure.duckdb"
+        conn = duckdb.connect(str(db_path))
+        conn.execute(schema_v2_sql())
+
+        @contextmanager
+        def fake_connect():
+            yield conn
+
+        monkeypatch.setattr(persistence, "_connect", fake_connect)
+
+        with (
+            mock_feature_flags_enabled,
+            patch(
+                "session_buddy.mcp.tools.advanced.entity_extraction_tools.EntityExtractionEngine"
+            ) as MockEngine,
+            patch(
+                "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            ) as MockDB,
+        ):
+            mock_engine = MagicMock()
+            mock_engine.extract_entities = AsyncMock(
+                return_value=mock_extraction_result
+            )
+            MockEngine.return_value = mock_engine
+            mock_instance = MagicMock()
+            mock_instance._generate_embedding = AsyncMock(
+                side_effect=ValueError("embedding width mismatch")
+            )
+            MockDB.return_value.__aenter__ = AsyncMock(return_value=mock_instance)
+            MockDB.return_value.__aexit__ = AsyncMock()
+
+            result = await extract_and_store_memory(
+                user_input="Test",
+                ai_output="Result",
+            )
+
+        assert result["status"] == "error"
+        assert result["reason"] == "embedding_unavailable"
+        count = conn.execute("SELECT COUNT(*) FROM conversations_v2").fetchone()[0]
+        assert count == 0
+        conn.close()
 
     @pytest.mark.asyncio
     async def test_activity_score_blends_with_importance(

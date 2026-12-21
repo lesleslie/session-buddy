@@ -116,8 +116,11 @@ def _stub_embedding_provider(monkeypatch: pytest.MonkeyPatch):
     from session_buddy.reflection import embeddings as embeddings_module
     from session_buddy.reflection.embeddings import clear_embedding_cache
 
-    async def fake_try(text: str) -> list[float]:
-        return _deterministic_embedding(text)
+    async def fake_try(text: str, width: int | None = None) -> list[float]:
+        target = DEFAULT_EMBEDDING_DIM if width is None else width
+        if target == DEFAULT_EMBEDDING_DIM:
+            return _deterministic_embedding(text)
+        return [0.0] * target
 
     # Only stub if the test isn't already monkeypatching it
     if not isinstance(

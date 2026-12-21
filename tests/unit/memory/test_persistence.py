@@ -36,7 +36,6 @@ from session_buddy.memory.persistence import (
     log_memory_access,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -71,6 +70,10 @@ def memory_conn(
     yield conn
 
     conn.close()
+
+
+def _embedding() -> list[float]:
+    return [0.0] * DEFAULT_EMBEDDING_DIM
 
 
 def _make_memory(
@@ -146,7 +149,7 @@ class TestConnect:
 class TestInsertProcessedMemory:
     def test_inserts_minimal_memory(self, memory_conn) -> None:
         pm = _make_memory()
-        result = insert_processed_memory(pm, "raw content")
+        result = insert_processed_memory(pm, "raw content", embedding=_embedding())
 
         assert isinstance(result, PersistResult)
         assert len(result.memory_id) == 32
@@ -172,6 +175,7 @@ class TestInsertProcessedMemory:
         result = insert_processed_memory(
             pm,
             "content",
+            embedding=_embedding(),
             project="proj-a",
             namespace="ns-a",
             session_id="sess-1",
@@ -197,13 +201,31 @@ class TestInsertProcessedMemory:
         ).fetchone()[0]
         assert stored is not None
 
+    def test_missing_embedding_raises_without_storing(self, memory_conn) -> None:
+        pm = _make_memory()
+        with pytest.raises(ValueError, match="embedding is missing"):
+            insert_processed_memory(pm, "content")
+        count = memory_conn.execute(
+            "SELECT COUNT(*) FROM conversations_v2"
+        ).fetchone()[0]
+        assert count == 0
+
+    def test_wrong_width_embedding_raises_without_storing(self, memory_conn) -> None:
+        pm = _make_memory()
+        with pytest.raises(ValueError, match="Embedding width mismatch"):
+            insert_processed_memory(pm, "content", embedding=[0.0] * 768)
+        count = memory_conn.execute(
+            "SELECT COUNT(*) FROM conversations_v2"
+        ).fetchone()[0]
+        assert count == 0
+
     def test_inserts_entities(self, memory_conn) -> None:
         entities = [
             ExtractedEntity(entity_type="person", entity_value="alice", confidence=0.9),
             ExtractedEntity(entity_type="tech", entity_value="python", confidence=0.95),
         ]
         pm = _make_memory(entities=entities)
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
 
         assert len(result.entity_ids) == 2
         rows = memory_conn.execute(
@@ -220,7 +242,7 @@ class TestInsertProcessedMemory:
             ExtractedEntity(entity_type="tech", entity_value="python", confidence=0.5),
         ]
         pm = _make_memory(entities=entities)
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
 
         # Both rows are inserted (no unique constraint). value_to_id keeps
         # the first for relationship resolution — verified in the
@@ -257,7 +279,7 @@ class TestInsertProcessedMemory:
             )
         ]
         pm = _make_memory(entities=entities, relationships=relationships)
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
 
         assert len(result.relationship_ids) == 1
 
@@ -280,7 +302,7 @@ class TestInsertProcessedMemory:
             )
         ]
         pm = _make_memory(entities=entities, relationships=relationships)
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
 
         assert result.relationship_ids == []
         count = memory_conn.execute(
@@ -322,7 +344,7 @@ class TestInsertProcessedMemory:
 class TestLogMemoryAccess:
     def test_appends_log_row(self, memory_conn) -> None:
         pm = _make_memory()
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
         log_memory_access(result.memory_id, access_type="search")
 
         row = memory_conn.execute(
@@ -334,7 +356,7 @@ class TestLogMemoryAccess:
 
     def test_default_access_type(self, memory_conn) -> None:
         pm = _make_memory()
-        result = insert_processed_memory(pm, "content")
+        result = insert_processed_memory(pm, "content", embedding=_embedding())
         log_memory_access(result.memory_id)
 
         access_type = memory_conn.execute(
@@ -361,7 +383,7 @@ def test_get_settings_delegates_to_settings(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_insert_handles_empty_content(memory_conn) -> None:
     pm = _make_memory()
-    result = insert_processed_memory(pm, "")
+    result = insert_processed_memory(pm, "", embedding=_embedding())
     stored = memory_conn.execute(
         "SELECT content FROM conversations_v2 WHERE id=?",
         [result.memory_id],

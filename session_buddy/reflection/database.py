@@ -47,7 +47,7 @@ from session_buddy.memory.duckdb_open import (
     open_healthy_duckdb,
     purge_wal,
 )
-from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM, coerce_embedding
 
 # Import schema initialization
 # Import embedding generation
@@ -415,18 +415,15 @@ class ReflectionDatabase:
             Float vector of the canonical dimension
 
         Raises:
-            RuntimeError: If embedding model not available
+            ValueError: If no embedding was generated or its width does not
+                match the canonical dimension.
 
         Example:
             >>> embedding = await db.get_embedding("Hello world")
             >>> print(f"Generated {len(embedding)}-dimensional vector")
         """
         embedding = await generate_embedding(text)
-        if embedding is None:
-            msg = "Failed to generate embedding"
-            raise RuntimeError(msg)
-
-        return embedding
+        return coerce_embedding(embedding, self.embedding_dim)
 
     async def store_conversation(
         self,
@@ -452,22 +449,23 @@ class ReflectionDatabase:
         Returns:
             Conversation ID
 
+        Raises:
+            ValueError: Embedding generation failed or returned a vector of
+                the wrong width. No row is stored in that case. With
+                ``enable_embeddings=False`` an explicit NULL embedding is
+                stored instead of calling the provider.
+
         Example:
             >>> conv_id = await db.store_conversation(
             ...     "Discussed database architecture",
             ...     {"project": "session-buddy", "topic": "architecture"}
             ... )
         """
-        # Generate embedding if available
+        # Generate embedding if enabled; a failure propagates and no row is
+        # stored rather than inserting a degraded NULL-embedding row.
         embedding: list[float] | None = None
         if self.enable_embeddings:
-            try:
-                embedding = await self.get_embedding(content)
-            except Exception:
-                logger.exception(
-                    "Embedding generation failed for conversation; storing without embedding"
-                )
-                embedding = None  # Fallback to no embedding
+            embedding = await self.get_embedding(content)
 
         # Store using storage module
         return await store_conversation(
@@ -501,6 +499,10 @@ class ReflectionDatabase:
 
         Raises:
             TypeError: If content is None
+            ValueError: Embedding generation failed or returned a vector of
+                the wrong width. No row is stored in that case. With
+                ``enable_embeddings=False`` an explicit NULL embedding is
+                stored instead of calling the provider.
 
         Example:
             >>> refl_id = await db.store_reflection(
@@ -513,16 +515,11 @@ class ReflectionDatabase:
             msg = "content cannot be None"
             raise TypeError(msg)
 
-        # Generate embedding if available
+        # Generate embedding if enabled; a failure propagates and no row is
+        # stored rather than inserting a degraded NULL-embedding row.
         embedding: list[float] | None = None
         if self.enable_embeddings:
-            try:
-                embedding = await self.get_embedding(content)
-            except Exception:
-                logger.exception(
-                    "Embedding generation failed for reflection; storing without embedding"
-                )
-                embedding = None  # Fallback to no embedding
+            embedding = await self.get_embedding(content)
 
         # Build metadata
         metadata: dict[str, Any] = {}

@@ -1301,6 +1301,59 @@ class TestEmbeddingGeneration:
         assert result["entities_processed"] == 0
         assert result["relationships_created"] == 0
 
+    @pytest.mark.asyncio
+    async def test_create_entity_raises_when_embedding_generation_fails(
+        self, kg_adapter, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An entity with observations must not be inserted without a vector."""
+        from session_buddy.adapters import knowledge_graph_adapter_oneiric as kg_module
+
+        async def failing(text: str, width: int | None = None) -> list[float]:
+            raise RuntimeError("provider down")
+
+        monkeypatch.setattr(kg_module, "generate_embedding", failing)
+        name = f"embed-fail-{int(time.time() * 1000000)}"
+
+        with pytest.raises(ValueError, match="Entity embedding generation failed"):
+            await kg_adapter.create_entity(
+                name=name,
+                entity_type="test",
+                observations=["some observation"],
+                auto_discover=False,
+            )
+
+        count = kg_adapter._get_conn().execute(
+            "SELECT COUNT(*) FROM kg_entities WHERE name = ?", [name]
+        ).fetchone()[0]
+        assert count == 0
+
+    @pytest.mark.asyncio
+    async def test_create_entity_raises_on_wrong_width_embedding(
+        self, kg_adapter, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A wrong-width vector is rejected before the entity INSERT."""
+        from session_buddy.adapters import knowledge_graph_adapter_oneiric as kg_module
+        from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+
+        async def wrong_width(text: str, width: int | None = None) -> list[float]:
+            return [0.1] * (DEFAULT_EMBEDDING_DIM - 1)
+
+        monkeypatch.setattr(kg_module, "generate_embedding", wrong_width)
+        name = f"embed-width-{int(time.time() * 1000000)}"
+
+        with pytest.raises(ValueError, match="Embedding width mismatch"):
+            await kg_adapter.create_entity(
+                name=name,
+                entity_type="test",
+                observations=["some observation"],
+                auto_discover=False,
+            )
+
+        count = kg_adapter._get_conn().execute(
+            "SELECT COUNT(*) FROM kg_entities WHERE name = ?", [name]
+        ).fetchone()[0]
+        assert count == 0
+
 
 # ============================================================================
 # Test Class: Create Entity with Patterns

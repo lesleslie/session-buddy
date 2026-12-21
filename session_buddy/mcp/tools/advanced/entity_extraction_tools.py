@@ -41,8 +41,9 @@ async def extract_and_store_memory(
     # Persist into v2 tables
     content = f"User: {user_input}\nAssistant: {ai_output}"
 
-    # Try to compute embedding using ReflectionDatabaseAdapter (optional)
-    embedding = None
+    # Compute embedding using ReflectionDatabaseAdapter. A missing or
+    # wrong-width vector is a failure: do not persist an embedding-less row.
+    embedding: list[float] | None = None
     try:
         from session_buddy.adapters.reflection_adapter_oneiric import (
             ReflectionDatabaseAdapterOneiric,
@@ -50,10 +51,21 @@ async def extract_and_store_memory(
 
         async with ReflectionDatabaseAdapterOneiric() as db:
             embedding = await db._generate_embedding(content)
-    except Exception:  # noqa: BLE001 - best-effort optional embedding; any model/DB failure must fall through to persist without embedding
-        _get_logger().exception("Optional embedding generation failed")
-        # Optional dependency or model not available; persist without embedding
-        embedding = None
+    except Exception as exc:  # noqa: BLE001 - surface a structured MCP error instead of an uncaught task failure
+        _get_logger().exception("Embedding generation failed during extraction")
+        return {
+            "status": "error",
+            "reason": "embedding_unavailable",
+            "error": str(exc),
+        }
+
+    if embedding is None:
+        _get_logger().error("Embedding generation returned no vector during extraction")
+        return {
+            "status": "error",
+            "reason": "embedding_unavailable",
+            "error": "embedding generation returned no vector",
+        }
 
     # Activity-based importance scoring: blend LLM importance with activity
     pm = result.processed_memory

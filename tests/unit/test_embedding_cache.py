@@ -9,7 +9,6 @@ Tests that the embedding cache:
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import time
 from typing import Any
@@ -17,8 +16,8 @@ from typing import Any
 import pytest
 
 from session_buddy.adapters.reflection_adapter_oneiric import (
-    ReflectionDatabaseAdapterOneiric,
     ReflectionAdapterSettings,
+    ReflectionDatabaseAdapterOneiric,
 )
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 from session_buddy.reflection import embeddings as embeddings_module
@@ -59,7 +58,6 @@ def stub_embedding_provider(monkeypatch: pytest.MonkeyPatch) -> Any:
 @pytest.fixture
 async def db(tmp_path) -> ReflectionDatabaseAdapterOneiric:
     """Create test database with cache enabled."""
-    from pathlib import Path
 
     test_db_path = tmp_path / "test_cache.duckdb"
     settings = ReflectionAdapterSettings(database_path=test_db_path)
@@ -166,6 +164,10 @@ class TestEmbeddingCache:
         info = get_embedding_system_info()
 
         assert info["cache_size"] == 2, "Should have 2 cached embeddings"
+        assert info["model_dim"] == DEFAULT_EMBEDDING_DIM == 1024
+        assert info["index_space"]["dimensions"] == DEFAULT_EMBEDDING_DIM
+        assert info["index_space"]["model"] == "text-embedding-3-large"
+        assert info["ranker"]["dimensions"] == DEFAULT_EMBEDDING_DIM
         # Production no longer tracks hit/miss counters; the cache size
         # alone tells us two distinct queries were embedded.
 
@@ -190,7 +192,7 @@ class TestEmbeddingCache:
     ) -> None:
         """Test that cache handles empty text gracefully."""
         # Empty string should be handled
-        result = await db._generate_embedding("")
+        await db._generate_embedding("")
         # May return None or a valid embedding depending on tokenizer behavior
         # Either is acceptable, just shouldn't crash
 
@@ -239,9 +241,8 @@ class TestEmbeddingCache:
 
         # Second pass - all cache hits (same input → same output)
         start = time.perf_counter()
-        results_second_pass = [
-            await db._generate_embedding(query) for query in common_queries
-        ]
+        for query in common_queries:
+            await db._generate_embedding(query)
         cached_time = (time.perf_counter() - start) * 1000  # Convert to ms
 
         # Cache size should not grow on repeated calls

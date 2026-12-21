@@ -6,20 +6,19 @@ width matches the canonical dimension is eligible. The chain tries the
 eligible legs in order and returns the first vector that comes back.
 
 Width matters because the DuckDB embedding columns are fixed-size ARRAY
-columns (``FLOAT[768]``). A vector of the wrong width cannot be bound
+columns (``FLOAT[1024]``). A vector of the wrong width cannot be bound
 into one, and the width cannot be negotiated at runtime -- DuckDB
 refuses to widen an existing column ("Cannot cast array of size 4096 to
-array of size 768").
+array of size 1024").
 
-The legs, in order:
+The legs, in priority order:
 
-1. ``openai_gateway`` -- the local Bifrost gateway, an OpenAI-compatible
-   endpoint on loopback, serving ``text-embedding-3-large`` shortened to
-   the canonical width via its ``dimensions`` parameter.
-2. ``openai_direct``  -- api.openai.com, same model, when a key exists.
-3. ``llama_embed``    -- a dedicated local llama.cpp server running
-   EmbeddingGemma-300M, whose native width *is* the canonical width.
-4. ``llama_server``   -- the chat llama.cpp server (4096 dims for the
+1. ``openai_direct``  -- api.openai.com, serving the fleet-standard
+   ``text-embedding-3-large`` shortened to the canonical width via its
+   ``dimensions`` parameter. This is the only eligible leg at the fleet
+   width. The former Bifrost gateway leg is retired and the ``llama_embed``
+   leg was removed because it served a different vector space.
+2. ``llama_server``   -- the chat llama.cpp server (4096 dims for the
    Qwen3-8B model this host runs), skipped because its width differs.
 
 The last leg is **not deleted**; it is skipped because its width does not
@@ -30,7 +29,10 @@ Two independent guards keep the chain honest. *Eligibility* skips a leg
 whose declared width differs from the canonical dimension, without a
 network call. *Validation* length-checks every vector that comes back,
 which is the authoritative gate: a leg that lies about its width is
-caught here rather than at the DuckDB bind.
+caught here rather than at the DuckDB bind. A real provider must be
+reachable at startup: :func:`verify_provider_reachable` probes the
+eligible legs and raises when none produces a valid vector -- there is no
+mock fallback.
 """
 
 from __future__ import annotations
@@ -39,7 +41,8 @@ import asyncio
 import logging
 import os
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -59,11 +62,6 @@ EMBEDDING_DIM = DEFAULT_EMBEDDING_DIM
 # cover one request's actual service time.
 EMBEDDING_HTTP_TIMEOUT_S = 60.0
 
-#: Width of the vectors served by the dedicated local embedding server
-#: (EmbeddingGemma-300M). Its native width *is* the canonical width, so
-#: this leg is eligible.
-LLAMA_EMBED_DIM = int(os.environ.get("LLAMA_EMBED_DIM", "768") or "768")
-
 #: Width of the vectors served by the chat llama-server. The model this
 #: host runs (Qwen3-8B) produces 4096-dim embeddings, which is *not* the
 #: canonical width -- so this leg is skipped rather than silently
@@ -77,8 +75,9 @@ LLAMA_SERVER_EMBEDDING_DIM = int(
 #: Width of the vectors served by OpenAI's ``text-embedding-3-large``.
 #: The model is Matryoshka-trained, so its ``dimensions`` parameter
 #: shortens it to any width -- which is what lets the cloud leg match the
-#: column whatever width the column happens to use.
-OPENAI_EMBEDDING_DIM = 768
+#: column whatever width the column happens to use. Bound to the canonical
+#: constant so there is one source of truth for the width.
+OPENAI_EMBEDDING_DIM = DEFAULT_EMBEDDING_DIM
 
 # HTTP provider URLs.
 #
@@ -91,28 +90,32 @@ _LLAMA_SERVER_BASE = os.environ.get(
     os.environ.get("LLAMA_SERVER_URL", "http://localhost:8081/v1"),
 )
 
-#: A dedicated llama.cpp server running an *embedding* model. The chat
-#: server on :8081 serves Qwen3-8B, whose embeddings are 4096-dim; a
-#: separate instance runs EmbeddingGemma-300M, whose native width is the
-#: canonical one. One server cannot serve both models.
-_LLAMA_EMBED_BASE = os.environ.get("LLAMA_EMBED_SERVER_URL", "http://localhost:8082/v1")
-
-#: The local Bifrost gateway. It is an OpenAI-compatible endpoint and it
-#: already serves ``text-embedding-3-large`` -- its own semantic-cache
-#: plugin is configured for that model at that dimension -- so no new
-#: credential is needed to reach a cloud embedding provider through it.
-_BIFROST_BASE = os.environ.get("BIFROST_BASE_URL", "http://127.0.0.1:8471/v1")
-
-#: The model the gateway is asked for.
-_BIFROST_EMBEDDING_MODEL = os.environ.get(
-    "BIFROST_EMBEDDING_MODEL", "text-embedding-3-large"
-)
-
 #: The direct OpenAI endpoint, used when a key is present.
 _OPENAI_BASE = "https://api.openai.com/v1"
-_OPENAI_EMBEDDING_MODEL = os.environ.get(
+EMBEDDING_PROVIDER = "openai"
+OPENAI_EMBEDDING_MODEL = os.environ.get(
     "OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"
 )
+
+#: The ranker's configured space. Today the ranker is the same model as
+#: the index, but it is reported separately per the index-space/ranker
+#: contract so it can change without touching the stored vectors.
+RANKER_EMBEDDING_PROVIDER = EMBEDDING_PROVIDER
+RANKER_EMBEDDING_MODEL = OPENAI_EMBEDDING_MODEL
+RANKER_EMBEDDING_DIM = EMBEDDING_DIM
+
+
+def _escape_space_component(value: str) -> str:
+    """Percent-escape delimiters so space-id fields stay unambiguous."""
+    return value.replace("%", "%25").replace(":", "%3A")
+
+
+def _space_id(provider: str, model: str, dimensions: int) -> str:
+    """Return the fleet space id: escaped ``provider:model:dimensions``."""
+    escaped_provider = _escape_space_component(provider)
+    escaped_model = _escape_space_component(model)
+    return f"{escaped_provider}:{escaped_model}:{dimensions}"
+
 
 #: An assignment in the operator credential store.
 #:
@@ -129,19 +132,6 @@ def _get_llama_server_url() -> str:
     if base.endswith(("/embeddings", "/v1/embeddings")):
         base = base.rsplit("/embeddings", 1)[0]
     return f"{base}/embeddings"
-
-
-def _get_llama_embed_url() -> str:
-    """Compute the dedicated embedding server's URL."""
-    base = _LLAMA_EMBED_BASE.rstrip("/")
-    if base.endswith(("/embeddings", "/v1/embeddings")):
-        base = base.rsplit("/embeddings", 1)[0]
-    return f"{base}/embeddings"
-
-
-def _get_bifrost_url() -> str:
-    """Compute the gateway's embeddings URL."""
-    return f"{_BIFROST_BASE.rstrip('/')}/embeddings"
 
 
 def _get_openai_url() -> str:
@@ -210,11 +200,6 @@ def _resolve_secret(*names: str) -> str | None:
         if value:
             return value
     return None
-
-
-def _resolve_bifrost_key() -> str | None:
-    """Return the gateway credential, if one is configured."""
-    return _resolve_secret("BIFROST_VIRTUAL_KEY", "ONEIRIC_BIFROST_AUTH_TOKEN")
 
 
 def _resolve_openai_key() -> str | None:
@@ -309,23 +294,6 @@ async def _post_embeddings(
         return None
 
 
-async def _try_openai_gateway(text: str) -> list[float] | None:
-    """Try the local Bifrost gateway, which serves OpenAI's embedding model."""
-    headers: dict[str, str] = {}
-    key = _resolve_bifrost_key()
-    if key:
-        headers["x-bf-vk"] = key
-    return await _post_embeddings(
-        _get_bifrost_url(),
-        {
-            "model": _BIFROST_EMBEDDING_MODEL,
-            "input": [text],
-            "dimensions": OPENAI_EMBEDDING_DIM,
-        },
-        headers,
-    )
-
-
 async def _try_openai_direct(text: str) -> list[float] | None:
     """Try OpenAI directly, when a key is configured."""
     key = _resolve_openai_key()
@@ -334,20 +302,11 @@ async def _try_openai_direct(text: str) -> list[float] | None:
     return await _post_embeddings(
         _get_openai_url(),
         {
-            "model": _OPENAI_EMBEDDING_MODEL,
+            "model": OPENAI_EMBEDDING_MODEL,
             "input": [text],
             "dimensions": OPENAI_EMBEDDING_DIM,
         },
         {"Authorization": f"Bearer {key}"},
-    )
-
-
-async def _try_llama_embed_server(text: str) -> list[float] | None:
-    """Try the dedicated local embedding server (EmbeddingGemma-300M)."""
-    return await _post_embeddings(
-        _get_llama_embed_url(),
-        {"input": [text]},
-        {},
     )
 
 
@@ -375,11 +334,10 @@ class ProviderLeg:
     fetch: Callable[[str], Awaitable[list[float] | None]]
 
 
-#: The chain, in priority order.
+#: The chain, in priority order. ``llama_server`` stays declared at its
+#: true 4096 so it is skipped at the canonical width; there is no mock leg.
 _PROVIDER_LEGS: tuple[ProviderLeg, ...] = (
-    ProviderLeg("openai_gateway", OPENAI_EMBEDDING_DIM, _try_openai_gateway),
     ProviderLeg("openai_direct", OPENAI_EMBEDDING_DIM, _try_openai_direct),
-    ProviderLeg("llama_embed", LLAMA_EMBED_DIM, _try_llama_embed_server),
     ProviderLeg("llama_server", LLAMA_SERVER_EMBEDDING_DIM, _try_llama_server),
 )
 
@@ -387,6 +345,76 @@ _PROVIDER_LEGS: tuple[ProviderLeg, ...] = (
 #: :func:`get_embedding_system_info` so an operator can see which provider
 #: is actually answering.
 _ACTIVE_LEG: str | None = None
+
+#: The width of the vector served by the active leg, when known.
+_ACTIVE_DIM: int | None = None
+
+
+# ---------------------------------------------------------------------------
+# OpenTelemetry tracing (no-op when OpenTelemetry is not configured)
+# ---------------------------------------------------------------------------
+
+_TRACER: Any | None = None
+_TRACER_RESOLVED = False
+
+
+class _NoOpSpan:
+    """Stand-in span used when OpenTelemetry is unavailable or unconfigured."""
+
+    def set_attribute(self, key: str, value: Any) -> None:
+        """Ignore an attribute write."""
+        del key, value
+
+    def set_status(self, status: Any, description: str | None = None) -> None:
+        """Ignore a status write."""
+        del status, description
+
+    def record_exception(self, exception: BaseException) -> None:
+        """Ignore an exception record."""
+        del exception
+
+
+def _mark_span_error(span: Any, exc: BaseException | None = None) -> None:
+    """Mark an embedding span as failed, recording the exception if any."""
+    span.set_attribute("embedding.outcome", "failure")
+    if exc is not None:
+        span.record_exception(exc)
+    try:
+        from opentelemetry.trace import Status, StatusCode
+    except ImportError, AttributeError:
+        return
+    if exc is not None:
+        span.set_status(Status(StatusCode.ERROR, str(exc)))
+    else:
+        span.set_status(Status(StatusCode.ERROR))
+
+
+def _get_tracer() -> Any | None:
+    """Lazily return the OpenTelemetry tracer, or ``None`` when unavailable."""
+    global _TRACER, _TRACER_RESOLVED
+    if not _TRACER_RESOLVED:
+        _TRACER_RESOLVED = True
+        try:
+            from opentelemetry import trace
+
+            _TRACER = trace.get_tracer(__name__)
+        except ImportError, AttributeError:
+            _TRACER = None
+    return _TRACER
+
+
+@contextmanager
+def _embedding_span(name: str, *, requested_width: int) -> Generator[Any]:
+    """Open an embedding span, or a no-op span when OTel is unavailable."""
+    tracer = _get_tracer()
+    if tracer is None:
+        span: Any = _NoOpSpan()
+        span.set_attribute("embedding.requested_dimension", requested_width)
+        yield span
+        return
+    with tracer.start_as_current_span(name) as span:
+        span.set_attribute("embedding.requested_dimension", requested_width)
+        yield span
 
 
 def _eligible_legs(width: int | None = None) -> list[ProviderLeg]:
@@ -403,6 +431,31 @@ def _eligible_legs(width: int | None = None) -> list[ProviderLeg]:
     """
     target = EMBEDDING_DIM if width is None else width
     return [leg for leg in _PROVIDER_LEGS if leg.width == target]
+
+
+async def _probe_eligible_legs(
+    text: str, target: int
+) -> tuple[ProviderLeg, list[float]] | None:
+    """Try the eligible legs in order and return the first valid vector."""
+    for leg in _eligible_legs(target):
+        try:
+            vector = await leg.fetch(text)
+        except Exception:
+            # A failing leg yields to the next one.
+            logger.exception("embedding provider %s raised; trying next", leg.name)
+            continue
+        if vector is None:
+            continue
+        if len(vector) != target:
+            logger.warning(
+                "provider %s returned %d dims, expected %d -- rejecting it",
+                leg.name,
+                len(vector),
+                target,
+            )
+            continue
+        return leg, vector
+    return None
 
 
 async def _try_http_embedding_providers(
@@ -422,24 +475,60 @@ async def _try_http_embedding_providers(
         A vector of the requested width, or ``None`` when no leg produced
         one.
     """
-    global _ACTIVE_LEG
+    global _ACTIVE_LEG, _ACTIVE_DIM
 
     target = EMBEDDING_DIM if width is None else width
-    for leg in _eligible_legs(target):
-        vector = await leg.fetch(text)
-        if vector is None:
-            continue
-        if len(vector) != target:
-            logger.warning(
-                "provider %s returned %d dims, expected %d -- rejecting it",
-                leg.name,
-                len(vector),
-                target,
-            )
-            continue
+    with _embedding_span("embedding.generate", requested_width=target) as span:
+        found = await _probe_eligible_legs(text, target)
+        if found is None:
+            _mark_span_error(span)
+            return None
+        leg, vector = found
         _ACTIVE_LEG = leg.name
+        _ACTIVE_DIM = len(vector)
+        span.set_attribute("embedding.provider", leg.name)
+        span.set_attribute("embedding.dimension", len(vector))
+        span.set_attribute("embedding.outcome", "success")
         return vector
-    return None
+
+
+async def verify_provider_reachable(*, width: int | None = None) -> dict[str, Any]:
+    """Probe the eligible provider legs and return the serving leg + width.
+
+    The startup gate: it asks every real, width-eligible leg for a probe
+    vector and accepts the first one whose length matches the required
+    width. A wrong-width vector is rejected; no mock fallback exists.
+
+    Args:
+        width: Required width. Defaults to the canonical dimension.
+
+    Returns:
+        Mapping with ``provider`` (the serving leg's name) and ``width``.
+
+    Raises:
+        RuntimeError: No eligible provider produced a valid vector.
+    """
+    global _ACTIVE_LEG, _ACTIVE_DIM
+
+    target = EMBEDDING_DIM if width is None else width
+    probe_text = "session-buddy embedding provider reachability probe"
+    span_name = "embedding.verify_provider_reachable"
+    with _embedding_span(span_name, requested_width=target) as span:
+        found = await _probe_eligible_legs(probe_text, target)
+        if found is None:
+            span.set_attribute("embedding.provider", "none")
+            span.set_attribute("embedding.dimension", 0)
+            msg = f"no real embedding provider reachable; required width {target}"
+            error = RuntimeError(msg)
+            _mark_span_error(span, error)
+            raise error
+        leg, vector = found
+        _ACTIVE_LEG = leg.name
+        _ACTIVE_DIM = len(vector)
+        span.set_attribute("embedding.provider", leg.name)
+        span.set_attribute("embedding.dimension", len(vector))
+        span.set_attribute("embedding.outcome", "success")
+        return {"provider": leg.name, "width": len(vector)}
 
 
 # Thread-safe embedding cache (simple dict + lock).
@@ -538,6 +627,10 @@ def clear_embedding_cache() -> None:
 def get_embedding_system_info() -> dict[str, Any]:
     """Get information about the embedding system.
 
+    Reports the index space and the ranker's space separately, per the
+    index-space/ranker contract: the index space describes the stored
+    vectors, while the ranker is a separately configurable leg.
+
     Returns:
         Dict with keys:
         - available: Always True (HTTP providers handle failures gracefully)
@@ -545,6 +638,12 @@ def get_embedding_system_info() -> dict[str, Any]:
         - model_dim: Embedding dimension (``EMBEDDING_DIM``)
         - cache_size: Current cache size
         - active_provider: The leg that served the last vector, if any
+        - active_dimension: The width of the last served vector, if any
+        - index_space: ``provider``, ``model``, ``dimensions``,
+          ``space_id`` and ``space_version`` of the stored vector space;
+          the id uses the fleet ``provider:model:dimensions`` format
+        - ranker: ``provider``, ``model``, ``dimensions``, ``space_id``
+          and ``space_version`` of the ranker's space
         - eligible_providers: The legs whose width matches the canonical
           dimension, in chain order
         - skipped_providers: The legs that were skipped, with the reason
@@ -554,12 +653,35 @@ def get_embedding_system_info() -> dict[str, Any]:
         cache_size = len(_embedding_cache)
     eligible = _eligible_legs()
     eligible_names = {leg.name for leg in eligible}
+    index_space_id = _space_id(
+        EMBEDDING_PROVIDER, OPENAI_EMBEDDING_MODEL, EMBEDDING_DIM
+    )
+    ranker_space_id = _space_id(
+        RANKER_EMBEDDING_PROVIDER,
+        RANKER_EMBEDDING_MODEL,
+        RANKER_EMBEDDING_DIM,
+    )
     return {
         "available": True,
         "initialized": True,
         "model_dim": EMBEDDING_DIM,
         "cache_size": cache_size,
         "active_provider": _ACTIVE_LEG,
+        "active_dimension": _ACTIVE_DIM,
+        "index_space": {
+            "provider": EMBEDDING_PROVIDER,
+            "model": OPENAI_EMBEDDING_MODEL,
+            "dimensions": EMBEDDING_DIM,
+            "space_id": index_space_id,
+            "space_version": index_space_id,
+        },
+        "ranker": {
+            "provider": RANKER_EMBEDDING_PROVIDER,
+            "model": RANKER_EMBEDDING_MODEL,
+            "dimensions": RANKER_EMBEDDING_DIM,
+            "space_id": ranker_space_id,
+            "space_version": ranker_space_id,
+        },
         "eligible_providers": [leg.name for leg in eligible],
         "skipped_providers": [
             {"name": leg.name, "width": leg.width, "reason": "width mismatch"}
@@ -567,9 +689,7 @@ def get_embedding_system_info() -> dict[str, Any]:
             if leg.name not in eligible_names
         ],
         "http_providers": {
-            "openai_gateway": _get_bifrost_url(),
             "openai_direct": _get_openai_url(),
-            "llama_embed": _get_llama_embed_url(),
             "llama_server": _get_llama_server_url(),
         },
     }
@@ -592,9 +712,12 @@ def initialize_embedding_system(
 
 __all__ = [
     "EMBEDDING_DIM",
+    "OPENAI_EMBEDDING_DIM",
+    "OPENAI_EMBEDDING_MODEL",
     "ProviderLeg",
     "clear_embedding_cache",
     "generate_embedding",
     "get_embedding_system_info",
     "initialize_embedding_system",  # backward compat
+    "verify_provider_reachable",
 ]

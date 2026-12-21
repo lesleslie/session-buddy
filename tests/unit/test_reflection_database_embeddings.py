@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+from session_buddy.reflection import storage as reflection_storage
 from session_buddy.reflection.database import ReflectionDatabase
 
 
@@ -88,12 +89,17 @@ class TestEmbeddingGate:
         assert row is not None
         assert row[0] is None
 
+        await db.store_reflection("disabled reflection")
+        reflection_row = conn.execute("SELECT embedding FROM reflections_v2").fetchone()
+        assert reflection_row is not None
+        assert reflection_row[0] is None
+
         db.close()
 
-    async def test_provider_failure_degrades_to_text_search(
+    async def test_provider_failure_raises_and_stores_no_row(
         self, legacy_db: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """An unreachable provider must not stop the conversation being stored."""
+        """An unreachable provider must not store an embedding-less row."""
 
         async def failing_generate_embedding(text: str) -> list[float]:
             raise RuntimeError("embedding provider unreachable")
@@ -103,14 +109,122 @@ class TestEmbeddingGate:
             failing_generate_embedding,
         )
 
-        await legacy_db.store_conversation("still stored", {"project": "demo"})
+        with pytest.raises(RuntimeError, match="embedding provider unreachable"):
+            await legacy_db.store_conversation("not stored", {"project": "demo"})
 
         conn = legacy_db.conn
         assert conn is not None
-        row = conn.execute("SELECT content, embedding FROM conversations_v2").fetchone()
-        assert row is not None
-        assert row[0] == "still stored"
-        assert row[1] is None, "a failed provider must not store a partial vector"
+        count = conn.execute("SELECT COUNT(*) FROM conversations_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_missing_embedding_raises_and_stores_no_row(
+        self, legacy_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A missing vector raises and inserts no conversation row."""
+
+        async def none_embedding(text: str) -> None:
+            return None
+
+        monkeypatch.setattr(
+            "session_buddy.reflection.database.generate_embedding",
+            none_embedding,
+        )
+
+        with pytest.raises(ValueError, match="embedding is missing"):
+            await legacy_db.store_conversation("missing", {"project": "demo"})
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM conversations_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_wrong_width_embedding_raises_and_stores_no_row(
+        self, legacy_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A wrong-width vector raises and inserts no conversation row."""
+
+        async def wrong_width_embedding(text: str) -> list[float]:
+            return [0.5] * (DEFAULT_EMBEDDING_DIM - 1)
+
+        monkeypatch.setattr(
+            "session_buddy.reflection.database.generate_embedding",
+            wrong_width_embedding,
+        )
+
+        with pytest.raises(ValueError, match="Embedding width mismatch"):
+            await legacy_db.store_conversation("wrong", {"project": "demo"})
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM conversations_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_reflection_missing_embedding_raises_and_stores_no_row(
+        self, legacy_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def none_embedding(text: str) -> None:
+            return None
+
+        monkeypatch.setattr(
+            "session_buddy.reflection.database.generate_embedding",
+            none_embedding,
+        )
+
+        with pytest.raises(ValueError, match="embedding is missing"):
+            await legacy_db.store_reflection("missing reflection")
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM reflections_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_reflection_wrong_width_embedding_raises_and_stores_no_row(
+        self, legacy_db: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        async def wrong_width_embedding(text: str) -> list[float]:
+            return [0.5] * (DEFAULT_EMBEDDING_DIM + 1)
+
+        monkeypatch.setattr(
+            "session_buddy.reflection.database.generate_embedding",
+            wrong_width_embedding,
+        )
+
+        with pytest.raises(ValueError, match="Embedding width mismatch"):
+            await legacy_db.store_reflection("wrong reflection")
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM reflections_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_storage_boundary_rejects_missing_embedding(
+        self, legacy_db: Any
+    ) -> None:
+        """The low-level storage boundary is the single strict gate."""
+        with pytest.raises(ValueError, match="embedding is missing"):
+            await reflection_storage.store_conversation(
+                legacy_db, "raw", {"project": "demo"}, None
+            )
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM conversations_v2").fetchone()[0]
+        assert count == 0
+
+    async def test_storage_boundary_rejects_wrong_width(self, legacy_db: Any) -> None:
+        with pytest.raises(ValueError, match="Embedding width mismatch"):
+            await reflection_storage.store_reflection(
+                legacy_db,
+                "raw reflection",
+                [],
+                {},
+                [0.5] * (DEFAULT_EMBEDDING_DIM - 1),
+            )
+
+        conn = legacy_db.conn
+        assert conn is not None
+        count = conn.execute("SELECT COUNT(*) FROM reflections_v2").fetchone()[0]
+        assert count == 0
 
     async def test_get_stats_reports_the_embedding_provider(
         self, legacy_db: Any

@@ -20,6 +20,7 @@ from session_buddy.adapters.reflection_adapter_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
 from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 
 @pytest.fixture
@@ -53,7 +54,7 @@ async def embedding_reflection_db(tmp_path: Path) -> Any:
     adapter = ReflectionDatabaseAdapterOneiric(settings=settings)
 
     async def _fake_embedding(text: str) -> list[float]:
-        return [0.0] * 768
+        return [0.0] * DEFAULT_EMBEDDING_DIM
 
     adapter._generate_embedding = _fake_embedding  # ty: ignore[invalid-assignment]
     await adapter.initialize()

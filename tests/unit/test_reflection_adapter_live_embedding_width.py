@@ -27,7 +27,7 @@ from session_buddy.memory.schema_v2 import schema_v2_sql
 
 duckdb = pytest.importorskip("duckdb")
 
-#: The width a build used before the canonical width moved to 768.
+#: A width an older build wrote before the canonical width moved to 1024.
 LEGACY_WIDTH = 4096
 
 
@@ -73,7 +73,7 @@ async def test_a_new_database_uses_the_canonical_width(tmp_path: Path) -> None:
 async def test_a_database_written_at_the_old_width_keeps_that_width(tmp_path: Path) -> None:
     """A database created by an older build keeps its own width.
 
-    This is the migration case: the schema says 4096, the code says 768,
+    This is the migration case: the schema says 4096, the code says 1024,
     and the adapter has to reconcile them in favour of the schema --
     otherwise every vector write fails the fixed-size ARRAY cast.
     """

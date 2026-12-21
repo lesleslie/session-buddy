@@ -17,6 +17,12 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 if TYPE_CHECKING:
     import duckdb
 
+from session_buddy.memory.embedding_dim import (
+    DEFAULT_EMBEDDING_DIM,
+    coerce_embedding,
+    read_live_embedding_width,
+)
+
 logger = logging.getLogger(__name__)
 
 # UUID7 generator for conversation and reflection IDs
@@ -153,6 +159,27 @@ def _table_columns(conn: Any, table_name: str) -> set[str]:
     return columns
 
 
+def _validated_embedding(
+    conn: Any,
+    table_name: str,
+    embedding: list[float] | None,
+    db: Any,
+) -> list[float] | None:
+    """Validate an embedding against the live column width before writing.
+
+    A missing or wrong-width vector is rejected with ``ValueError`` so no
+    degraded row is stored. The only escape hatch is an explicit
+    ``enable_embeddings=False`` on the owning database object, in which case
+    a ``None`` embedding is allowed through.
+    """
+    if embedding is None and not getattr(db, "enable_embeddings", True):
+        return None
+    expected_width = read_live_embedding_width(conn, table_name)
+    if expected_width is None:
+        expected_width = int(getattr(db, "embedding_dim", DEFAULT_EMBEDDING_DIM))
+    return coerce_embedding(embedding, expected_width)
+
+
 async def store_conversation(
     db: duckdb.DuckDBPyConnection | Any,
     content: str,
@@ -172,7 +199,8 @@ async def store_conversation(
         db: Database connection (or ReflectionDatabase instance)
         content: Conversation content
         metadata: Optional metadata dictionary
-        embedding: Optional pre-generated embedding vector
+        embedding: Pre-generated embedding vector. Required unless
+            embeddings are explicitly disabled on ``db``.
         is_temp_db: Whether this is an in-memory temp DB
         lock: Optional lock for thread-safe temp DB access
         source_type: Optional provenance tag (must match the schema's
@@ -184,13 +212,22 @@ async def store_conversation(
     Returns:
         Conversation ID
 
+    Raises:
+        ValueError: The embedding is missing or does not match the live
+            column width.
+
     Example:
         >>> from session_buddy.reflection import ReflectionDatabase
         >>> db = ReflectionDatabase()
         >>> await db.initialize()
+        >>> vector = [0.0] * 1024  # a canonical-width embedding
         >>> conv_id = await store_conversation(
-        ...     db, "Hello world", {"project": "test"}, None
+        ...     db, "Hello world", {"project": "test"}, vector
         ... )
+
+        Pass ``None`` only with an explicitly disabled store
+        (``ReflectionDatabase(enable_embeddings=False)``); otherwise a
+        missing or wrong-width embedding raises ``ValueError``.
     """
     # Generate the conversation ID.
     #
@@ -223,6 +260,9 @@ async def store_conversation(
         # executor made concurrent writes share one connection, which the
         # DuckDB client refuses ("connection is busy with another call").
         conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
+        validated_embedding = _validated_embedding(
+            conn, CONVERSATIONS_TABLE, embedding, db
+        )
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -237,7 +277,7 @@ async def store_conversation(
             [
                 conversation_id,
                 db_content,
-                embedding,
+                validated_embedding,
                 category or "context",
                 metadata.get("project") if metadata else None,
                 datetime.now(UTC),
@@ -291,7 +331,8 @@ async def store_reflection(
         content: Reflection content
         tags: Optional tags for categorization
         metadata: Optional metadata dictionary
-        embedding: Optional pre-generated embedding vector
+        embedding: Pre-generated embedding vector. Required unless
+            embeddings are explicitly disabled on ``db``.
         is_temp_db: Whether this is an in-memory temp DB
         lock: Optional lock for thread-safe temp DB access
 
@@ -300,14 +341,21 @@ async def store_reflection(
 
     Raises:
         TypeError: If content is None
+        ValueError: The embedding is missing or does not match the live
+            column width.
 
     Example:
         >>> from session_buddy.reflection import ReflectionDatabase
         >>> db = ReflectionDatabase()
         >>> await db.initialize()
+        >>> vector = [0.0] * 1024  # a canonical-width embedding
         >>> refl_id = await store_reflection(
-        ...     db, "Important insight", ["ai", "ml"], {}, None
+        ...     db, "Important insight", ["ai", "ml"], {}, vector
         ... )
+
+        Pass ``None`` only with an explicitly disabled store
+        (``ReflectionDatabase(enable_embeddings=False)``); otherwise a
+        missing or wrong-width embedding raises ``ValueError``.
     """
     if content is None:
         msg = "content cannot be None"
@@ -346,6 +394,9 @@ async def store_reflection(
         # executor made concurrent writes share one connection, which the
         # DuckDB client refuses ("connection is busy with another call").
         conn = db if hasattr(db, "execute") else typing.cast(Any, db)._get_conn()
+        validated_embedding = _validated_embedding(
+            conn, REFLECTIONS_TABLE, embedding, db
+        )
         # DuckDB connection, not SQLAlchemy; the only interpolated
         # value is a module-level table-name constant.
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
@@ -357,7 +408,7 @@ async def store_reflection(
             [
                 reflection_id,
                 db_content,
-                embedding,
+                validated_embedding,
                 "context",
                 metadata.get("project") if metadata else None,
                 tags_list,

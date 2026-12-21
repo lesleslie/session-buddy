@@ -4,6 +4,8 @@ import typing as t
 from types import SimpleNamespace
 
 import duckdb
+
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 from session_buddy.memory.entity_extractor import ProcessedMemory
 from session_buddy.memory.persistence import insert_processed_memory
 from session_buddy.memory.schema_v2 import schema_v2_sql
@@ -53,7 +55,9 @@ def test_insert_processed_memory_inserts_all(
         }
     )
 
-    insert_processed_memory(pm, content="c")
+    insert_processed_memory(
+        pm, content="c", embedding=[0.0] * DEFAULT_EMBEDDING_DIM
+    )
 
     # Verify rows present
     conn = duckdb.connect(str(db_path), config={"allow_unsigned_extensions": True})
