@@ -17,6 +17,7 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+import pytest
 
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
@@ -24,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from migrate_embedding_dim import (
     _duckdb_blob_columns,
+    _foreign_key_table_order,
     _quote_identifier,
     _rewrite_width,
     _vector_columns,
@@ -73,6 +75,94 @@ def _make_database(db_path: Path) -> None:
         conn.execute("CREATE INDEX idx_reflections_category ON reflections_v2(content)")
         vector = "[" + ",".join(["0.25"] * OLD_WIDTH) + "]"
         conn.execute("INSERT INTO conversations_v2 VALUES ('c1', 'a chat', ?, 'facts')", [vector])
+        conn.execute(
+            "INSERT INTO reflections_v2 VALUES ('r1', 'c1', 'a reflection', ?)",
+            [vector],
+        )
+        conn.execute("CHECKPOINT")
+    finally:
+        conn.close()
+
+
+def _make_fk_database(db_path: Path) -> None:
+    """Build a database with the live schema's foreign-key shape.
+
+    The child tables sort before the tables they reference, which is the
+    ordering that broke the live migration.
+    """
+    conn = duckdb.connect(str(db_path))
+    try:
+        conn.execute("LOAD 'vss'")
+        conn.execute("SET hnsw_enable_experimental_persistence=true")
+        conn.execute(
+            f"CREATE TABLE causal_error_events ("
+            f"  id VARCHAR PRIMARY KEY,"
+            f"  error_text VARCHAR,"
+            f"  embedding FLOAT[{OLD_WIDTH}]"
+            f")"
+        )
+        conn.execute(
+            "CREATE TABLE causal_fix_attempts ("
+            "  id VARCHAR PRIMARY KEY,"
+            "  error_id VARCHAR REFERENCES causal_error_events(id))"
+        )
+        conn.execute(
+            "CREATE TABLE causal_chains ("
+            "  id VARCHAR PRIMARY KEY,"
+            "  error_id VARCHAR REFERENCES causal_error_events(id),"
+            "  successful_fix_id VARCHAR REFERENCES causal_fix_attempts(id))"
+        )
+        conn.execute(
+            f"CREATE TABLE conversations_v2 ("
+            f"  id VARCHAR PRIMARY KEY,"
+            f"  content VARCHAR,"
+            f"  embedding FLOAT[{OLD_WIDTH}]"
+            f")"
+        )
+        conn.execute(
+            "CREATE TABLE memory_entities ("
+            "  id VARCHAR PRIMARY KEY,"
+            "  memory_id VARCHAR REFERENCES conversations_v2(id))"
+        )
+        conn.execute(
+            "CREATE TABLE memory_relationships ("
+            "  from_entity_id VARCHAR REFERENCES memory_entities(id),"
+            "  to_entity_id VARCHAR REFERENCES memory_entities(id))"
+        )
+        conn.execute(
+            "CREATE TABLE memory_access_log ("
+            "  id VARCHAR PRIMARY KEY,"
+            "  memory_id VARCHAR REFERENCES conversations_v2(id))"
+        )
+        conn.execute(
+            "CREATE TABLE memory_promotions ("
+            "  id VARCHAR PRIMARY KEY,"
+            "  memory_id VARCHAR REFERENCES conversations_v2(id))"
+        )
+        conn.execute(
+            f"CREATE TABLE reflections_v2 ("
+            f"  id VARCHAR PRIMARY KEY,"
+            f"  conversation_id VARCHAR REFERENCES conversations_v2(id),"
+            f"  content VARCHAR,"
+            f"  embedding FLOAT[{OLD_WIDTH}]"
+            f")"
+        )
+        vector = "[" + ",".join(["0.25"] * OLD_WIDTH) + "]"
+        conn.execute(
+            "INSERT INTO causal_error_events VALUES ('err-1', 'boom', ?)",
+            [vector],
+        )
+        conn.execute("INSERT INTO causal_fix_attempts VALUES ('fix-1', 'err-1')")
+        conn.execute(
+            "INSERT INTO causal_chains VALUES ('chain-1', 'err-1', 'fix-1')"
+        )
+        conn.execute(
+            "INSERT INTO conversations_v2 VALUES ('c1', 'a chat', ?)", [vector]
+        )
+        conn.execute("INSERT INTO memory_entities VALUES ('e1', 'c1')")
+        conn.execute("INSERT INTO memory_relationships VALUES ('e1', 'e1')")
+        conn.execute("INSERT INTO memory_access_log VALUES ('a1', 'c1')")
+        conn.execute("INSERT INTO memory_promotions VALUES ('p1', 'c1')")
         conn.execute(
             "INSERT INTO reflections_v2 VALUES ('r1', 'c1', 'a reflection', ?)",
             [vector],
@@ -165,6 +255,87 @@ def test_the_migration_keeps_the_foreign_key(tmp_path: Path) -> None:
             "WHERE table_name = 'reflections_v2'"
         ).fetchall()
         assert ("FOREIGN KEY",) in constraints
+    finally:
+        conn.close()
+
+
+def test_foreign_key_table_order_puts_referenced_tables_first() -> None:
+    """A child that sorts before its parent is ordered after it."""
+    order = _foreign_key_table_order(
+        [
+            "causal_chains",
+            "causal_fix_attempts",
+            "causal_error_events",
+            "alpha",
+        ],
+        [
+            ("causal_chains", "causal_error_events"),
+            ("causal_chains", "causal_fix_attempts"),
+            ("causal_fix_attempts", "causal_error_events"),
+        ],
+    )
+
+    assert order == [
+        "alpha",
+        "causal_error_events",
+        "causal_fix_attempts",
+        "causal_chains",
+    ]
+
+
+def test_foreign_key_table_order_ignores_self_and_unknown_references() -> None:
+    """Self-references and references outside the copied set do not block."""
+    order = _foreign_key_table_order(
+        ["child", "parent", "solo"],
+        [
+            ("child", "parent"),
+            ("child", "child"),
+            ("child", "not_in_this_database"),
+            ("outside_table", "parent"),
+        ],
+    )
+
+    assert set(order) == {"child", "parent", "solo"}
+    assert order.index("parent") < order.index("child")
+
+
+def test_foreign_key_table_order_detects_cycles() -> None:
+    """A cycle raises an actionable error naming the blocked tables."""
+    with pytest.raises(RuntimeError, match="cycle") as exc_info:
+        _foreign_key_table_order(
+            ["a", "b", "ok"],
+            [("a", "b"), ("b", "a")],
+        )
+
+    assert "a, b" in str(exc_info.value)
+
+
+def test_the_migration_copies_tables_in_foreign_key_order(tmp_path: Path) -> None:
+    """A child that sorts before its parent no longer violates the FK."""
+    db = tmp_path / "reflection.duckdb"
+    _make_fk_database(db)
+    out = tmp_path / "migrated.duckdb"
+
+    assert migrate(db, NEW_WIDTH, out_path=out) == 0
+
+    conn = duckdb.connect(str(out), read_only=True)
+    try:
+        expected = {
+            "causal_error_events": 1,
+            "causal_fix_attempts": 1,
+            "causal_chains": 1,
+            "conversations_v2": 1,
+            "memory_entities": 1,
+            "memory_relationships": 1,
+            "memory_access_log": 1,
+            "memory_promotions": 1,
+            "reflections_v2": 1,
+        }
+        for table, count in expected.items():
+            actual = conn.execute(
+                "SELECT count(*) FROM query_table(?)", [table]
+            ).fetchone()[0]
+            assert actual == count, table
     finally:
         conn.close()
 

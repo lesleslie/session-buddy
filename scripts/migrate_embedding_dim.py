@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import heapq
 import re
 import shutil
 import sqlite3
@@ -852,6 +853,62 @@ def _partition_statements(
     return tables, indexes
 
 
+def _foreign_key_table_order(
+    table_names: list[str],
+    foreign_keys: list[tuple[str, str]],
+) -> list[str]:
+    """Order tables so every referenced table is copied before its children.
+
+    DuckDB enforces foreign keys per ``INSERT``, so an alphabetical copy
+    order fails whenever a child table sorts before the table it references
+    (for example ``causal_chains`` before ``causal_error_events``). Kahn's
+    algorithm orders referenced tables first and breaks ties
+    lexicographically so the order is deterministic.
+
+    Foreign keys that point outside ``table_names`` and self-references are
+    ignored: they impose no ordering constraint between the tables being
+    copied.
+
+    Args:
+        table_names: Every table to order.
+        foreign_keys: ``(referencing_table, referenced_table)`` pairs.
+
+    Returns:
+        The table names in dependency order.
+
+    Raises:
+        RuntimeError: If the foreign keys among ``table_names`` form a cycle.
+    """
+    known = set(table_names)
+    dependencies: dict[str, set[str]] = {name: set() for name in table_names}
+    dependents: dict[str, set[str]] = {name: set() for name in table_names}
+    for child, parent in foreign_keys:
+        if child == parent or child not in known or parent not in known:
+            continue
+        if parent not in dependencies[child]:
+            dependencies[child].add(parent)
+            dependents[parent].add(child)
+
+    ready = [name for name in table_names if not dependencies[name]]
+    heapq.heapify(ready)
+    ordered: list[str] = []
+    while ready:
+        table = heapq.heappop(ready)
+        ordered.append(table)
+        for child in sorted(dependents[table]):
+            dependencies[child].remove(table)
+            if not dependencies[child]:
+                heapq.heappush(ready, child)
+
+    if len(ordered) != len(table_names):
+        blocked = sorted(known.difference(ordered))
+        msg = "foreign-key cycle prevents migration; blocked tables: " + ", ".join(
+            blocked
+        )
+        raise RuntimeError(msg)
+    return ordered
+
+
 def _copy_data(
     target: duckdb.DuckDBPyConnection,
     vector_columns: dict[str, list[tuple[str, int]]],
@@ -860,9 +917,11 @@ def _copy_data(
 ) -> dict[str, int]:
     """Copy every row from the attached source into the target, minus the vectors.
 
-    The vector columns are omitted so they default to NULL -- the old
-    vectors belong to the old provider's space. BLOB embedding columns are
-    omitted for the same reason: their packed bytes are the old width.
+    Tables are copied in foreign-key dependency order so referenced rows
+    exist before the rows that point at them. The vector columns are omitted
+    so they default to NULL -- the old vectors belong to the old provider's
+    space. BLOB embedding columns are omitted for the same reason: their
+    packed bytes are the old width.
 
     Args:
         target: The database being built, with the source attached.
@@ -885,6 +944,17 @@ def _copy_data(
             "AND schema_name = 'main' ORDER BY table_name"
         ).fetchall()
     ]
+    foreign_keys = [
+        (str(row[0]), str(row[1]))
+        for row in target.execute(
+            "SELECT table_name, referenced_table FROM duckdb_constraints() "
+            "WHERE database_name = current_database() "
+            "AND schema_name = 'main' "
+            "AND constraint_type = 'FOREIGN KEY' "
+            "AND referenced_table IS NOT NULL"
+        ).fetchall()
+    ]
+    table_names = _foreign_key_table_order(table_names, foreign_keys)
     for table in table_names:
         all_columns = [
             str(row[0])
