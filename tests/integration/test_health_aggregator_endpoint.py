@@ -94,6 +94,31 @@ def _clear_publisher() -> None:
     tasks_events_mod._publisher = None
 
 
+def _install_healthy_embedding() -> object:
+    """Install a healthy embedding feed state so the aggregate can be healthy."""
+    import session_buddy.mcp.embedding_feed as embedding_feed_mod
+    from session_buddy.mcp.embedding_feed import EmbeddingFeedState
+    from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+    from session_buddy.reflection.embeddings import get_embedding_system_info
+
+    state = EmbeddingFeedState(
+        info=get_embedding_system_info(),
+        reachable=True,
+        provider="test_stub",
+        width=DEFAULT_EMBEDDING_DIM,
+    )
+    state.record_cycle()
+    embedding_feed_mod._embedding_feed_state = state
+    return state
+
+
+def _clear_embedding() -> None:
+    """Reset the embedding feed singleton (test cleanup)."""
+    from session_buddy.mcp.embedding_feed import reset_embedding_feed_state
+
+    reset_embedding_feed_state()
+
+
 class TestHealthAggregatorHealthy:
     """Signer loaded with manifest entries → healthy → 200."""
 
@@ -104,10 +129,12 @@ class TestHealthAggregatorHealthy:
         # Task 4: keep the bodai_events feed healthy so the aggregate
         # verdict reflects the signer feed only.
         _install_healthy_publisher()
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         _clear_publisher()
+        _clear_embedding()
 
     async def test_health_returns_200_when_signer_loaded(self) -> None:
         response = await so.health_check(None)
@@ -172,10 +199,12 @@ class TestHealthAggregatorFailed:
         # Task 4: keep the bodai_events feed healthy so the aggregate
         # failure is localize-able to skills_signer.
         _install_healthy_publisher()
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         _clear_publisher()
+        _clear_embedding()
 
     async def test_health_returns_503_when_signer_not_initialized(self) -> None:
         response = await so.health_check(None)
@@ -227,10 +256,12 @@ class TestHealthAggregatorWarmingUp:
         # Task 4: keep the bodai_events feed healthy so the aggregate
         # verdict reflects the signer feed only.
         _install_healthy_publisher()
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         _clear_publisher()
+        _clear_embedding()
 
     async def test_health_returns_200_when_signer_alive_but_empty(self) -> None:
         response = await so.health_check(None)
@@ -286,10 +317,12 @@ class TestHealthAggregatorBodaiEventsDegraded:
         degraded_publisher._init_ok = False  # transport never came up
 
         tasks_events_mod._publisher = degraded_publisher
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         tasks_events_mod._publisher = None
+        _clear_embedding()
 
     async def test_health_returns_503_when_bodai_publisher_degraded(self) -> None:
         response = await so.health_check(None)
@@ -346,10 +379,12 @@ class TestHealthAggregatorBodaiEventsHealthy:
         healthy_publisher._init_ok = True
 
         tasks_events_mod._publisher = healthy_publisher
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         tasks_events_mod._publisher = None
+        _clear_embedding()
 
     async def test_health_returns_200_when_bodai_publisher_healthy(self) -> None:
         response = await so.health_check(None)
@@ -380,10 +415,12 @@ class TestHealthAggregatorBodaiEventsAbsent:
         _install_signer(build_pubkey_manifest(generate_keypair()))
         # Explicitly clear — task_data could have leaked from a previous test.
         tasks_events_mod._publisher = None
+        _install_healthy_embedding()
 
     def teardown_method(self) -> None:
         reset_signer_feed_state()
         tasks_events_mod._publisher = None
+        _clear_embedding()
 
     async def test_health_returns_503_when_publisher_slot_empty(self) -> None:
         response = await so.health_check(None)

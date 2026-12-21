@@ -24,6 +24,28 @@ import pytest
 from session_buddy import server_optimized
 
 
+@pytest.fixture(autouse=True)
+def _stub_embedding_startup_gate(monkeypatch: pytest.MonkeyPatch):
+    """Keep the lifespan's embedding startup gate hermetic (no network)."""
+    from session_buddy.mcp.embedding_feed import reset_embedding_feed_state
+    from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+    from session_buddy.reflection import embeddings
+
+    monkeypatch.setattr(
+        embeddings,
+        "verify_provider_reachable",
+        AsyncMock(
+            return_value={
+                "provider": "test_stub",
+                "width": DEFAULT_EMBEDDING_DIM,
+            }
+        ),
+    )
+    reset_embedding_feed_state()
+    yield
+    reset_embedding_feed_state()
+
+
 class _LoopStub:
     """Stub AutoCheckpointLoop returned by the patched start function."""
 

@@ -1,8 +1,9 @@
 """CI guard: pin session-buddy MCP tool count to prevent docs drift.
 
 Refreshed 2026-08-19 from stale `42 MCP tools` claim in README.md:330 and
-CLAUDE.md:443, then re-verified 2026-11-21 against the live surface: the
-FULL profile count is 226, which is also what ``CLAUDE.md`` claims.
+CLAUDE.md:443, then re-verified 2026-11-21 against the live surface. The
+FULL profile count is 227 after adding the mandatory embedding-system
+inspection tool (fleet standard §3.5).
 
 The count is measured against the *live* surface -- the instance the
 server actually serves -- via
@@ -49,12 +50,12 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The live FULL surface serves 226 tools, measured against
-# ``session_buddy.server_optimized.build_live_server()`` on 2026-11-21.
+# The live FULL surface serves 227 tools, measured against
+# ``session_buddy.server_optimized.build_live_server()``.
 # The golden fixture ``tests/fixtures/full/tool_names.json`` holds the same
-# 226 names; regenerate it with ``scripts/capture_profile_fixtures.py full``
+# 227 names; regenerate it with ``scripts/capture_profile_fixtures.py full``
 # whenever the surface changes.
-EXPECTED_FULL_TOOL_COUNT = 226
+EXPECTED_FULL_TOOL_COUNT = 227
 
 
 def _list_full_profile_tools() -> list[str]:

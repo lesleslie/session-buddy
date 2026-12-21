@@ -73,6 +73,24 @@ def stubbed_lifespan(monkeypatch: pytest.MonkeyPatch, tmp_path):
         _no_loop,
     )
 
+    # Embedding startup gate: stub the gate so the lifespan does not probe
+    # live OpenAI. The embedding feed must still come up healthy so the
+    # aggregate assertion below spans all three feeds.
+    from session_buddy.mcp.embedding_feed import reset_embedding_feed_state
+    from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+    from session_buddy.reflection import embeddings as embeddings_module
+
+    monkeypatch.setattr(
+        embeddings_module,
+        "verify_provider_reachable",
+        AsyncMock(
+            return_value={
+                "provider": "test_stub",
+                "width": DEFAULT_EMBEDDING_DIM,
+            }
+        ),
+    )
+
     # Settings: the publisher must be enabled for the heartbeat to run.
     from session_buddy import settings as _settings_mod
 
@@ -101,10 +119,12 @@ def stubbed_lifespan(monkeypatch: pytest.MonkeyPatch, tmp_path):
     # The lifespan installs the publisher into a module-level slot; put
     # the original back so this test cannot leak into the next one.
     original = tasks_events._publisher
+    reset_embedding_feed_state()
     try:
         yield written
     finally:
         tasks_events._publisher = original
+        reset_embedding_feed_state()
 
 
 @pytest.mark.unit

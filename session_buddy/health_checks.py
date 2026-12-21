@@ -84,7 +84,8 @@ async def check_database_health() -> ComponentHealth:
             message="Reflection database not available (optional feature)",
         )
 
-    start_time = time.perf_counter()
+    initialization_started = time.monotonic()
+    query_started: float | None = None
 
     try:
         db = await get_initialized_reflection_database()
@@ -99,32 +100,41 @@ async def check_database_health() -> ComponentHealth:
                 name="database",
                 status=HealthStatus.DEGRADED,
                 message="Reflection database not initialized",
-                latency_ms=(time.perf_counter() - start_time) * 1000,
+                latency_ms=(time.monotonic() - initialization_started) * 1000,
                 metadata={"initialized": False},
             )
 
-        # Test basic query execution
+        initialization_ms = (time.monotonic() - initialization_started) * 1000
+
+        # Test basic query execution. Latency measures the query round
+        # trip only: the first health probe on a fresh process also
+        # lazily initializes the reflection adapter (DuckDB connect +
+        # schema/index setup, often ~1s), which is a cold-start cost, not
+        # database response latency. It is reported separately as
+        # ``initialization_ms`` so it stays visible to operators.
+        query_started = time.perf_counter()
         stats = await db.get_stats()
 
-        latency_ms = (time.perf_counter() - start_time) * 1000
+        latency_ms = (time.perf_counter() - query_started) * 1000
+
+        metadata = {
+            "conversations": int(stats.get("conversations_count", 0) or 0),
+            "reflections": int(stats.get("reflections_count", 0) or 0),
+            "database_path": getattr(db, "db_path", None),
+            "initialization_ms": round(initialization_ms, 1),
+        }
 
         # Check if database is responsive
         # get_stats() returns BOTH "conversations_count" and
         # "total_conversations" (same value); the documented primary key
         # (see reflection/database.py:704) is "conversations_count".
-        conv_count = int(stats.get("conversations_count", 0) or 0)
-        refl_count = int(stats.get("reflections_count", 0) or 0)
         if latency_ms > 500:  # >500ms is concerning
             return ComponentHealth(
                 name="database",
                 status=HealthStatus.DEGRADED,
                 message=f"High database latency: {latency_ms:.1f}ms",
                 latency_ms=latency_ms,
-                metadata={
-                    "conversations": conv_count,
-                    "reflections": refl_count,
-                    "database_path": getattr(db, "db_path", None),
-                },
+                metadata=metadata,
             )
 
         return ComponentHealth(
@@ -132,15 +142,14 @@ async def check_database_health() -> ComponentHealth:
             status=HealthStatus.HEALTHY,
             message="Database operational",
             latency_ms=latency_ms,
-            metadata={
-                "conversations": conv_count,
-                "reflections": refl_count,
-                "database_path": getattr(db, "db_path", None),
-            },
+            metadata=metadata,
         )
 
     except Exception as e:  # noqa: BLE001 - database health-check contract: must return an UNHEALTHY ComponentHealth for any internal error rather than propagate
-        latency_ms = (time.perf_counter() - start_time) * 1000
+        if query_started is not None:
+            latency_ms = (time.perf_counter() - query_started) * 1000
+        else:
+            latency_ms = (time.monotonic() - initialization_started) * 1000
         # Include exception detail (truncated to 100 chars) so operators can
         # see *what* went wrong. Tests assert the exception text is present.
         error_detail = str(e)[:100]

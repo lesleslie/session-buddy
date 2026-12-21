@@ -125,14 +125,48 @@ def _clear_publisher() -> None:
     tasks_events_mod._publisher = None
 
 
+def _install_embedding_snapshot() -> Any:
+    """Install a healthy EmbeddingFeedState on the module singleton.
+
+    The pre-existing tests here pin the signer and bodai_events feeds; a
+    healthy embedding feed keeps the three-feed aggregate localize-able to
+    those feeds. Embedding-specific failure cases live in the dedicated
+    embedding health test module.
+    """
+    import session_buddy.mcp.embedding_feed as embedding_feed_mod
+    from session_buddy.mcp.embedding_feed import EmbeddingFeedState
+    from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+    from session_buddy.reflection.embeddings import get_embedding_system_info
+
+    state = EmbeddingFeedState(
+        info=get_embedding_system_info(),
+        reachable=True,
+        provider="test_stub",
+        width=DEFAULT_EMBEDDING_DIM,
+    )
+    state.record_cycle()
+    embedding_feed_mod._embedding_feed_state = state
+    return state
+
+
+def _clear_embedding() -> None:
+    """Reset the embedding feed singleton (test cleanup)."""
+    from session_buddy.mcp.embedding_feed import reset_embedding_feed_state
+
+    reset_embedding_feed_state()
+
+
 @pytest.fixture(autouse=True)
 def _reset_singletons() -> Generator[None, None, None]:
-    """Each test starts with both feed slots empty so the snapshot is deterministic."""
+    """Each test starts with deterministic feed slots."""
     _clear_signer()
     _clear_publisher()
+    _clear_embedding()
+    _install_embedding_snapshot()
     yield
     _clear_signer()
     _clear_publisher()
+    _clear_embedding()
 
 
 @pytest.fixture()

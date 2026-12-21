@@ -30,6 +30,7 @@
   "session_buddy_get_agent",
   "session_buddy_get_causal_chain",
   "session_buddy_get_code_graph",
+  "session_buddy_get_embedding_system_info",
   "session_buddy_get_intelligence_stats",
   "session_buddy_get_more_results",
   "session_buddy_get_skill_details",

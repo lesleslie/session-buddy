@@ -29,6 +29,7 @@ def test_profile_constants_and_active_profile() -> None:
     assert SESSION_BUDDY_MANDATORY_GROUPS == {
         "register_health_tools_sb",
         "register_baseline_tools",
+        "register_embedding_tools",
         "register_skills_signer_tools",
         "register_agents_tools",
         "register_tasks_tools",

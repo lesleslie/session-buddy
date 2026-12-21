@@ -147,6 +147,7 @@ from . import (
     register_crackerjack_tools,
     register_cross_repo_work_tools,
     register_ecosystem_run_history_tools,
+    register_embedding_tools,
     register_export_tools,
     register_extraction_tools,
     register_feature_flags_tools,
@@ -279,6 +280,10 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
     "register_baseline_tools": register_baseline_tools,
     "register_feature_flags_tools": register_feature_flags_tools,
     "register_ecosystem_run_history_tools": register_ecosystem_run_history_tools,
+    # Embedding system info (index space + ranker contract, §1.2). The
+    # startup gate makes the embedding feed part of every server's health
+    # surface, so the inspection tool is mandatory at every tier too.
+    "register_embedding_tools": register_embedding_tools,
     "register_health_tools_sb": register_health_tools_sb,
     "register_hooks_tools": register_hooks_tools,
     "register_intent_tools": register_intent_tools,
@@ -352,6 +357,7 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
 
 SESSION_BUDDY_MANDATORY_GROUPS: set[str] = {
     "register_baseline_tools",
+    "register_embedding_tools",
     "register_health_tools_sb",
     # Phase 1.5 — skills_signer (per plan §10.3.1). Signing
     # verification is on every Phase 2/6 install; a MINIMAL-profile

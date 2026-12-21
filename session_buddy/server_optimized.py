@@ -224,6 +224,11 @@ async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
     FastMCP server starts accepting requests. The init runs synchronously
     here (keypair load is sub-second on warm cache); on failure, /health
     will report ``skills_signer.error`` until the next restart.
+
+    Fleet standard §3.5: the embedding startup gate runs BEFORE the yield
+    and aborts startup on failure — a deliberate exception to the
+    surrounding swallow-everything pattern. On success the lifespan-owned
+    embedding feed state is installed for /health.
     """
     current_dir = _resolve_startup_directory()
 
@@ -241,6 +246,33 @@ async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
             f"Phase 1.5: signer feed state init failed; "
             f"/health will report skills_signer.error={exc!s}",
         )
+
+    # Fleet standard §3.5: hard embedding startup gate. Unlike every other
+    # pre-yield block in this lifespan, a failure here MUST abort startup:
+    # a server with no real embedding provider would otherwise run with a
+    # broken reflection chain and store embedding-less rows. The gate
+    # probes the width-eligible legs; no mock fallback exists.
+    from session_buddy.mcp.embedding_feed import (
+        init_embedding_feed_state,
+        record_embedding_gate_failure,
+    )
+    from session_buddy.reflection import embeddings as _embeddings
+
+    try:
+        gate_result = await _embeddings.verify_provider_reachable()
+    except Exception as exc:
+        message = (
+            "no real embedding provider reachable; "
+            f"required width {_embeddings.EMBEDDING_DIM}"
+        )
+        record_embedding_gate_failure(message)
+        logger.error(f"Embedding startup gate failed: {message}")
+        raise RuntimeError(message) from exc
+
+    init_embedding_feed_state(
+        provider=gate_result.get("provider"),
+        width=gate_result.get("width"),
+    )
 
     # Task-system metadata sidecar: point the storage module at a
     # durable SQLite file before anything reads it. See
@@ -478,8 +510,10 @@ def _build_health_snapshot() -> dict[str, object]:
     from mcp_common.health.aggregator import aggregate_feed_states
     from mcp_common.health.feed import HealthFeedState
 
+    from session_buddy.mcp.embedding_feed import get_embedding_feed_state
     from session_buddy.mcp.signer_feed import get_signer_feed_state
     from session_buddy.mcp.tools import tasks_events
+    from session_buddy.reflection.embeddings import get_embedding_system_info
 
     halflife_seconds = _resolve_health_halflife()
 
@@ -532,6 +566,43 @@ def _build_health_snapshot() -> dict[str, object]:
             ingester_running=False,
         )
 
+    # Embedding feed (fleet standard §3.5): the lifespan's hard startup
+    # gate installs an EmbeddingFeedState carrying the index space and
+    # ranker separately plus the serving provider/width. Missing state or
+    # a failed gate surfaces as FAILED, never as a green empty feed.
+    embedding_feed = get_embedding_feed_state()
+    if embedding_feed is not None and embedding_feed.info:
+        embedding_info = embedding_feed.info
+    else:
+        embedding_info = get_embedding_system_info()
+    embedding_healthy_capable = embedding_feed is not None and embedding_feed.is_ok()
+    if embedding_healthy_capable and embedding_feed is not None:
+        embedding_state_snapshot = HealthFeedState(
+            entities_count=1,
+            last_updated_timestamp=embedding_feed.last_updated_timestamp,
+            cycles_total=embedding_feed.cycles_total,
+            errors_total=embedding_feed.errors_total,
+            last_error_at=embedding_feed.last_error_at,
+            ingester_running=True,
+        )
+    else:
+        embedding_state_snapshot = HealthFeedState(
+            entities_count=0,
+            last_updated_timestamp=(
+                embedding_feed.last_updated_timestamp
+                if embedding_feed is not None
+                else None
+            ),
+            cycles_total=(
+                embedding_feed.cycles_total if embedding_feed is not None else 0
+            ),
+            errors_total=(
+                embedding_feed.errors_total if embedding_feed is not None else 0
+            ),
+            last_error_at=None,
+            ingester_running=False,
+        )
+
     # Phase 4 observability: time the aggregator call so the
     # ``mcp_common_health_aggregate_duration_ms`` histogram surfaces
     # per-/health p50/p95/p99 latency to operators.
@@ -540,6 +611,7 @@ def _build_health_snapshot() -> dict[str, object]:
         {
             "skills_signer": signer_state_snapshot,
             "bodai_events": publisher_state_snapshot,
+            "embedding": embedding_state_snapshot,
         },
         halflife_seconds=halflife_seconds,
     )
@@ -565,6 +637,48 @@ def _build_health_snapshot() -> dict[str, object]:
 
     verdict = snap["checks"]["skills_signer"]
     publisher_verdict = snap["checks"]["bodai_events"]
+    embedding_verdict = snap["checks"]["embedding"]
+    embedding_check: dict[str, object] = {
+        "ok": embedding_verdict["healthy"],
+        "status": embedding_verdict["status"].value,
+        "reason_codes": [c.value for c in embedding_verdict["reason_codes"]],
+        "entities_count": embedding_state_snapshot.entities_count,
+        "last_updated_timestamp": embedding_state_snapshot.last_updated_timestamp,
+        "cycles_total": embedding_state_snapshot.cycles_total,
+        "errors_total": embedding_state_snapshot.errors_total,
+        "feed": "embedding",
+        "reachable": (
+            embedding_feed.reachable if embedding_feed is not None else False
+        ),
+        "model_dim": embedding_info.get("model_dim"),
+        "index_space": embedding_info.get("index_space"),
+        "ranker": embedding_info.get("ranker"),
+        "active_provider": (
+            embedding_feed.active_provider()
+            if embedding_feed is not None
+            else embedding_info.get("active_provider")
+        ),
+        "active_dimension": (
+            embedding_feed.active_dimension()
+            if embedding_feed is not None
+            else embedding_info.get("active_dimension")
+        ),
+        "eligible_providers": embedding_info.get("eligible_providers", []),
+        "skipped_providers": embedding_info.get("skipped_providers", []),
+    }
+    if embedding_feed is not None:
+        embedding_check["generation"] = embedding_feed.generation
+        if not embedding_healthy_capable:
+            embedding_check["error"] = embedding_feed.last_error or (
+                "embedding provider unreachable"
+                if not embedding_feed.reachable
+                else "embedding feed invalid: index space/ranker mismatch"
+            )
+        elif embedding_feed.last_error:
+            embedding_check["last_error"] = embedding_feed.last_error
+    else:
+        embedding_check["error"] = "not initialized; awaiting lifespan"
+
     checks: dict[str, dict[str, object]] = {
         "skills_signer": {
             "ok": verdict["healthy"],
@@ -588,6 +702,7 @@ def _build_health_snapshot() -> dict[str, object]:
             "cycles_total": publisher_state_snapshot.cycles_total,
             "errors_total": publisher_state_snapshot.errors_total,
         },
+        "embedding": embedding_check,
     }
 
     # Phase 1.5: keep the legacy manifest fields on the wire so the
@@ -603,14 +718,19 @@ def _build_health_snapshot() -> dict[str, object]:
     else:
         checks["skills_signer"]["error"] = "not initialized; awaiting lifespan"
 
-    # Top-level aggregate verdict. Session-Buddy has two data feeds
-    # (skills_signer + bodai_events) so the worst status is the worst
-    # across both — see ``mcp_common.health.aggregator.aggregate_feed_states``.
+    # Top-level aggregate verdict. Session-Buddy has three data feeds
+    # (skills_signer + bodai_events + embedding) so the worst status is
+    # the worst across all three — see
+    # ``mcp_common.health.aggregator.aggregate_feed_states``.
     worst_status = snap["status"].value
     checks["_aggregate"] = {
         "status": worst_status,
         "reason_codes": [c.value for c in snap["reason_codes"]],
-        "data_feeds_ok": verdict["healthy"] and publisher_verdict["healthy"],
+        "data_feeds_ok": (
+            verdict["healthy"]
+            and publisher_verdict["healthy"]
+            and embedding_verdict["healthy"]
+        ),
         "halflife_seconds": halflife_seconds,
     }
 
@@ -653,9 +773,9 @@ async def health_check(request: Any) -> Any:
     against the persisted public key.
 
     Phase 4: body delegates per-feed evaluation to
-    ``mcp_common.health.aggregator.aggregate_feed_states``. Session-Buddy
-    has exactly one data feed (skills_signer), so the aggregator's worst
-    status is just that feed's status. The body now mirrors the
+    ``mcp_common.health.aggregator.aggregate_feed_states`` over the
+    skills_signer, bodai_events, and embedding feeds, so the aggregator's
+    worst status is the worst across all three. The body now mirrors the
     aggregator's verdict enum (``healthy`` / ``warming_up`` / ``degraded``
     / ``failed``) instead of the legacy binary ``ok`` / ``degraded``.
     HTTP code stays 200 for healthy + warming_up; 503 for degraded +

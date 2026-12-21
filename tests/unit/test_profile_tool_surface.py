@@ -48,8 +48,9 @@ RESET_TOOLS: frozenset[str] = frozenset({"session_buddy_reset_reflection_databas
 
 # Measured with ``build_live_server()`` on 2026-12-18. MINIMAL was 95
 # before the fix; removing the nine pool tools and the reset tool gives
-# 85. STANDARD and FULL are unchanged by the fix.
-EXPECTED_COUNTS: dict[str, int] = {"minimal": 85, "standard": 151, "full": 226}
+# 85. STANDARD and FULL are unchanged by the fix. The mandatory
+# ``session_buddy_get_embedding_system_info`` tool adds one to every tier.
+EXPECTED_COUNTS: dict[str, int] = {"minimal": 86, "standard": 152, "full": 227}
 
 
 @cache

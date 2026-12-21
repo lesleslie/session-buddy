@@ -67,6 +67,7 @@
   "session_buddy_get_conversation_statistics",
   "session_buddy_get_crackerjack_quality_metrics",
   "session_buddy_get_crackerjack_results_history",
+  "session_buddy_get_embedding_system_info",
   "session_buddy_get_entity_relationships",
   "session_buddy_get_intelligence_stats",
   "session_buddy_get_intent_suggestions",

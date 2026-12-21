@@ -47,6 +47,9 @@ from .cross_repo_work_register import register_cross_repo_work_tools
 # Ecosystem run history (Phase 1 cross-repo search & run history)
 from .ecosystem_run_history import register_ecosystem_run_history_tools
 
+# Embedding system info (index space + ranker contract, fleet standard §1.2)
+from .embedding_tools import register_embedding_tools
+
 # Infrastructure tools
 from .infrastructure.access_log_tools import (
     register_access_log_tools,
@@ -146,6 +149,7 @@ __all__ = [
     "register_crackerjack_tools",
     "register_cross_repo_work_tools",
     "register_ecosystem_run_history_tools",
+    "register_embedding_tools",
     "register_export_tools",
     "register_extraction_tools",
     "register_feature_flags_tools",

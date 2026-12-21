@@ -26,12 +26,12 @@ from typing import Any
 import pytest
 
 
-# Session-Buddy's ``/health`` aggregates these 2 feed names (per
-# ``session_buddy/server_optimized.py:493-499``):
-#   skills_signer, bodai_events
+# Session-Buddy's ``/health`` aggregates these 3 feed names:
+#   skills_signer, bodai_events, embedding
 SB_HEALTH_FEED_NAMES = (
     "skills_signer",
     "bodai_events",
+    "embedding",
 )
 
 

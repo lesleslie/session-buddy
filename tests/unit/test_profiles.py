@@ -200,7 +200,7 @@ class TestMandatoryRegistrations:
     """Mandatory registrations use the W0 helper's mandatory_groups parameter."""
 
     def test_mandatory_groups_count(self):
-        """MANDATORY_GROUPS contains health, baseline, skills_signer, agents, and tasks.
+        """MANDATORY_GROUPS contains health, baseline, embedding, skills_signer, agents, and tasks.
 
         Phase 1.5 (plan §10.3.1): skills_signer is infrastructure-critical
         and must be present at every profile tier (signing verification
@@ -212,11 +212,18 @@ class TestMandatoryRegistrations:
 
         T12 (task system): the seven ``tasks_*`` tools are part of the v1
         contract, so they are reachable at every tier too.
+
+        Fleet standard §3.5: the embedding startup gate makes the embedding
+        feed part of every server's health surface, so the embedding-system
+        inspection tool is mandatory at every tier too.
         """
-        assert len(SESSION_BUDDY_MANDATORY_GROUPS) == 5
+        assert len(SESSION_BUDDY_MANDATORY_GROUPS) == 6
 
     def test_mandatory_contains_health_tools(self):
         assert "register_health_tools_sb" in SESSION_BUDDY_MANDATORY_GROUPS
+
+    def test_mandatory_contains_embedding_tools(self):
+        assert "register_embedding_tools" in SESSION_BUDDY_MANDATORY_GROUPS
 
     def test_mandatory_not_in_minimal(self):
         """MANDATORY groups must NOT be duplicated in MINIMAL_REGISTRATIONS."""
