@@ -7,14 +7,16 @@ Covers ``HttpSyncMethod`` and ``HybridAkoshaSync``:
 - ``_load_sync_state`` / ``_save_sync_state``: filesystem roundtrip with
   corrupt-file tolerance
 - ``is_available`` / ``get_method_name``: smoke tests
-- ``_serialize_conversation`` / ``_serialize_reflection`` /
-  ``_serialize_entity`` / ``_serialize_relationship``: metadata
+- ``_serialize_conversation`` / ``_serialize_reflection``: metadata
   construction and None-value stripping
 - ``_init_sync_stats`` / ``_build_sync_result``: zero/default shapes
 - ``_update_sync_state``: timestamp recorded
 - ``_fetch_*`` / ``_sync_*``: with real DuckDB and httpx mocked
-- ``_call_mcp_tool``: JSON-RPC result/error/HTTP retry
-- ``_batch_upload_memories``: success / partial / retry on HTTPStatusError
+- ``_sync_reflections``: akosha_store_memory payload
+- ``_sync_knowledge_graph``: explicit unsupported reporting, no tool calls
+- ``_call_mcp_tool``: JSON-RPC payload, FastMCP envelope, error, HTTP retry
+- ``_batch_upload_memories``: akosha_batch_store_memories success / partial /
+  retry on HTTPStatusError
 - ``sync`` (public): happy path / HTTPStatusError / RequestError / generic
 
 **HybridAkoshaSync**
@@ -23,9 +25,9 @@ Covers ``HttpSyncMethod`` and ``HybridAkoshaSync``:
 - ``sync_memories``: forced method success, auto mode fallback, all-fail
   raises HybridSyncError
 
-The module imports ``httpx2 as httpx``; tests patch ``httpx`` in the
-module namespace to avoid touching the real network. ``duckdb`` paths
-are seeded in tmp_path so the tests don't read the real DB.
+Akosha MCP calls are mocked through fake ``AkoshaMCPClient`` clients;
+network reachability checks patch ``httpx``. ``duckdb`` paths are seeded in
+tmp_path so the tests don't read the real DB.
 """
 
 from __future__ import annotations
@@ -34,14 +36,20 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import duckdb
 import httpx2 as httpx
 import pytest
+from mcp_common.clients import MCPClientError
 
 from session_buddy.storage import akosha_sync
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
+from session_buddy.storage.akosha_mcp import (
+    build_mcp_tools_call,
+    unwrap_mcp_tool_result,
+)
 from session_buddy.storage.akosha_sync import (
     HttpSyncMethod,
     HybridAkoshaSync,
@@ -256,23 +264,55 @@ def _seed_kg_db(db_path: Path) -> None:
         conn.close()
 
 
-def _make_response(
-    status_code: int = 200, json_payload: dict | None = None
-) -> MagicMock:
-    """Build a MagicMock httpx.Response."""
-    response = MagicMock()
-    response.status_code = status_code
-    response.json.return_value = json_payload or {}
-    response.raise_for_status = MagicMock(
-        side_effect=httpx.HTTPStatusError(
-            f"HTTP {status_code}",
-            request=MagicMock(),
-            response=response,
-        )
-        if status_code >= 400
-        else lambda: None,
-    )
-    return response
+def _fake_mcp_client(return_value=None, *, side_effect=None) -> AsyncMock:
+    """Build a fake Akosha MCP client with an async call_tool."""
+    client = AsyncMock()
+    if side_effect is not None:
+        client.call_tool.side_effect = side_effect
+    else:
+        client.call_tool.return_value = return_value
+    return client
+
+
+def _mcp_content_result(payload: dict) -> dict:
+    """Build an MCP content-envelope result carrying JSON payload text."""
+    return {
+        "content": [
+            {"type": "text", "text": json.dumps(payload)},
+        ]
+    }
+
+
+def _patch_akosha_mcp_client(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    call_tool_return=None,
+    call_tool_side_effect=None,
+    init_error: Exception | None = None,
+):
+    """Patch AkoshaMCPClient with an async context manager fake."""
+    created = []
+
+    class _FakeAkoshaMCPClient:
+        def __init__(self, akosha_url, *, timeout=30.0):
+            if init_error is not None:
+                raise init_error
+            self.akosha_url = akosha_url
+            self.timeout = timeout
+            self.call_tool = AsyncMock(
+                return_value=call_tool_return,
+                side_effect=call_tool_side_effect,
+            )
+            created.append(self)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+    monkeypatch.setattr(akosha_sync, "AkoshaMCPClient", _FakeAkoshaMCPClient)
+    return created
 
 
 # ---------------------------------------------------------------------------
@@ -372,6 +412,7 @@ class TestIsAvailable:
     def test_uses_health_endpoint_not_cloud_endpoint(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
+        monkeypatch.delenv("AKOSHA_URL", raising=False)
         http_sync.config = replace(
             http_sync.config,
             cloud_endpoint="https://bucket.r2.cloudflarestorage.com",
@@ -384,6 +425,7 @@ class TestIsAvailable:
 
         assert http_sync.is_available() is True
         assert seen == ["http://localhost:8682/healthz"]
+        assert http_sync._akosha_url() == "http://localhost:8682/mcp"
 
     def test_akosha_url_uses_env_not_cloud_endpoint(
         self, http_sync: HttpSyncMethod, monkeypatch
@@ -396,6 +438,26 @@ class TestIsAvailable:
 
         assert http_sync._akosha_url() == "http://akosha.test:9999/mcp"
         assert http_sync._health_url() == "http://akosha.test:9999/healthz"
+
+    def test_akosha_url_adds_mcp_to_bare_base_url(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        monkeypatch.setenv("AKOSHA_URL", "http://akosha.test:9999")
+        assert http_sync._akosha_url() == "http://akosha.test:9999/mcp"
+        assert http_sync._health_url() == "http://akosha.test:9999/healthz"
+
+    def test_akosha_url_normalizes_legacy_mcp_v1_path(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        monkeypatch.setenv("AKOSHA_URL", "http://akosha.test:9999/mcp/v1/")
+        assert http_sync._akosha_url() == "http://akosha.test:9999/mcp"
+        assert "/mcp/v1" not in http_sync._akosha_url()
+
+    def test_akosha_url_defaults_when_env_empty(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        monkeypatch.setenv("AKOSHA_URL", "  ")
+        assert http_sync._akosha_url() == "http://localhost:8682/mcp"
 
     def test_non_2xx_is_unavailable(
         self, http_sync: HttpSyncMethod, monkeypatch
@@ -488,8 +550,9 @@ class TestSerializeReflection:
             "timestamp": datetime(2026, 1, 1),  # noqa: DTZ001
         }
         result = http_sync._serialize_reflection(reflection)
-        assert result["reflection_id"] == "r1"
-        assert result["content"] == "reflection content"
+        assert result["memory_id"] == "r1"
+        assert result["text"] == "reflection content"
+        assert result["embedding"] == [0.5]
         assert result["metadata"]["tags"] == ["a", "b"]
         assert result["metadata"]["category"] == "context"
         assert result["metadata"]["created_at"] == "2026-01-01T00:00:00"
@@ -501,61 +564,23 @@ class TestSerializeReflection:
             "timestamp": "raw-string",
         }
         result = http_sync._serialize_reflection(reflection)
+        assert result["memory_id"] == "r1"
+        assert result["text"] == "x"
         assert result["metadata"]["tags"] == []
         assert result["metadata"]["related_entities"] == []
 
-
-class TestSerializeEntity:
-    def test_basic_fields(self, http_sync: HttpSyncMethod) -> None:
-        entity = {
-            "id": "e1",
-            "name": "alice",
-            "entity_type": "person",
-            "observations": ["obs1"],
-            "properties": {"custom": "v"},
-            "metadata": {"m": "n"},
-            "created_at": datetime(2026, 1, 1),  # noqa: DTZ001
+    def test_strips_none_metadata_values(self, http_sync: HttpSyncMethod) -> None:
+        reflection = {
+            "id": "r1",
+            "content": "x",
+            "timestamp": None,
+            "project": None,
+            "category": None,
         }
-        result = http_sync._serialize_entity(entity)
-        assert result["name"] == "alice"
-        assert result["entity_type"] == "person"
-        assert result["properties"]["source_system"] == "test-system"
-        assert result["properties"]["original_id"] == "e1"
-        assert result["properties"]["custom"] == "v"  # merged from entity props
-        assert result["metadata"] == {"m": "n"}
-
-    def test_string_created_at(self, http_sync: HttpSyncMethod) -> None:
-        entity = {
-            "id": "e1",
-            "name": "alice",
-            "entity_type": "person",
-            "observations": [],
-            "properties": {},
-            "metadata": {},
-            "created_at": "raw",
-        }
-        result = http_sync._serialize_entity(entity)
-        assert result["properties"]["created_at"] == "raw"
-
-
-class TestSerializeRelationship:
-    def test_basic_fields(self, http_sync: HttpSyncMethod) -> None:
-        rel = {
-            "id": "rel1",
-            "from_entity": "alice",
-            "to_entity": "python",
-            "relation_type": "uses",
-            "properties": {"weight": 0.8},
-            "metadata": {},
-            "created_at": datetime(2026, 1, 1),  # noqa: DTZ001
-        }
-        result = http_sync._serialize_relationship(rel)
-        assert result["from_entity"] == "alice"
-        assert result["to_entity"] == "python"
-        assert result["relation_type"] == "uses"
-        assert result["properties"]["source_system"] == "test-system"
-        assert result["properties"]["original_id"] == "rel1"
-        assert result["properties"]["weight"] == 0.8
+        result = http_sync._serialize_reflection(reflection)
+        assert "created_at" not in result["metadata"]
+        assert "project" not in result["metadata"]
+        assert "category" not in result["metadata"]
 
 
 # ---------------------------------------------------------------------------
@@ -587,9 +612,26 @@ class TestSyncStatsHelpers:
 
     def test_build_sync_result_with_errors(self, http_sync: HttpSyncMethod) -> None:
         stats = http_sync._init_sync_stats()
-        stats["errors"] = [{"x": "y"}]
+        stats["errors"] = [{"id": "m1", "error": "boom"}]
         result = http_sync._build_sync_result(stats, 0.1)
-        assert result["errors"] == [{"x": "y"}]
+        assert result["success"] is False
+        assert result["error"] == "boom"
+        assert result["errors"] == [{"id": "m1", "error": "boom"}]
+
+    def test_build_sync_result_ignores_unsupported_kg_for_success(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        stats = http_sync._init_sync_stats()
+        unsupported = {
+            "type": "knowledge_graph",
+            "status": "unsupported",
+            "error": "unsupported: no KG tool",
+        }
+        stats["errors"] = [unsupported]
+        result = http_sync._build_sync_result(stats, 0.1)
+        assert result["success"] is True
+        assert "error" not in result
+        assert result["errors"] == [unsupported]
 
     def test_update_sync_state_sets_timestamp(self, http_sync: HttpSyncMethod) -> None:
         http_sync._update_sync_state()
@@ -699,42 +741,228 @@ class TestFetchRelationships:
 # ---------------------------------------------------------------------------
 
 
+class TestSyncReflections:
+    @pytest.mark.asyncio
+    async def test_records_exception_group_transport_error(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        _seed_reflection_db(http_sync.reflection_db_path)
+        client = _fake_mcp_client(
+            side_effect=ExceptionGroup("connect", [OSError("down")])
+        )
+
+        async def fast_sleep(seconds):
+            return None
+
+        monkeypatch.setattr(akosha_sync.asyncio, "sleep", fast_sleep)
+        result = await http_sync._sync_reflections(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+        assert result["count"] == 0
+        assert len(result["errors"]) == 1
+        assert "connect" in result["errors"][0]["error"]
+
+    @pytest.mark.asyncio
+    async def test_calls_akosha_store_memory_with_matching_payload(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        _seed_reflection_db(http_sync.reflection_db_path)
+        client = _fake_mcp_client({"status": "stored", "memory_id": "r1"})
+
+        result = await http_sync._sync_reflections(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+
+        assert result["count"] == 1
+        assert result["errors"] == []
+        call = client.call_tool.await_args
+        assert call.args[0] == "akosha_store_memory"
+        arguments = call.args[1]
+        assert arguments["memory_id"] == "r1"
+        assert arguments["text"] == "reflection 1"
+        assert "embedding" in arguments
+        assert arguments["metadata"]["type"] == "reflection"
+        assert arguments["metadata"]["original_id"] == "r1"
+
+
+class TestSyncKnowledgeGraphUnsupported:
+    @pytest.mark.asyncio
+    async def test_reports_kg_records_unsupported_without_calling_tools(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        _seed_kg_db(http_sync.knowledge_graph_db_path)
+        client = AsyncMock()
+
+        result = await http_sync._sync_knowledge_graph(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+
+        client.call_tool.assert_not_awaited()
+        assert result["entities_count"] == 0
+        assert result["relationships_count"] == 0
+        assert result["bytes"] == 0
+        assert len(result["errors"]) == 1
+        summary = result["errors"][0]
+        assert summary["type"] == "knowledge_graph"
+        assert summary["status"] == "unsupported"
+        assert summary["entities_skipped"] == 1
+        assert summary["relationships_skipped"] == 1
+        assert "unsupported" in summary["error"]
+        assert "1 entities" in summary["error"]
+        assert "1 relationships" in summary["error"]
+
+    @pytest.mark.asyncio
+    async def test_acknowledged_kg_summary_not_repeated(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        _seed_kg_db(http_sync.knowledge_graph_db_path)
+        client = AsyncMock()
+        first = await http_sync._sync_knowledge_graph(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+        assert len(first["errors"]) == 1
+
+        second = await http_sync._sync_knowledge_graph(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+        assert second["errors"] == []
+        client.call_tool.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_no_errors_when_no_local_kg_rows(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        result = await http_sync._sync_knowledge_graph(
+            client=AsyncMock(),
+            akosha_url="http://localhost:8682/mcp",
+            batch_size=10,
+            incremental=True,
+        )
+        assert result == {
+            "entities_count": 0,
+            "relationships_count": 0,
+            "bytes": 0,
+            "errors": [],
+        }
+
+
+class TestBuildMcpToolsCall:
+    def test_builds_tools_call_envelope(self) -> None:
+        payload = build_mcp_tools_call(
+            "akosha_store_memory",
+            {"memory_id": "m1"},
+            request_id="req-1",
+        )
+        assert payload == {
+            "jsonrpc": "2.0",
+            "id": "req-1",
+            "method": "tools/call",
+            "params": {
+                "name": "akosha_store_memory",
+                "arguments": {"memory_id": "m1"},
+            },
+        }
+
+
+class TestUnwrapMcpToolResult:
+    def test_unwraps_content_json_text(self) -> None:
+        result = unwrap_mcp_tool_result(
+            _mcp_content_result({"status": "stored", "memory_id": "m1"})
+        )
+        assert result == {"status": "stored", "memory_id": "m1"}
+
+    def test_unwraps_structured_content(self) -> None:
+        result = unwrap_mcp_tool_result(
+            {"structuredContent": {"status": "completed", "stored": 1}}
+        )
+        assert result == {"status": "completed", "stored": 1}
+
+    def test_unwraps_call_tool_result_object(self) -> None:
+        result = SimpleNamespace(
+            content=[
+                SimpleNamespace(
+                    type="text",
+                    text=json.dumps({"status": "stored", "memory_id": "m1"}),
+                )
+            ],
+            structured_content=None,
+            is_error=False,
+        )
+        assert unwrap_mcp_tool_result(result) == {
+            "status": "stored",
+            "memory_id": "m1",
+        }
+
+    def test_checks_is_error_before_parsing_content(self) -> None:
+        result = unwrap_mcp_tool_result(
+            {
+                "isError": True,
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps({"status": "stored"}),
+                    }
+                ],
+            }
+        )
+        assert result["status"] == "failed"
+        assert "error" in result
+
+    def test_returns_raw_dict_without_envelope(self) -> None:
+        assert unwrap_mcp_tool_result({"custom": "field"}) == {"custom": "field"}
+
+
 class TestCallMcpTool:
     @pytest.mark.asyncio
-    async def test_returns_result_payload(self, http_sync: HttpSyncMethod) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200, {"result": {"status": "completed", "stored": 3}}
-        )
+    async def test_returns_result_and_calls_registered_tool(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        client = _fake_mcp_client({"status": "completed", "stored": 3})
         result = await http_sync._call_mcp_tool(
             client=client,
             akosha_url="http://localhost:8682/mcp",
-            tool_name="batch_store_memories",
+            tool_name="akosha_batch_store_memories",
             arguments={"memories": []},
         )
         assert result == {"status": "completed", "stored": 3}
-        assert client.post.call_args.args[0] == "http://localhost:8682/mcp"
+        client.call_tool.assert_awaited_once_with(
+            "akosha_batch_store_memories", {"memories": []}
+        )
 
     @pytest.mark.asyncio
-    async def test_returns_error_payload(self, http_sync: HttpSyncMethod) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200, {"error": {"message": "rate limit"}}
-        )
+    async def test_returns_failed_dict_for_jsonrpc_error(
+        self, http_sync: HttpSyncMethod
+    ) -> None:
+        from mcp.shared.exceptions import MCPError
+
+        client = _fake_mcp_client(side_effect=MCPError(-32600, "Invalid Request"))
         result = await http_sync._call_mcp_tool(
             client=client,
             akosha_url="http://localhost:8682/mcp",
-            tool_name="batch_store_memories",
+            tool_name="akosha_batch_store_memories",
             arguments={},
         )
-        assert result == {"status": "failed", "error": {"message": "rate limit"}}
+        assert result["status"] == "failed"
+        assert "Invalid Request" in result["error"]
 
     @pytest.mark.asyncio
-    async def test_returns_raw_dict_when_no_result_or_error(
-        self, http_sync: HttpSyncMethod
-    ) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(200, {"custom": "field"})
+    async def test_returns_raw_dict_when_no_content(self, http_sync: HttpSyncMethod) -> None:
+        client = _fake_mcp_client({"custom": "field"})
         result = await http_sync._call_mcp_tool(
             client=client,
             akosha_url="http://localhost:8682/mcp",
@@ -745,33 +973,35 @@ class TestCallMcpTool:
 
     @pytest.mark.asyncio
     async def test_handles_non_dict_response(self, http_sync: HttpSyncMethod) -> None:
-        client = AsyncMock()
-        # response.json() returns a non-dict (e.g. a bare list).
-        client.post.return_value = _make_response(200, ["not", "a", "dict"])
+        client = _fake_mcp_client(["not", "a", "dict"])
         result = await http_sync._call_mcp_tool(
             client=client,
             akosha_url="http://localhost:8682/mcp",
             tool_name="x",
             arguments={},
         )
-        # Falls back to empty dict.
         assert result == {}
 
     @pytest.mark.asyncio
-    async def test_raises_after_max_retries_on_http_error(
-        self, http_sync: HttpSyncMethod
+    async def test_raises_after_max_retries_on_transport_error(
+        self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(500)
-        with pytest.raises(httpx.HTTPStatusError):
+        client = _fake_mcp_client(
+            side_effect=MCPClientError("MCP server returned HTTP 500")
+        )
+
+        async def fast_sleep(seconds):
+            return None
+
+        monkeypatch.setattr(akosha_sync.asyncio, "sleep", fast_sleep)
+        with pytest.raises(MCPClientError):
             await http_sync._call_mcp_tool(
                 client=client,
                 akosha_url="http://localhost:8682/mcp",
                 tool_name="x",
                 arguments={},
             )
-        # MAX_RETRIES attempts.
-        assert client.post.call_count == akosha_sync.MAX_RETRIES
+        assert client.call_tool.await_count == akosha_sync.MAX_RETRIES
 
 
 # ---------------------------------------------------------------------------
@@ -793,10 +1023,7 @@ class TestBatchUploadMemories:
 
     @pytest.mark.asyncio
     async def test_happy_path(self, http_sync: HttpSyncMethod) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200, {"result": {"status": "completed", "stored": 2}}
-        )
+        client = _fake_mcp_client({"status": "completed", "stored": 2})
         memories = [
             {"memory_id": "m1", "text": "x"},
             {"memory_id": "m2", "text": "y"},
@@ -810,21 +1037,46 @@ class TestBatchUploadMemories:
         assert result["count"] == 2
         assert result["bytes"] > 0
         assert result["errors"] == []
+        client.call_tool.assert_awaited_once_with(
+            "akosha_batch_store_memories", {"memories": memories}
+        )
+
+    @pytest.mark.asyncio
+    async def test_reports_exception_group_transport_failure(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        client = _fake_mcp_client(
+            side_effect=ExceptionGroup("connect", [OSError("down")])
+        )
+        memories = [
+            {"memory_id": "m1", "text": "x"},
+            {"memory_id": "m2", "text": "y"},
+        ]
+
+        async def fast_sleep(seconds):
+            return None
+
+        monkeypatch.setattr(akosha_sync.asyncio, "sleep", fast_sleep)
+        result = await http_sync._batch_upload_memories(
+            client=client,
+            akosha_url="http://localhost:8682/mcp",
+            memories=memories,
+            batch_size=10,
+        )
+        assert result["count"] == 0
+        assert len(result["errors"]) == 1
+        assert "connect" in result["errors"][0]["error"]
 
     @pytest.mark.asyncio
     async def test_partial_success_collects_errors(
         self, http_sync: HttpSyncMethod
     ) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200,
+        client = _fake_mcp_client(
             {
-                "result": {
-                    "status": "partial",
-                    "stored": 1,
-                    "errors": [{"id": "m2", "error": "bad"}],
-                }
-            },
+                "status": "partial",
+                "stored": 1,
+                "errors": [{"id": "m2", "error": "bad"}],
+            }
         )
         memories = [
             {"memory_id": "m1", "text": "x"},
@@ -843,10 +1095,7 @@ class TestBatchUploadMemories:
     async def test_complete_failure_stops_retrying(
         self, http_sync: HttpSyncMethod
     ) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200, {"result": {"status": "failed", "error": "boom"}}
-        )
+        client = _fake_mcp_client({"status": "failed", "error": "boom"})
         memories = [{"memory_id": "m1", "text": "x"}]
         result = await http_sync._batch_upload_memories(
             client=client,
@@ -862,8 +1111,9 @@ class TestBatchUploadMemories:
     async def test_http_error_retries_then_gives_up(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
-        client = AsyncMock()
-        client.post.return_value = _make_response(500)
+        client = _fake_mcp_client(
+            side_effect=MCPClientError("MCP server returned HTTP 500")
+        )
 
         # Patch asyncio.sleep to skip the backoff delay.
         async def fast_sleep(seconds):
@@ -892,84 +1142,63 @@ class TestBatchUploadMemories:
 # ---------------------------------------------------------------------------
 
 
-def _patched_client_method(return_value):
-    """Build an async context manager that yields an AsyncMock with the given .post() return."""
-    client = AsyncMock()
-    client.post.return_value = return_value
-    cm = MagicMock()
-    cm.__aenter__ = AsyncMock(return_value=client)
-    cm.__aexit__ = AsyncMock(return_value=None)
-    return cm, client
-
-
 class TestSync:
     @pytest.mark.asyncio
     async def test_happy_path_no_memories(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
+        created = _patch_akosha_mcp_client(monkeypatch)
         # Empty DB → no memories → sync returns success with 0 counts.
         result = await http_sync.sync()
         assert result["method"] == "http"
         assert result["success"] is True
         assert result["memories_uploaded"] == 0
         assert result["errors"] is None
+        assert created[0].call_tool.await_count == 0
 
     @pytest.mark.asyncio
     async def test_happy_path_with_memories(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
         _seed_reflection_db(http_sync.reflection_db_path)
-        # Mock httpx.AsyncClient to return success for all batch calls.
-        client = AsyncMock()
-        client.post.return_value = _make_response(
-            200, {"result": {"status": "completed", "stored": 2}}
+        monkeypatch.delenv("AKOSHA_URL", raising=False)
+
+        async def fake_call_tool(tool_name, arguments):
+            if tool_name == "akosha_batch_store_memories":
+                return {
+                    "status": "completed",
+                    "stored": len(arguments["memories"]),
+                }
+            if tool_name == "akosha_store_memory":
+                return {"status": "stored", "memory_id": arguments["memory_id"]}
+            return {"status": "failed", "error": f"unexpected tool: {tool_name}"}
+
+        created = _patch_akosha_mcp_client(
+            monkeypatch, call_tool_side_effect=fake_call_tool
         )
-        monkeypatch.setattr(
-            akosha_sync.httpx,
-            "AsyncClient",
-            lambda **kwargs: _patched_client_method(client.post.return_value)[0],
-        )
-
-        # Monkeypatch the AsyncClient class so the cm pattern works.
-        class FakeAsyncClient:
-            def __init__(self, **kwargs):
-                pass
-
-            async def __aenter__(self):
-                return client
-
-            async def __aexit__(self, *args):
-                return None
-
-        monkeypatch.setattr(akosha_sync.httpx, "AsyncClient", FakeAsyncClient)
 
         result = await http_sync.sync()
         assert result["success"] is True
         assert result["memories_uploaded"] == 2
+        assert result["reflections_uploaded"] == 1
+        assert created[0].akosha_url == "http://localhost:8682/mcp"
+        called_tools = [
+            call.args[0] for call in created[0].call_tool.await_args_list
+        ]
+        assert called_tools == [
+            "akosha_batch_store_memories",
+            "akosha_store_memory",
+        ]
 
     @pytest.mark.asyncio
     async def test_records_http_error_in_result(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
-        # Production behavior: when _batch_upload_memories exhausts its
-        # retries on HTTPStatusError, it records the error in the
-        # result dict and DOES NOT re-raise. The public sync() returns
-        # success=False-equivalent (errors populated, count=0).
         _seed_reflection_db(http_sync.reflection_db_path)
-        client = AsyncMock()
-        client.post.return_value = _make_response(500)
-
-        class FakeAsyncClient:
-            def __init__(self, **kwargs):
-                pass
-
-            async def __aenter__(self):
-                return client
-
-            async def __aexit__(self, *args):
-                return None
-
-        monkeypatch.setattr(akosha_sync.httpx, "AsyncClient", FakeAsyncClient)
+        _patch_akosha_mcp_client(
+            monkeypatch,
+            call_tool_side_effect=MCPClientError("MCP server returned HTTP 500"),
+        )
 
         # Skip backoff sleeps between retries.
         async def fast_sleep(seconds):
@@ -981,30 +1210,20 @@ class TestSync:
         # path because batch_upload catches it internally.
         result = await http_sync.sync()
         assert result["memories_uploaded"] == 0
+        assert result["success"] is False
         assert result["errors"] is not None
         assert len(result["errors"]) >= 1
+        assert "500" in result["error"]
 
     @pytest.mark.asyncio
     async def test_records_request_error_in_result(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
-        # RequestError: batch_upload catches httpx.HTTPError (parent
-        # class) and records it without re-raising.
         _seed_reflection_db(http_sync.reflection_db_path)
-
-        class FakeAsyncClient:
-            def __init__(self, **kwargs):
-                pass
-
-            async def __aenter__(self):
-                client = AsyncMock()
-                client.post.side_effect = httpx.RequestError("boom")
-                return client
-
-            async def __aexit__(self, *args):
-                return None
-
-        monkeypatch.setattr(akosha_sync.httpx, "AsyncClient", FakeAsyncClient)
+        _patch_akosha_mcp_client(
+            monkeypatch,
+            call_tool_side_effect=httpx.RequestError("boom"),
+        )
 
         async def fast_sleep(seconds):
             return None
@@ -1013,20 +1232,40 @@ class TestSync:
 
         result = await http_sync.sync()
         assert result["memories_uploaded"] == 0
+        assert result["success"] is False
         assert result["errors"] is not None
         assert len(result["errors"]) >= 1
+
+    @pytest.mark.asyncio
+    async def test_reflection_tool_failure_marks_sync_failed(
+        self, http_sync: HttpSyncMethod, monkeypatch
+    ) -> None:
+        _seed_reflection_db(http_sync.reflection_db_path)
+
+        async def fake_call_tool(tool_name, arguments):
+            if tool_name == "akosha_batch_store_memories":
+                return {
+                    "status": "completed",
+                    "stored": len(arguments["memories"]),
+                }
+            return {"status": "failed", "error": "rejected reflection"}
+
+        _patch_akosha_mcp_client(monkeypatch, call_tool_side_effect=fake_call_tool)
+
+        result = await http_sync.sync()
+        assert result["success"] is False
+        assert result["memories_uploaded"] == 2
+        assert result["reflections_uploaded"] == 0
+        assert "rejected reflection" in result["error"]
 
     @pytest.mark.asyncio
     async def test_raises_httpsyncerror_on_generic_exception(
         self, http_sync: HttpSyncMethod, monkeypatch
     ) -> None:
         _seed_reflection_db(http_sync.reflection_db_path)
-
-        class FakeAsyncClient:
-            def __init__(self, **kwargs):
-                raise RuntimeError("init failed")
-
-        monkeypatch.setattr(akosha_sync.httpx, "AsyncClient", FakeAsyncClient)
+        _patch_akosha_mcp_client(
+            monkeypatch, init_error=RuntimeError("init failed")
+        )
 
         with pytest.raises(HTTPSyncError):
             await http_sync.sync()

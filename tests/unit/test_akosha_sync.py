@@ -56,6 +56,34 @@ def sample_config(mock_settings: Mock) -> AkoshaSyncConfig:
     return AkoshaSyncConfig.from_settings(mock_settings)
 
 
+class _FakeAkoshaMCPClient:
+    """Async context manager fake for the streamable-HTTP MCP client."""
+
+    def __init__(self, akosha_url: str, *, timeout: float = 30.0) -> None:
+        self.akosha_url = akosha_url
+        self.timeout = timeout
+        self.call_tool = AsyncMock(side_effect=self._call_tool)
+
+    async def _call_tool(
+        self, tool_name: str, arguments: dict[str, object]
+    ) -> dict[str, object]:
+        if tool_name == "akosha_store_memory":
+            return {
+                "status": "stored",
+                "memory_id": str(arguments.get("memory_id", "")),
+            }
+        return {
+            "status": "completed",
+            "stored": len(arguments.get("memories", [])),
+        }
+
+    async def __aenter__(self) -> _FakeAkoshaMCPClient:
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+
 # ============================================================================
 # AkoshaSyncConfig Tests
 # ============================================================================
@@ -291,19 +319,22 @@ class TestHttpSyncMethod:
         """Test successful HTTP sync."""
         http_sync = HttpSyncMethod(sample_config)
 
-        with patch("httpx2.AsyncClient") as mock_client_class:
-            mock_response = Mock()
-            mock_response.status_code = 200
-            mock_response.raise_for_status = Mock()
-
-            mock_client = AsyncMock()
-            mock_client.__aenter__.return_value = mock_client
-            mock_client.__aexit__.return_value = None
-            mock_client.post.return_value = mock_response
-
-            mock_client_class.return_value = mock_client
-
-            result = await http_sync.sync()
+        with (
+            patch(
+                "session_buddy.storage.akosha_sync.AkoshaMCPClient",
+                _FakeAkoshaMCPClient,
+            ),
+            patch.object(
+                http_sync,
+                "_fetch_conversations",
+                new_callable=AsyncMock,
+                return_value=[],
+            ),
+        ):
+            result = await http_sync.sync(
+                upload_reflections=False,
+                upload_knowledge_graph=False,
+            )
 
             assert result["success"] is True
             assert result["method"] == "http"
@@ -317,6 +348,10 @@ class TestHttpSyncMethod:
         # Mock _batch_upload_memories to raise an exception,
         # simulating an HTTP failure during upload
         with (
+            patch(
+                "session_buddy.storage.akosha_sync.AkoshaMCPClient",
+                _FakeAkoshaMCPClient,
+            ),
             patch.object(
                 http_sync,
                 "_batch_upload_memories",

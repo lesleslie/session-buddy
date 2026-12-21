@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import httpx2 as httpx
+from mcp_common.clients import MCPClientError
 
 from session_buddy.sync import RemoteSessionBuddy, AkoshaSync
 
@@ -174,19 +175,20 @@ class TestAkoshaStorageIntegration:
         text = "Test memory content"
         embedding = [0.1, 0.2, 0.3]
 
-        # Mock successful AkOSHA storage
-        mock_response = AsyncMock()
-        mock_response.raise_for_status = MagicMock()
-        mock_response.status_code = 200
+        # Mock successful AkOSHA storage via the shared MCP client path
+        mock_call = AsyncMock(
+            return_value={"status": "stored", "memory_id": "test_mem"}
+        )
 
-        mock_client = AsyncMock()
-        mock_client.post.return_value = mock_response
-
-        with patch("httpx2.AsyncClient", return_value=mock_client):
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             result = await akosha_sync.store_memory(memory, text, embedding, "test_source")
 
         assert result["status"] == "stored"
         assert "memory_id" in result
+        mock_call.assert_awaited_once()
+        args = mock_call.await_args.args
+        assert args[0].endswith("/mcp")
+        assert args[1] == "akosha_store_memory"
 
     @pytest.mark.asyncio
     async def test_akosha_storage_error_handling(self, akosha_sync):
@@ -195,13 +197,9 @@ class TestAkoshaStorageIntegration:
         text = "Test"
         embedding = [0.1, 0.2, 0.3]
 
-        # Mock HTTP error
-        mock_client = AsyncMock()
-        mock_client.post.side_effect = httpx.HTTPStatusError(
-            "Storage failed", request=None, response=None
-        )
+        mock_call = AsyncMock(side_effect=MCPClientError("Storage failed"))
 
-        with patch("httpx2.AsyncClient", return_value=mock_client):
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             result = await akosha_sync.store_memory(memory, text, embedding, "test")
 
         assert result["status"] == "failed"
@@ -218,23 +216,23 @@ class TestAkoshaStorageIntegration:
         text = "Test memory"
         embedding = [0.1, 0.2, 0.3, 0.4]
 
-        mock_client = AsyncMock()
-        mock_client.post.return_value = AsyncMock(
-            raise_for_status=MagicMock(),
-            status_code=200
+        mock_call = AsyncMock(
+            return_value={"status": "stored", "memory_id": "test_mem"}
         )
 
-        with patch("httpx2.AsyncClient", return_value=mock_client) as mock_httpx:
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             await akosha_sync.store_memory(memory, text, embedding, "source")
 
-            # Verify the data sent to AkOSHA
-            sent_data = mock_client.post.call_args.kwargs["json"]
-
-            assert sent_data["id"] == "test_mem"
-            assert sent_data["text"] == "Test memory"
-            assert sent_data["embedding"] == [0.1, 0.2, 0.3, 0.4]
-            assert sent_data["metadata"]["source"] == "source"
-            assert "original_id" in sent_data["metadata"]
+            args = mock_call.await_args.args
+            assert args[0].endswith("/mcp")
+            assert args[1] == "akosha_store_memory"
+            arguments = args[2]
+            assert arguments["memory_id"] == "test_mem"
+            assert arguments["text"] == "Test memory"
+            assert arguments["embedding"] == [0.1, 0.2, 0.3, 0.4]
+            assert arguments["metadata"]["source"] == "source"
+            assert arguments["metadata"]["created_at"] == "2026-02-05T10:00:00Z"
+            assert "original_id" in arguments["metadata"]
 
 
 class TestTemporalDecayScoring:

@@ -15,18 +15,25 @@ Example:
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
-import os
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 import httpx2 as httpx
+from mcp.shared.exceptions import MCPError
+from mcp_common.clients import MCPClientError
 
 from session_buddy.memory.duckdb_open import open_healthy_duckdb
 from session_buddy.paths import data_dir, state_dir
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
+from session_buddy.storage.akosha_mcp import (
+    AKOSHA_BATCH_STORE_MEMORIES_TOOL,
+    AKOSHA_DEFAULT_MCP_URL,
+    AKOSHA_STORE_MEMORY_TOOL,
+    AkoshaMCPClient,
+    resolve_akosha_mcp_url,
+)
 from session_buddy.storage.cloud_sync import CloudSyncMethod
 from session_buddy.storage.sync_protocol import (
     HTTPSyncError,
@@ -42,7 +49,7 @@ if TYPE_CHECKING:
 
 logger = _get_logger()
 
-# Default batch size for batch_store_memories
+# Default batch size for akosha_batch_store_memories
 DEFAULT_BATCH_SIZE = 100
 
 # Maximum retry attempts for HTTP requests
@@ -52,27 +59,42 @@ MAX_RETRIES = 3
 BASE_BACKOFF_DELAY = 1.0
 
 
+def _unsupported_kg_message(entities: int, relationships: int) -> str:
+    return (
+        "unsupported: Akosha has no MCP tool for knowledge-graph writes; "
+        f"skipped {entities} entities and {relationships} relationships"
+    )
+
+
+def _summarize_failure_errors(errors: list[Any]) -> str:
+    first = errors[0]
+    detail = first.get("error", str(first)) if isinstance(first, dict) else str(first)
+    if len(errors) == 1:
+        return str(detail)
+    return f"{len(errors)} upload errors; first: {detail}"
+
+
 class HttpSyncMethod(SyncMethod):
     """HTTP sync method for direct upload to Akosha.
 
-    Pushes memories directly to Akosha's HTTP endpoints (store_memory,
-    batch_store_memories). This is intended for development environments
-    where cloud storage is not configured; it is not a fallback for a
-    failed cloud upload.
+    Pushes memories directly to Akosha's MCP endpoint at ``/mcp`` using the
+    registered ``akosha_store_memory`` and ``akosha_batch_store_memories``
+    tools. This is intended for development environments where cloud storage
+    is not configured; it is not a fallback for a failed cloud upload.
 
     Features:
-        - Batch upload of conversations, reflections, and entities
-        - Knowledge graph entity/relationship sync
+        - Batch upload of conversations and single upload of reflections
+        - Knowledge-graph records reported as unsupported (no Akosha receiver)
         - Incremental sync with change detection via timestamps
         - Retry logic with exponential backoff
         - Configurable batch size
     """
 
-    AKOSHA_DEFAULT_URL = "http://localhost:8682/mcp"
+    AKOSHA_DEFAULT_URL = AKOSHA_DEFAULT_MCP_URL
 
     def _akosha_url(self) -> str:
         """Return the configured Akosha MCP URL (never the cloud endpoint)."""
-        return os.getenv("AKOSHA_URL", self.AKOSHA_DEFAULT_URL).rstrip("/")
+        return resolve_akosha_mcp_url()
 
     def _health_url(self) -> str:
         base = self._akosha_url()
@@ -200,13 +222,9 @@ class HttpSyncMethod(SyncMethod):
         stats = self._init_sync_stats()
 
         try:
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(
-                    connect=10.0,
-                    read=self.config.upload_timeout_seconds,
-                    write=self.config.upload_timeout_seconds,
-                    pool=10.0,
-                )
+            async with AkoshaMCPClient(
+                akosha_url,
+                timeout=float(self.config.upload_timeout_seconds),
             ) as client:
                 await self._sync_with_client(
                     client,
@@ -232,17 +250,16 @@ class HttpSyncMethod(SyncMethod):
 
             return self._build_sync_result(stats, duration)
 
-        except httpx.HTTPStatusError as e:
-            logger.error(f"HTTP sync failed with status {e.response.status_code}: {e}")
+        except (
+            MCPClientError,
+            MCPError,
+            httpx.HTTPError,
+            OSError,
+            BaseExceptionGroup,
+        ) as e:
+            logger.error(f"Akosha MCP sync failed: {e}")
             raise HTTPSyncError(
-                message=f"Akosha HTTP error {e.response.status_code}: {e}",
-                method="http",
-                original=e,
-            ) from e
-        except httpx.RequestError as e:
-            logger.error(f"HTTP sync request failed: {e}")
-            raise HTTPSyncError(
-                message=f"Akosha HTTP request failed: {e}",
+                message=f"Akosha MCP sync failed: {e}",
                 method="http",
                 original=e,
             ) from e
@@ -268,7 +285,7 @@ class HttpSyncMethod(SyncMethod):
 
     async def _sync_with_client(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         batch_size: int,
         incremental: bool,
@@ -320,21 +337,31 @@ class HttpSyncMethod(SyncMethod):
         self, stats: dict[str, Any], duration: float
     ) -> dict[str, Any]:
         """Build final sync result dictionary."""
-        return {
+        errors: list[dict[str, Any]] = stats["errors"]
+        failure_errors = [
+            error
+            for error in errors
+            if not (isinstance(error, dict) and error.get("status") == "unsupported")
+        ]
+        success = not failure_errors
+        result: dict[str, Any] = {
             "method": "http",
-            "success": True,
+            "success": success,
             "memories_uploaded": stats["memories_uploaded"],
             "reflections_uploaded": stats["reflections_uploaded"],
             "entities_uploaded": stats["entities_uploaded"],
             "relationships_uploaded": stats["relationships_uploaded"],
             "bytes_transferred": stats["bytes_transferred"],
             "duration_seconds": duration,
-            "errors": stats["errors"] if len(stats["errors"]) > 0 else None,
+            "errors": errors if errors else None,
         }
+        if not success:
+            result["error"] = _summarize_failure_errors(failure_errors)
+        return result
 
     async def _sync_conversations(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         batch_size: int,
         incremental: bool,
@@ -461,7 +488,7 @@ class HttpSyncMethod(SyncMethod):
             conv: Conversation dictionary from DuckDB
 
         Returns:
-            Serialized memory dict for Akosha batch_store_memories
+            Serialized memory dict for Akosha akosha_batch_store_memories
         """
         # Build rich text content with metadata
         text_parts = [conv.get("content", "")]
@@ -505,7 +532,7 @@ class HttpSyncMethod(SyncMethod):
 
     async def _sync_reflections(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         batch_size: int,
         incremental: bool,
@@ -529,7 +556,8 @@ class HttpSyncMethod(SyncMethod):
             logger.debug("No reflections to sync")
             return {"count": 0, "bytes": 0, "errors": []}
 
-        # Upload reflections one at a time (no batch endpoint for reflections)
+        # Upload reflections one at a time via akosha_store_memory (Akosha has
+        # no separate reflection tool).
         uploaded = 0
         total_bytes = 0
         errors: list[dict[str, Any]] = []
@@ -540,7 +568,7 @@ class HttpSyncMethod(SyncMethod):
                 result = await self._call_mcp_tool(
                     client=client,
                     akosha_url=akosha_url,
-                    tool_name="store_reflection",
+                    tool_name=AKOSHA_STORE_MEMORY_TOOL,
                     arguments=serialized,
                 )
 
@@ -555,7 +583,13 @@ class HttpSyncMethod(SyncMethod):
                         }
                     )
 
-            except (httpx.HTTPError, json.JSONDecodeError) as e:
+            except (
+                MCPClientError,
+                MCPError,
+                httpx.HTTPError,
+                OSError,
+                BaseExceptionGroup,
+            ) as e:
                 errors.append({"id": reflection["id"], "error": str(e)})
 
         return {"count": uploaded, "bytes": total_bytes, "errors": errors}
@@ -642,121 +676,100 @@ class HttpSyncMethod(SyncMethod):
             reflection: Reflection dictionary from DuckDB
 
         Returns:
-            Serialized dict for store_reflection MCP tool
+            Serialized dict for the akosha_store_memory MCP tool
         """
+        metadata = {
+            "source": self.config.system_id_resolved,
+            "original_id": reflection["id"],
+            "type": "reflection",
+            "category": reflection.get("category", "context"),
+            "importance_score": reflection.get("importance_score", 0.5),
+            "memory_tier": reflection.get("memory_tier", "long_term"),
+            "tags": reflection.get("tags", []),
+            "related_entities": reflection.get("related_entities", []),
+            "project": reflection.get("project"),
+            "namespace": reflection.get("namespace", "default"),
+            "created_at": (
+                reflection["timestamp"].isoformat()
+                if isinstance(reflection.get("timestamp"), datetime)
+                else reflection.get("timestamp")
+            ),
+            "ingestion_method": "http_push",
+        }
+        metadata = {k: v for k, v in metadata.items() if v is not None}
         return {
-            "reflection_id": reflection["id"],
-            "content": reflection.get("content", ""),
+            "memory_id": str(reflection["id"]),
+            "text": reflection.get("content", ""),
             "embedding": reflection.get("embedding"),
-            "metadata": {
-                "source": self.config.system_id_resolved,
-                "original_id": reflection["id"],
-                "type": "reflection",
-                "category": reflection.get("category", "context"),
-                "importance_score": reflection.get("importance_score", 0.5),
-                "memory_tier": reflection.get("memory_tier", "long_term"),
-                "tags": reflection.get("tags", []),
-                "related_entities": reflection.get("related_entities", []),
-                "project": reflection.get("project"),
-                "namespace": reflection.get("namespace", "default"),
-                "created_at": (
-                    reflection["timestamp"].isoformat()
-                    if isinstance(reflection.get("timestamp"), datetime)
-                    else reflection.get("timestamp")
-                ),
-                "ingestion_method": "http_push",
-            },
+            "metadata": metadata,
         }
 
     async def _sync_knowledge_graph(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         batch_size: int,
         incremental: bool,
     ) -> dict[str, Any]:
-        """Sync knowledge graph entities and relationships to Akosha.
+        """Report knowledge-graph records as unsupported by Akosha.
 
-        Args:
-            client: HTTP client instance
-            akosha_url: Akosha MCP endpoint URL
-            batch_size: Number of records per batch
-            incremental: Only sync records modified since last sync
+        Akosha's MCP server registers only ``akosha_store_memory`` and
+        ``akosha_batch_store_memories`` in the store family; there is no
+        receiver for knowledge-graph entities or relationships. Calling
+        ``create_entity``/``create_relation`` would only produce MCP
+        "unknown tool" errors, so local KG records are skipped and reported
+        in one summary entry in ``errors`` until Akosha exposes graph-write
+        tools (fleet plan §3.5 follow-up). ``client`` and ``akosha_url`` are
+        intentionally unused so no nonexistent tool is called.
 
         Returns:
-            Dict with entities_count, relationships_count, bytes, and errors
+            Dict with zero counts, zero bytes, and one unsupported summary
         """
-        # Sync entities first
         entities = await self._fetch_entities(
             incremental=incremental, batch_size=batch_size
         )
-        entities_uploaded = 0
-        entities_bytes = 0
-        errors: list[dict[str, Any]] = []
-
-        for entity in entities:
-            try:
-                serialized = self._serialize_entity(entity)
-                result = await self._call_mcp_tool(
-                    client=client,
-                    akosha_url=akosha_url,
-                    tool_name="create_entity",
-                    arguments=serialized,
-                )
-
-                if result.get("id"):
-                    entities_uploaded += 1
-                    entities_bytes += len(json.dumps(serialized))
-                else:
-                    errors.append(
-                        {
-                            "type": "entity",
-                            "id": entity["id"],
-                            "error": result.get("error", "Unknown error"),
-                        }
-                    )
-
-            except (httpx.HTTPError, json.JSONDecodeError) as e:
-                errors.append({"type": "entity", "id": entity["id"], "error": str(e)})
-
-        # Sync relationships
         relationships = await self._fetch_relationships(
             incremental=incremental, batch_size=batch_size
         )
-        relationships_uploaded = 0
-        relationships_bytes = 0
-
-        for rel in relationships:
-            try:
-                serialized = self._serialize_relationship(rel)
-                result = await self._call_mcp_tool(
-                    client=client,
-                    akosha_url=akosha_url,
-                    tool_name="create_relation",
-                    arguments=serialized,
-                )
-
-                if result.get("id"):
-                    relationships_uploaded += 1
-                    relationships_bytes += len(json.dumps(serialized))
-                else:
-                    errors.append(
-                        {
-                            "type": "relationship",
-                            "id": rel["id"],
-                            "error": result.get("error", "Unknown error"),
-                        }
-                    )
-
-            except (httpx.HTTPError, json.JSONDecodeError) as e:
+        errors: list[dict[str, Any]] = []
+        if entities or relationships:
+            signature = json.dumps(
+                {
+                    "entities": sorted(
+                        (str(entity.get("id")), str(entity.get("updated_at")))
+                        for entity in entities
+                    ),
+                    "relationships": sorted(
+                        (str(rel.get("id")), str(rel.get("updated_at")))
+                        for rel in relationships
+                    ),
+                },
+                sort_keys=True,
+            )
+            if self._last_sync_timestamp.get("kg_unsupported_ack") != signature:
+                self._last_sync_timestamp["kg_unsupported_ack"] = signature
                 errors.append(
-                    {"type": "relationship", "id": rel["id"], "error": str(e)}
+                    {
+                        "type": "knowledge_graph",
+                        "status": "unsupported",
+                        "entities_skipped": len(entities),
+                        "relationships_skipped": len(relationships),
+                        "error": _unsupported_kg_message(
+                            len(entities), len(relationships)
+                        ),
+                    }
                 )
-
+                logger.warning(
+                    f"Skipped {len(entities)} knowledge-graph entities and "
+                    f"{len(relationships)} relationships: Akosha has no "
+                    "knowledge-graph write tool"
+                )
+        else:
+            self._last_sync_timestamp.pop("kg_unsupported_ack", None)
         return {
-            "entities_count": entities_uploaded,
-            "relationships_count": relationships_uploaded,
-            "bytes": entities_bytes + relationships_bytes,
+            "entities_count": 0,
+            "relationships_count": 0,
+            "bytes": 0,
             "errors": errors,
         }
 
@@ -893,63 +906,9 @@ class HttpSyncMethod(SyncMethod):
             logger.error(f"Failed to fetch relationships: {e}")
             return []
 
-    def _serialize_entity(self, entity: dict[str, Any]) -> dict[str, Any]:
-        """Serialize an entity for Akosha create_entity tool.
-
-        Args:
-            entity: Entity dictionary from DuckDB
-
-        Returns:
-            Serialized dict for create_entity MCP tool
-        """
-        return {
-            "name": entity["name"],
-            "entity_type": entity["entity_type"],
-            "observations": entity.get("observations", []),
-            "properties": {
-                **entity.get("properties", {}),
-                "source_system": self.config.system_id_resolved,
-                "original_id": entity["id"],
-                "created_at": (
-                    entity["created_at"].isoformat()
-                    if isinstance(entity.get("created_at"), datetime)
-                    else entity.get("created_at")
-                ),
-                "ingestion_method": "http_push",
-            },
-            "metadata": entity.get("metadata", {}),
-        }
-
-    def _serialize_relationship(self, rel: dict[str, Any]) -> dict[str, Any]:
-        """Serialize a relationship for Akosha create_relation tool.
-
-        Args:
-            rel: Relationship dictionary from DuckDB
-
-        Returns:
-            Serialized dict for create_relation MCP tool
-        """
-        return {
-            "from_entity": rel["from_entity"],
-            "to_entity": rel["to_entity"],
-            "relation_type": rel["relation_type"],
-            "properties": {
-                **rel.get("properties", {}),
-                "source_system": self.config.system_id_resolved,
-                "original_id": rel["id"],
-                "created_at": (
-                    rel["created_at"].isoformat()
-                    if isinstance(rel.get("created_at"), datetime)
-                    else rel.get("created_at")
-                ),
-                "ingestion_method": "http_push",
-            },
-            "metadata": rel.get("metadata", {}),
-        }
-
     async def _batch_upload_memories(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         memories: list[dict[str, Any]],
         batch_size: int,
@@ -981,7 +940,7 @@ class HttpSyncMethod(SyncMethod):
                     result = await self._call_mcp_tool(
                         client=client,
                         akosha_url=akosha_url,
-                        tool_name="batch_store_memories",
+                        tool_name=AKOSHA_BATCH_STORE_MEMORIES_TOOL,
                         arguments={"memories": batch},
                     )
 
@@ -1003,7 +962,7 @@ class HttpSyncMethod(SyncMethod):
                     )
                     break
 
-                except httpx.HTTPStatusError as e:
+                except MCPClientError as e:
                     if attempt < MAX_RETRIES - 1:
                         delay = BASE_BACKOFF_DELAY * (2**attempt)
                         logger.warning(
@@ -1015,11 +974,17 @@ class HttpSyncMethod(SyncMethod):
                         all_errors.append(
                             {
                                 "batch": i // batch_size,
-                                "error": f"HTTP {e.response.status_code}: {e}",
+                                "error": str(e),
                             }
                         )
 
-                except (httpx.HTTPError, json.JSONDecodeError) as e:
+                except (
+                    MCPError,
+                    httpx.HTTPError,
+                    OSError,
+                    TimeoutError,
+                    BaseExceptionGroup,
+                ) as e:
                     all_errors.append(
                         {
                             "batch": i // batch_size,
@@ -1032,7 +997,7 @@ class HttpSyncMethod(SyncMethod):
 
     async def _call_mcp_tool(
         self,
-        client: httpx.AsyncClient,
+        client: AkoshaMCPClient,
         akosha_url: str,
         tool_name: str,
         arguments: dict[str, Any],
@@ -1040,8 +1005,8 @@ class HttpSyncMethod(SyncMethod):
         """Call an MCP tool on Akosha server.
 
         Args:
-            client: HTTP client instance
-            akosha_url: Akosha MCP endpoint URL
+            client: Session-holding Akosha MCP client
+            akosha_url: Akosha MCP endpoint URL (retained for callers)
             tool_name: Name of the MCP tool to call
             arguments: Tool arguments
 
@@ -1049,49 +1014,29 @@ class HttpSyncMethod(SyncMethod):
             Tool result dictionary
 
         Raises:
-            httpx.HTTPStatusError: On HTTP errors
-            httpx.RequestError: On request failures
+            MCPClientError: On transport or server errors after retries
         """
-        # MCP protocol format for tools/call
-        payload = {
-            "jsonrpc": "2.0",
-            "id": hashlib.md5(f"{tool_name}_{time.time()}".encode()).hexdigest(),
-            "method": "tools/call",
-            "params": {
-                "name": tool_name,
-                "arguments": arguments,
-            },
-        }
-
-        # Retry logic
+        _ = akosha_url
         for attempt in range(MAX_RETRIES):
             try:
-                response = await client.post(
-                    akosha_url,
-                    json=payload,
-                    headers={"Content-Type": "application/json"},
-                )
-                response.raise_for_status()
-
-                result = response.json()
-
-                # Extract result from MCP response.
-                # ``response.json()`` returns Any — defend against a
-                # mocked test return that is not a Mapping (e.g. a
-                # bare MagicMock would TypeError on ``in``).
-                result_data: dict[str, Any] = result if isinstance(result, dict) else {}
-                if "result" in result_data:
-                    result_val: Any = result_data["result"]
-                    return result_val
-                if "error" in result_data:
-                    return {"status": "failed", "error": result_data["error"]}
-
-                return result_data
-
-            except httpx.HTTPStatusError:
+                result = await client.call_tool(tool_name, arguments)
+                return result if isinstance(result, dict) else {}
+            except MCPError as e:
+                return {"status": "failed", "error": str(e)}
+            except (
+                MCPClientError,
+                httpx.HTTPError,
+                OSError,
+                TimeoutError,
+                BaseExceptionGroup,
+            ) as e:
                 if attempt >= MAX_RETRIES - 1:
                     raise
                 delay = BASE_BACKOFF_DELAY * (2**attempt)
+                logger.warning(
+                    f"Akosha MCP tool {tool_name} attempt {attempt + 1} "
+                    f"failed, retrying in {delay}s: {e}"
+                )
                 await asyncio.sleep(delay)
 
         return {"status": "failed", "error": "Max retries exceeded"}

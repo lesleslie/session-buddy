@@ -17,12 +17,18 @@ from __future__ import annotations
 
 import inspect
 import json
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Any, Self, cast
 
 import httpx2 as httpx
+from mcp.shared.exceptions import MCPError
+from mcp_common.clients import MCPClientError
 
+from session_buddy.storage.akosha_mcp import (
+    AKOSHA_STORE_MEMORY_TOOL,
+    call_akosha_mcp_tool,
+    resolve_akosha_mcp_url,
+)
 from session_buddy.utils.error_management import _get_logger
 
 logger = _get_logger()
@@ -495,15 +501,19 @@ class AkoshaSync:
             This implementation stores memories in AkOSHA's distributed
             memory aggregation system for cross-instance intelligence.
         """
-        memory_id = memory.get("id", f"mem_{hash(str(memory))}")
+        memory_id = str(memory.get("id", f"mem_{hash(str(memory))}"))
         logger.info(
             f"Storing memory {memory_id} from {source} "
             f"(embedding_dim: {len(embedding) if hasattr(embedding, '__len__') else 'unknown'})"
         )
 
-        # Prepare memory data for AkOSHA storage
+        created_at = memory.get("created_at") or datetime.now(UTC).isoformat()
+        if isinstance(created_at, datetime):
+            created_at = created_at.isoformat()
+
+        # Prepare memory data for akosha_store_memory (registered Akosha MCP tool)
         memory_data = {
-            "id": memory_id,
+            "memory_id": memory_id,
             "text": text,
             "embedding": embedding.tolist()
             if hasattr(embedding, "tolist")
@@ -511,39 +521,44 @@ class AkoshaSync:
             "metadata": {
                 "source": source,
                 "original_id": memory.get("id"),
-                "created_at": memory.get("created_at", datetime.now(UTC).isoformat()),
+                "created_at": created_at,
                 "type": memory.get("type", "session_memory"),
             },
         }
 
-        # Store in AkOSHA using HTTP API
+        akosha_url = resolve_akosha_mcp_url()
+
+        # Store in AkOSHA via a real MCP streamable-HTTP session
         try:
-            akosha_url = os.getenv("AKOSHA_URL", "http://localhost:8682/mcp")
-            client = httpx.AsyncClient(timeout=30.0)
-            try:
-                response = await client.post(
-                    f"{akosha_url}/store_memory",
-                    json=memory_data,
-                    timeout=10.0,
-                )
-                await _maybe_await(response.raise_for_status())
-
-                logger.debug(f"Successfully stored memory {memory_id} in AkOSHA")
-                return {"status": "stored", "memory_id": memory_id}
-            finally:
-                await _maybe_await(client.aclose())
-
-        except httpx.HTTPError as e:
+            tool_result = await call_akosha_mcp_tool(
+                akosha_url,
+                AKOSHA_STORE_MEMORY_TOOL,
+                memory_data,
+                timeout=30.0,
+            )
+        except (
+            MCPClientError,
+            MCPError,
+            httpx.HTTPError,
+            OSError,
+            BaseExceptionGroup,
+        ) as e:
             logger.error(f"Failed to store memory in AkOSHA: {e}")
             return {"status": "failed", "error": str(e)}
         except Exception as e:
             logger.exception("Unexpected error storing memory in AkOSHA")
             return {"status": "failed", "error": str(e)}
-        #         "source_type": "session_buddy",
-        #         "timestamp": datetime.now(UTC).isoformat(),
-        #         "original_memory": memory,
-        #     }
-        # )
+
+        if tool_result.get("status") == "stored":
+            logger.debug(f"Successfully stored memory {memory_id} in AkOSHA")
+            return {
+                "status": "stored",
+                "memory_id": str(tool_result.get("memory_id", memory_id)),
+            }
+
+        error = tool_result.get("error", "Unknown Akosha tool error")
+        logger.error(f"Failed to store memory in AkOSHA: {error}")
+        return {"status": "failed", "error": str(error)}
 
     async def store_memory(
         self,

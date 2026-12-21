@@ -7,6 +7,7 @@ that the existing test_akosha_sync.py doesn't cover.
 from __future__ import annotations
 
 import platform
+import socket
 from dataclasses import FrozenInstanceError
 from unittest.mock import Mock
 
@@ -243,8 +244,8 @@ class TestSystemIdResolution:
     """system_id_resolved fallback chain.
 
     Explicit config → ``SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID`` → ``HOSTNAME`` →
-    ``platform.node()`` (kernel hostname; works under launchd) →
-    ``COMPUTERNAME`` → ``unknown-system``.
+    ``socket.gethostname()`` (kernel hostname; works under launchd) →
+    ``platform.node()`` → ``COMPUTERNAME`` → ``unknown-system``.
     """
 
     def test_explicit_system_id_used(self) -> None:
@@ -267,16 +268,28 @@ class TestSystemIdResolution:
         cfg = AkoshaSyncConfig(system_id="")
         assert cfg.system_id_resolved == "env-system"
 
-    def test_falls_back_to_platform_node_when_no_env(
+    def test_falls_back_to_socket_hostname_when_hostname_unset(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Under launchd HOSTNAME is unset — the kernel hostname is used."""
+        """Under launchd HOSTNAME is unset — socket.gethostname() is used."""
         monkeypatch.delenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", raising=False)
         monkeypatch.delenv("HOSTNAME", raising=False)
         monkeypatch.delenv("COMPUTERNAME", raising=False)
-        monkeypatch.setattr(platform, "node", lambda: "kernel-host")
+        monkeypatch.setattr(socket, "gethostname", lambda: "kernel-host")
+        monkeypatch.setattr(platform, "node", lambda: "platform-host")
         cfg = AkoshaSyncConfig(system_id="")
         assert cfg.system_id_resolved == "kernel-host"
+
+    def test_falls_back_to_platform_node_when_socket_hostname_empty(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", raising=False)
+        monkeypatch.delenv("HOSTNAME", raising=False)
+        monkeypatch.delenv("COMPUTERNAME", raising=False)
+        monkeypatch.setattr(socket, "gethostname", lambda: "")
+        monkeypatch.setattr(platform, "node", lambda: "platform-host")
+        cfg = AkoshaSyncConfig(system_id="")
+        assert cfg.system_id_resolved == "platform-host"
 
     def test_falls_back_to_unknown_when_nothing_available(
         self, monkeypatch: pytest.MonkeyPatch
@@ -284,6 +297,7 @@ class TestSystemIdResolution:
         monkeypatch.delenv("SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID", raising=False)
         monkeypatch.delenv("HOSTNAME", raising=False)
         monkeypatch.delenv("COMPUTERNAME", raising=False)
+        monkeypatch.setattr(socket, "gethostname", lambda: "")
         monkeypatch.setattr(platform, "node", lambda: "")
         cfg = AkoshaSyncConfig(system_id="")
         assert cfg.system_id_resolved == "unknown-system"

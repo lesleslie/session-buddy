@@ -18,6 +18,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import httpx2 as httpx
+from mcp.shared.exceptions import MCPError
+from mcp_common.clients import MCPClientError
 
 # Import the module under test
 from session_buddy.sync import (
@@ -966,29 +968,17 @@ class TestAkoshaSyncStoreInAkosha:
     """Tests for AkoshaSync._store_in_akosha method."""
 
     @pytest.mark.asyncio
-    async def test_store_in_akosha_success(
-        self, mock_embedding_service: MagicMock
+    async def test_store_in_akosha_calls_mcp_tool(
+        self, mock_embedding_service: MagicMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test successful storage in Akosha."""
+        """Store calls akosha_store_memory through the MCP client path."""
+        monkeypatch.delenv("AKOSHA_URL", raising=False)
         sync = AkoshaSync(embedding_service=mock_embedding_service)
+        mock_call = AsyncMock(
+            return_value={"status": "stored", "memory_id": "mem_1"}
+        )
 
-        # Mock response
-        mock_response = MagicMock()
-        mock_response.raise_for_status = AsyncMock()
-
-        # Mock the HTTP client created inside _store_in_akosha
-        mock_http_client_instance = MagicMock()
-        mock_http_client_instance.post = AsyncMock(return_value=mock_response)
-        mock_http_client_instance.aclose = AsyncMock()
-
-        with patch("session_buddy.sync.httpx.AsyncClient") as mock_client_class:
-            # Make the context manager return our mock client
-            instance = mock_client_class.return_value
-            instance.__aenter__ = AsyncMock(return_value=mock_http_client_instance)
-            instance.__aexit__ = AsyncMock(return_value=None)
-            instance.post = mock_http_client_instance.post
-            instance.aclose = mock_http_client_instance.aclose
-
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             memory = {"id": "mem_1", "content": "Test"}
             result = await sync._store_in_akosha(
                 memory=memory,
@@ -998,43 +988,103 @@ class TestAkoshaSyncStoreInAkosha:
             )
 
         assert result["status"] == "stored"
+        assert result["memory_id"] == "mem_1"
+        mock_call.assert_awaited_once()
+        args = mock_call.await_args.args
+        assert args[0] == "http://localhost:8682/mcp"
+        assert "/store_memory" not in args[0]
+        assert args[1] == "akosha_store_memory"
+        arguments = args[2]
+        assert arguments["memory_id"] == "mem_1"
+        assert arguments["text"] == "Test"
+        assert arguments["embedding"] == [0.1, 0.2, 0.3]
+        assert arguments["metadata"]["source"] == "http://example.com"
+        assert arguments["metadata"]["original_id"] == "mem_1"
+        assert arguments["metadata"]["created_at"]
+        assert mock_call.await_args.kwargs["timeout"] == 30.0
 
     @pytest.mark.asyncio
-    async def test_store_in_akosha_http_error(
-        self, mock_embedding_service: MagicMock
+    async def test_store_in_akosha_uses_akosha_url_override(
+        self, mock_embedding_service: MagicMock, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Test handling of HTTP errors during storage."""
+        monkeypatch.setenv("AKOSHA_URL", "http://akosha.test:9999")
         sync = AkoshaSync(embedding_service=mock_embedding_service)
-
-        # Mock error response
-        mock_response = MagicMock()
-        mock_response.status_code = 500
-        mock_response.raise_for_status = AsyncMock(
-            side_effect=httpx.HTTPStatusError(
-                "Server Error", request=MagicMock(), response=MagicMock()
-            )
+        mock_call = AsyncMock(
+            return_value={"status": "stored", "memory_id": "mem_1"}
         )
 
-        mock_http_client_instance = MagicMock()
-        mock_http_client_instance.post = AsyncMock(return_value=mock_response)
-        mock_http_client_instance.aclose = AsyncMock()
-
-        with patch("session_buddy.sync.httpx.AsyncClient") as mock_client_class:
-            instance = mock_client_class.return_value
-            instance.__aenter__ = AsyncMock(return_value=mock_http_client_instance)
-            instance.__aexit__ = AsyncMock(return_value=None)
-            instance.post = mock_http_client_instance.post
-            instance.aclose = mock_http_client_instance.aclose
-
-            memory = {"id": "mem_1", "content": "Test"}
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             result = await sync._store_in_akosha(
-                memory=memory,
+                memory={"id": "mem_1", "content": "Test"},
+                text="Test",
+                embedding=[0.1, 0.2, 0.3],
+                source="http://example.com",
+            )
+
+        assert result["status"] == "stored"
+        assert mock_call.await_args.args[0] == "http://akosha.test:9999/mcp"
+
+    @pytest.mark.asyncio
+    async def test_store_in_akosha_transport_error(
+        self, mock_embedding_service: MagicMock
+    ) -> None:
+        """Test handling of transport errors during storage."""
+        sync = AkoshaSync(embedding_service=mock_embedding_service)
+        mock_call = AsyncMock(
+            side_effect=MCPClientError("MCP server returned HTTP 500")
+        )
+
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
+            result = await sync._store_in_akosha(
+                memory={"id": "mem_1", "content": "Test"},
                 text="Test",
                 embedding=[0.1, 0.2, 0.3],
                 source="http://example.com",
             )
 
         assert result["status"] == "failed"
+        assert "500" in result["error"]
+
+    @pytest.mark.asyncio
+    async def test_store_in_akosha_tool_failure_is_reported(
+        self, mock_embedding_service: MagicMock
+    ) -> None:
+        sync = AkoshaSync(embedding_service=mock_embedding_service)
+        mock_call = AsyncMock(
+            return_value={
+                "status": "failed",
+                "error": "Invalid embedding dimension",
+            }
+        )
+
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
+            result = await sync._store_in_akosha(
+                memory={"id": "mem_1", "content": "Test"},
+                text="Test",
+                embedding=[0.1, 0.2, 0.3],
+                source="http://example.com",
+            )
+
+        assert result["status"] == "failed"
+        assert "embedding dimension" in result["error"]
+
+    @pytest.mark.asyncio
+    async def test_store_in_akosha_jsonrpc_error_is_reported(
+        self, mock_embedding_service: MagicMock
+    ) -> None:
+        sync = AkoshaSync(embedding_service=mock_embedding_service)
+        mock_call = AsyncMock(side_effect=MCPError(-32601, "Unknown tool"))
+
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
+            result = await sync._store_in_akosha(
+                memory={"id": "mem_1", "content": "Test"},
+                text="Test",
+                embedding=[0.1, 0.2, 0.3],
+                source="http://example.com",
+            )
+
+        assert result["status"] == "failed"
+        assert "Unknown tool" in result["error"]
 
     @pytest.mark.asyncio
     async def test_store_in_akosha_converts_embedding_to_list(
@@ -1044,33 +1094,22 @@ class TestAkoshaSyncStoreInAkosha:
         import numpy as np
 
         sync = AkoshaSync(embedding_service=mock_embedding_service)
+        mock_call = AsyncMock(
+            return_value={"status": "stored", "memory_id": "mem_1"}
+        )
 
-        mock_response = MagicMock()
-        mock_response.raise_for_status = AsyncMock()
-
-        mock_http_client_instance = MagicMock()
-        mock_http_client_instance.post = AsyncMock(return_value=mock_response)
-        mock_http_client_instance.aclose = AsyncMock()
-
-        with patch("session_buddy.sync.httpx.AsyncClient") as mock_client_class:
-            instance = mock_client_class.return_value
-            instance.__aenter__ = AsyncMock(return_value=mock_http_client_instance)
-            instance.__aexit__ = AsyncMock(return_value=None)
-            instance.post = mock_http_client_instance.post
-            instance.aclose = mock_http_client_instance.aclose
-
-            memory = {"id": "mem_1", "content": "Test"}
+        with patch("session_buddy.sync.call_akosha_mcp_tool", mock_call):
             await sync._store_in_akosha(
-                memory=memory,
+                memory={"id": "mem_1", "content": "Test"},
                 text="Test",
                 embedding=np.array([0.1, 0.2, 0.3]),
                 source="http://example.com",
             )
 
-            call_args = mock_http_client_instance.post.call_args
-            memory_data = call_args.kwargs["json"]
-            # Verify embedding was converted to list
-            assert isinstance(memory_data["embedding"], list)
+        arguments = mock_call.await_args.args[2]
+        embedding = arguments["embedding"]
+        assert isinstance(embedding, list)
+        assert embedding == [0.1, 0.2, 0.3]
 
 
 class TestAkoshaSyncStoreMemory:

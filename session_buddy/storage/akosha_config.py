@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 import platform
 import re
+import socket
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
@@ -272,12 +273,13 @@ class AkoshaSyncConfig:
             1. ``system_id`` (explicit config value)
             2. ``SESSION_BUDDY_CLOUD_SYNC__SYSTEM_ID`` environment variable
             3. ``HOSTNAME`` environment variable
-            4. ``platform.node()`` — the kernel hostname. Unlike
+            4. ``socket.gethostname()`` — the kernel hostname. Unlike
                ``HOSTNAME`` this is available under launchd, where the
                environment is not populated, so uploads no longer land
                under ``systems/unknown-system/``.
-            5. ``COMPUTERNAME`` environment variable (Windows)
-            6. ``"unknown-system"``
+            5. ``platform.node()`` — platform fallback for the kernel hostname
+            6. ``COMPUTERNAME`` environment variable (Windows)
+            7. ``"unknown-system"``
 
         Returns:
             System identifier string
@@ -298,8 +300,15 @@ class AkoshaSyncConfig:
         if hostname:
             return hostname
 
-        # ``platform.node()`` reads the kernel hostname (uname) directly,
-        # so it works under launchd where ``HOSTNAME`` is not exported.
+        # ``socket.gethostname()`` reads the kernel hostname, so it works
+        # under launchd where ``HOSTNAME`` is not exported.
+        try:
+            socket_hostname = socket.gethostname().strip()
+        except OSError:
+            socket_hostname = ""
+        if socket_hostname:
+            return socket_hostname
+
         node = platform.node().strip()
         if node:
             return node
