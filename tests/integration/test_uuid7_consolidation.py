@@ -186,6 +186,11 @@ def _fast_insert(
 # the FK columns declared against ``conversations_v2`` (001's step F
 # recreates them against the renamed canonical).
 
+# Historical fixture: ``FLOAT[384]`` mirrors the frozen migration SQL in
+# ``session_buddy/migrations/2026_10_11_uuid7_consolidation/`` (for example
+# ``001_consolidate_conversations.sql``), not the live embedding width. Do not
+# re-pin these DDLs to ``DEFAULT_EMBEDDING_DIM`` -- the seeded embeddings are
+# NULL and the frozen migration recreates 384-wide columns.
 CONVERSATIONS_V2_DDL = """
 CREATE TABLE conversations_v2 (
     id TEXT PRIMARY KEY,
@@ -438,6 +443,8 @@ def _seed_vestigial_state(conn: duckdb.DuckDBPyConnection) -> None:
 # 003 absorbs. Their schemas follow schema_v2.py:80-120 and the
 # default_reflections shape documented in docs/features/INSIGHTS_CAPTURE.md.
 
+# Reflection DDL mirrors the same frozen 384-wide migration schema (see the
+# note above CONVERSATIONS_V2_DDL); the seeded embeddings are NULL.
 REFLECTIONS_V2_DDL = """
 CREATE TABLE reflections_v2 (
     id TEXT PRIMARY KEY,

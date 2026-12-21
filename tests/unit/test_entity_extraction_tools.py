@@ -10,6 +10,7 @@ from session_buddy.mcp.tools.advanced.entity_extraction_tools import (
     extract_and_store_memory,
     register_extraction_tools,
 )
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 
 # ---------------------------------------------------------------------------
@@ -157,7 +158,7 @@ class TestExtractAndStoreMemory:
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
-                            return_value=[0.1] * 1536
+                            return_value=[0.1] * DEFAULT_EMBEDDING_DIM
                         )
                         MockDB.return_value.__aenter__ = AsyncMock(
                             return_value=mock_instance
@@ -305,7 +306,7 @@ class TestExtractAndStoreMemory:
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
-                            return_value=[0.1] * 1536
+                            return_value=[0.1] * DEFAULT_EMBEDDING_DIM
                         )
                         MockDB.return_value.__aenter__ = AsyncMock(
                             return_value=mock_instance
@@ -350,7 +351,7 @@ class TestExtractAndStoreMemory:
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
-                            return_value=[0.1] * 1536
+                            return_value=[0.1] * DEFAULT_EMBEDDING_DIM
                         )
                         MockDB.return_value.__aenter__ = AsyncMock(
                             return_value=mock_instance

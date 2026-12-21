@@ -65,7 +65,7 @@ def pack_embedding(embedding: list[float] | np.ndarray) -> bytes:
         >>> embedding = [0.1, -0.2, 0.3, ...]  # EMBEDDING_DIM dimensions
         >>> packed = pack_embedding(embedding)
         >>> len(packed)
-        16384
+        4096
     """
     if isinstance(embedding, list):
         embedding = np.array(embedding, dtype=np.float32)
@@ -93,7 +93,7 @@ def unpack_embedding(blob: bytes) -> np.ndarray:
         >>> blob = bytes_from_db
         >>> embedding = unpack_embedding(blob)
         >>> embedding.shape
-        (768,)
+        (1024,)
     """
     if len(blob) != EMBEDDING_BYTES:
         raise ValueError(f"Expected {EMBEDDING_BYTES} bytes, got {len(blob)}")
@@ -232,7 +232,7 @@ class SkillsEmbeddingService:
             >>> service.initialize()
             >>> embedding = service.generate_embedding("fix race condition")
             >>> embedding.shape
-            (768,)
+            (1024,)
         """
         if not self._initialized and not self.initialize():
             return None

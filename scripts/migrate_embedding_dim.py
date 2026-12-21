@@ -4,8 +4,8 @@
 The DuckDB embedding columns are fixed-size ARRAY columns (``FLOAT[N]``),
 and DuckDB cannot change an ARRAY's width in place:
 
-    ALTER TABLE t ALTER COLUMN embedding TYPE FLOAT[768]
-      -> Conversion Error: Cannot cast array of size 4096 to array of size 768
+    ALTER TABLE t ALTER COLUMN embedding TYPE FLOAT[1024]
+      -> Conversion Error: Cannot cast array of size 4096 to array of size 1024
 
 It cannot be widened by dropping and re-adding the column either, because
 a column cannot be dropped while an index covers a later column, and a
@@ -21,16 +21,36 @@ comes back exactly as it was.
 What changes:
 
 * Every ``FLOAT[old]`` column becomes ``FLOAT[new]``.
-* The vectors in those columns are **dropped**. They were produced by the
-  old provider in the old vector space and carry no meaning in the new
-  one; they are re-embedded from the row's text by ``--re-embed``.
+* DuckDB ``BLOB`` embedding columns (if any) have their old packed
+  vectors cleared and, with ``--re-embed``, re-packed at the new width.
+* The vectors in the ``FLOAT[N]`` columns are **dropped**. They were
+  produced by the old provider in the old vector space and carry no
+  meaning in the new one; they are re-embedded from the row's text by
+  ``--re-embed``.
+* With ``--skills-db``, the SQLite skills store's BLOB embeddings
+  (``skill_invocation.embedding`` and ``skill_clusters.centroid_embedding``)
+  are migrated too: stale-width blobs are cleared to NULL and, with
+  ``--re-embed``, re-embedded from ``user_query`` (and cluster centroids
+  recomputed from member embeddings) and re-packed at ``new_width * 4``
+  bytes. NULL invocation rows with a non-empty ``user_query`` are backfilled
+  by ``--re-embed``, and a row-level failure aborts without replacing the
+  database. That keeps ``unpack_embedding`` from raising on a wrong-width
+  blob after the code moves to the new width. DuckDB
+  ``centroid_embedding`` BLOB columns are rejected rather than silently
+  cleared, because they cannot be safely re-packed from the DuckDB file.
+
+``--re-embed`` probes the embedding provider before changing anything: if
+no provider returns a vector of the target width, the script stops with an
+error and leaves every database untouched.
 
 Usage::
 
     # Stop the server first -- DuckDB is single-writer and the file must
     # not be held open.
     python scripts/migrate_embedding_dim.py --dry-run
-    python scripts/migrate_embedding_dim.py --re-embed
+    python scripts/migrate_embedding_dim.py --to-dim 1024 --replace --re-embed
+    python scripts/migrate_embedding_dim.py --to-dim 1024 --replace --re-embed \
+        --skills-db .session-buddy/skills.db
 
 The original file is copied to ``<path>.pre-migration.bak`` before the
 new one is put in place.
@@ -42,11 +62,13 @@ import argparse
 import asyncio
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
 
 import duckdb
+import numpy as np
 
 # Add project root to path
 project_root = Path(__file__).parent.parent
@@ -57,6 +79,23 @@ from session_buddy.paths import data_dir
 
 #: A fixed-size ARRAY column in the exported schema.
 _VECTOR_TYPE = re.compile(r"FLOAT\[(?P<width>\d+)\]")
+
+#: BLOB-backed embedding columns, keyed by the SQLite table that holds them.
+#: The skills metrics store stores packed float32 vectors as BLOBs;
+#: ``unpack_embedding`` checks the byte length against ``width * 4`` (4096
+#: bytes at width 1024).
+_BLOB_EMBEDDING_COLUMNS: dict[str, tuple[str, ...]] = {
+    "skill_invocation": ("embedding",),
+    "skill_clusters": ("centroid_embedding",),
+}
+
+#: Column names used when discovering BLOB-backed embeddings in DuckDB.
+_DUCKDB_BLOB_EMBEDDING_COLUMNS = ("embedding", "centroid_embedding")
+
+#: Text column used to re-embed a SQLite table's BLOB embeddings.
+_BLOB_TEXT_COLUMNS: dict[str, str] = {
+    "skill_invocation": "user_query",
+}
 
 
 def _quote_identifier(value: str) -> str:
@@ -118,6 +157,628 @@ def _vector_columns(
             (str(column_name), int(match.group(1)))
         )
     return columns
+
+
+def _duckdb_blob_columns(conn: duckdb.DuckDBPyConnection) -> dict[str, list[str]]:
+    """Map each DuckDB table to its BLOB-backed embedding columns.
+
+    Args:
+        conn: A connection to the database.
+
+    Returns:
+        ``{table_name: [column_name, ...]}``.
+    """
+    rows = conn.execute(
+        "SELECT table_name, column_name FROM duckdb_columns() "
+        "WHERE database_name = current_database() AND schema_name = 'main' "
+        "AND data_type = 'BLOB' "
+        "AND column_name IN (?, ?) "
+        "ORDER BY table_name, column_index",
+        list(_DUCKDB_BLOB_EMBEDDING_COLUMNS),
+    ).fetchall()
+    columns: dict[str, list[str]] = {}
+    for table_name, column_name in rows:
+        columns.setdefault(str(table_name), []).append(str(column_name))
+    return columns
+
+
+def _duckdb_blob_lengths(
+    conn: duckdb.DuckDBPyConnection,
+    blob_columns: dict[str, list[str]],
+) -> dict[tuple[str, str], list[tuple[int, int]]]:
+    """Return the distinct byte lengths of each DuckDB BLOB embedding column.
+
+    Args:
+        conn: A connection to the database.
+        blob_columns: BLOB embedding columns, per table.
+
+    Returns:
+        ``{(table, column): [(byte_length, row_count), ...]}``.
+    """
+    lengths: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for table, columns in blob_columns.items():
+        for column in columns:
+            rows = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                f"SELECT octet_length({_quote_identifier(column)}), count(*) "
+                f"FROM {_quote_identifier(table)} "
+                f"WHERE {_quote_identifier(column)} IS NOT NULL "
+                "GROUP BY 1 ORDER BY 1"
+            ).fetchall()
+            lengths[(table, column)] = [
+                (int(length), int(count)) for length, count in rows
+            ]
+    return lengths
+
+
+def _pack_vector(vector: list[float], width: int) -> bytes:
+    """Pack a float vector as float32 bytes at ``width``.
+
+    Args:
+        vector: The vector to pack.
+        width: Expected number of dimensions.
+
+    Returns:
+        The packed bytes (``width * 4`` bytes).
+
+    Raises:
+        ValueError: If the vector's width differs from ``width``.
+    """
+    array = np.asarray(vector, dtype=np.float32)
+    if array.shape != (width,):
+        raise ValueError(f"Expected a {width}-dim vector, got shape {array.shape}")
+    return array.tobytes()
+
+
+def _sqlite_blob_columns(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Map each SQLite table to its BLOB-backed embedding columns.
+
+    Args:
+        conn: A connection to the SQLite skills database.
+
+    Returns:
+        ``{table_name: [column_name, ...]}``.
+    """
+    columns: dict[str, list[str]] = {}
+    for table, candidates in _BLOB_EMBEDDING_COLUMNS.items():
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            [table],
+        ).fetchone()
+        if exists is None:
+            continue
+        present = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({_quote_literal(table)})"
+            ).fetchall()
+        }
+        found = [name for name in candidates if name in present]
+        if found:
+            columns[table] = found
+    return columns
+
+
+def _sqlite_blob_lengths(
+    conn: sqlite3.Connection,
+    blob_columns: dict[str, list[str]],
+) -> dict[tuple[str, str], list[tuple[int, int]]]:
+    """Return the distinct byte lengths of each SQLite BLOB embedding.
+
+    Args:
+        conn: A connection to the SQLite skills database.
+        blob_columns: BLOB embedding columns, per table.
+
+    Returns:
+        ``{(table, column): [(byte_length, row_count), ...]}``.
+    """
+    lengths: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for table, columns in blob_columns.items():
+        for column in columns:
+            rows = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                f"SELECT length({_quote_identifier(column)}), count(*) "
+                f"FROM {_quote_identifier(table)} "
+                f"WHERE {_quote_identifier(column)} IS NOT NULL "
+                "GROUP BY 1 ORDER BY 1"
+            ).fetchall()
+            lengths[(table, column)] = [
+                (int(length), int(count)) for length, count in rows
+            ]
+    return lengths
+
+
+def _count_reembeddable_null_invocations(
+    conn: sqlite3.Connection,
+    blob_columns: dict[str, list[str]],
+) -> int:
+    """Count NULL invocation embeddings with a non-empty ``user_query``.
+
+    Args:
+        conn: A connection to the SQLite skills database.
+        blob_columns: BLOB embedding columns, per table.
+
+    Returns:
+        The number of rows ``--re-embed`` can backfill.
+    """
+    if "embedding" not in blob_columns.get("skill_invocation", []):
+        return 0
+    text_column = _BLOB_TEXT_COLUMNS["skill_invocation"]
+    row = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+        "SELECT count(*) FROM skill_invocation "
+        "WHERE embedding IS NULL "
+        f"AND {_quote_identifier(text_column)} IS NOT NULL "
+        f"AND trim({_quote_identifier(text_column)}) <> ''"
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _inspect_sqlite_blobs(
+    db_path: Path,
+    *,
+    reembed: bool = False,
+) -> tuple[
+    dict[str, list[str]],
+    dict[tuple[str, str], list[tuple[int, int]]],
+    int,
+]:
+    """Read BLOB columns, byte lengths, and re-embeddable NULL rows.
+
+    Args:
+        db_path: The SQLite skills database.
+        reembed: Whether ``--re-embed`` will backfill NULL rows.
+
+    Returns:
+        ``(blob_columns, blob_lengths, null_backfill_count)``.
+    """
+    conn = sqlite3.connect(str(db_path))
+    try:
+        columns = _sqlite_blob_columns(conn)
+        lengths = _sqlite_blob_lengths(conn, columns) if columns else {}
+        null_count = (
+            _count_reembeddable_null_invocations(conn, columns)
+            if reembed and columns
+            else 0
+        )
+    finally:
+        conn.close()
+    return columns, lengths, null_count
+
+
+def _stale_blob_counts(
+    blob_columns: dict[str, list[str]],
+    blob_lengths: dict[tuple[str, str], list[tuple[int, int]]],
+    expected_bytes: int,
+) -> dict[tuple[str, str], int]:
+    """Count non-null blobs whose byte length is not ``expected_bytes``.
+
+    Args:
+        blob_columns: BLOB embedding columns, per table.
+        blob_lengths: Observed byte lengths, per column.
+        expected_bytes: The required packed byte length.
+
+    Returns:
+        ``{(table, column): stale_row_count}``.
+    """
+    return {
+        (table, column): sum(
+            count
+            for length, count in blob_lengths.get((table, column), [])
+            if length != expected_bytes
+        )
+        for table, columns in blob_columns.items()
+        for column in columns
+    }
+
+
+def _print_blob_report(
+    label: str,
+    blob_columns: dict[str, list[str]],
+    blob_lengths: dict[tuple[str, str], list[tuple[int, int]]],
+    new_width: int,
+    reembed: bool,
+) -> None:
+    """Print what the BLOB migration will do to each embedding column."""
+    expected_bytes = new_width * 4
+    print(f"{label} (expected {expected_bytes} bytes):")
+    for table, columns in sorted(blob_columns.items()):
+        for column in columns:
+            entries = blob_lengths.get((table, column), [])
+            observed = (
+                ", ".join(f"{length} bytes x{count}" for length, count in entries)
+                or "no non-null rows"
+            )
+            stale = sum(count for length, count in entries if length != expected_bytes)
+            action = "re-embed" if reembed else "clear to NULL"
+            print(f"  {table}.{column}: {observed}; {stale} stale -> {action}")
+
+
+async def _probe_provider(width: int) -> bool:
+    """Ask the embedding provider for a vector at ``width``.
+
+    Args:
+        width: The required vector width.
+
+    Returns:
+        ``True`` when a provider returns a ``width``-wide vector.
+    """
+    from session_buddy.reflection.embeddings import generate_embedding
+
+    try:
+        vector = await generate_embedding("embedding-migration-probe", width)
+    except Exception:
+        return False
+    return vector is not None and len(vector) == width
+
+
+def _require_provider(width: int) -> bool:
+    """Verify a provider is reachable before any ``--re-embed`` work.
+
+    Args:
+        width: The required vector width.
+
+    Returns:
+        ``True`` when a provider answers at ``width``.
+    """
+    try:
+        available = asyncio.run(_probe_provider(width))
+    except RuntimeError:
+        available = False
+    if not available:
+        print(
+            f"ERROR: --re-embed requested but no embedding provider returned "
+            f"a {width}-wide vector; nothing was changed."
+        )
+        return False
+    return True
+
+
+def _copy_sqlite_database(source_path: Path, destination_path: Path) -> None:
+    """Copy a SQLite database consistently, including any WAL contents."""
+    source = sqlite3.connect(str(source_path))
+    try:
+        destination = sqlite3.connect(str(destination_path))
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+    finally:
+        source.close()
+
+
+def _clear_stale_blobs(
+    conn: sqlite3.Connection,
+    blob_columns: dict[str, list[str]],
+    expected_bytes: int,
+) -> int:
+    """Set every wrong-width BLOB embedding to NULL.
+
+    Args:
+        conn: A connection to the working SQLite database.
+        blob_columns: BLOB embedding columns, per table.
+        expected_bytes: The required packed byte length.
+
+    Returns:
+        The number of rows whose embedding was cleared.
+    """
+    cleared = 0
+    for table, columns in blob_columns.items():
+        for column in columns:
+            cursor = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                f"UPDATE {_quote_identifier(table)} "
+                f"SET {_quote_identifier(column)} = NULL "
+                f"WHERE {_quote_identifier(column)} IS NOT NULL "
+                f"AND length({_quote_identifier(column)}) <> ?",
+                [expected_bytes],
+            )
+            cleared += max(cursor.rowcount, 0)
+    return cleared
+
+
+def _repack_cluster_centroids(
+    conn: sqlite3.Connection,
+    expected_bytes: int,
+) -> int:
+    """Recompute NULL cluster centroids from member invocation embeddings.
+
+    Args:
+        conn: A connection to the working SQLite database.
+        expected_bytes: The required packed byte length.
+
+    Returns:
+        The number of cluster centroids written.
+    """
+    rows = conn.execute(
+        "SELECT cluster_id FROM skill_clusters WHERE centroid_embedding IS NULL"
+    ).fetchall()
+    updated = 0
+    for (cluster_id,) in rows:
+        members = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+            "SELECT inv.embedding FROM skill_invocation inv "
+            "JOIN skill_cluster_membership m ON m.skill_name = inv.skill_name "
+            "WHERE m.cluster_id = ? AND inv.embedding IS NOT NULL",
+            [cluster_id],
+        ).fetchall()
+        vectors = [
+            np.frombuffer(blob, dtype=np.float32)
+            for (blob,) in members
+            if blob is not None and len(blob) == expected_bytes
+        ]
+        if not vectors:
+            continue
+        centroid = np.mean(np.stack(vectors), axis=0).astype(np.float32)
+        conn.execute(
+            "UPDATE skill_clusters SET centroid_embedding = ? WHERE cluster_id = ?",
+            [centroid.tobytes(), cluster_id],
+        )
+        updated += 1
+    return updated
+
+
+async def _reembed_sqlite_blobs(
+    conn: sqlite3.Connection,
+    blob_columns: dict[str, list[str]],
+    new_width: int,
+) -> tuple[int, list[int]]:
+    """Re-embed and re-pack the SQLite skills store's BLOB embeddings.
+
+    Args:
+        conn: A connection to the working SQLite database.
+        blob_columns: BLOB embedding columns, per table.
+        new_width: The target vector width.
+
+    Returns:
+        ``(updated, failed_row_ids)``.
+    """
+    from session_buddy.reflection.embeddings import generate_embedding
+
+    expected_bytes = new_width * 4
+    updated = 0
+    failed: list[int] = []
+    if "embedding" in blob_columns.get("skill_invocation", []):
+        text_column = _BLOB_TEXT_COLUMNS["skill_invocation"]
+        rows = conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+            f"SELECT id, {_quote_identifier(text_column)} "
+            "FROM skill_invocation "
+            "WHERE embedding IS NULL "
+            f"AND {_quote_identifier(text_column)} IS NOT NULL "
+            f"AND trim({_quote_identifier(text_column)}) <> ''"
+        ).fetchall()
+        for row_id, text in rows:
+            vector = await generate_embedding(str(text), new_width)
+            if vector is None or len(vector) != new_width:
+                failed.append(int(row_id))
+                continue
+            conn.execute(
+                "UPDATE skill_invocation SET embedding = ? WHERE id = ?",
+                [_pack_vector(vector, new_width), row_id],
+            )
+            updated += 1
+    if "centroid_embedding" in blob_columns.get("skill_clusters", []):
+        updated += _repack_cluster_centroids(conn, expected_bytes)
+    return updated, failed
+
+
+def _verify_sqlite_blobs(
+    db_path: Path,
+    new_width: int,
+    expected_counts: dict[str, int],
+    *,
+    require_invocation_embeddings: bool = False,
+) -> bool:
+    """Verify the rebuilt SQLite BLOB database before it is put in place.
+
+    Args:
+        db_path: The working SQLite database.
+        new_width: The target vector width.
+        expected_counts: Row counts that must be preserved, per table.
+        require_invocation_embeddings: Require a target-width blob on every
+            invocation carrying a non-empty ``user_query``.
+
+    Returns:
+        ``True`` when the database passes verification.
+    """
+    conn = sqlite3.connect(str(db_path))
+    try:
+        blob_columns = _sqlite_blob_columns(conn)
+        lengths = _sqlite_blob_lengths(conn, blob_columns)
+        expected_bytes = new_width * 4
+        bad = [
+            (table, column, length)
+            for (table, column), entries in lengths.items()
+            for length, _ in entries
+            if length != expected_bytes
+        ]
+        if bad:
+            print(f"ERROR: verification failed -- wrong BLOB lengths: {bad}")
+            return False
+        if require_invocation_embeddings and "embedding" in blob_columns.get(
+            "skill_invocation", []
+        ):
+            text_column = _BLOB_TEXT_COLUMNS["skill_invocation"]
+            missing = [
+                int(row[0])
+                for row in conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                    "SELECT id FROM skill_invocation "
+                    "WHERE embedding IS NULL "
+                    f"AND {_quote_identifier(text_column)} IS NOT NULL "
+                    f"AND trim({_quote_identifier(text_column)}) <> ''"
+                ).fetchall()
+            ]
+            if missing:
+                print(
+                    f"ERROR: verification failed -- rows missing embeddings: {missing}"
+                )
+                return False
+        for table, count in expected_counts.items():
+            actual = int(
+                conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                    f"SELECT count(*) FROM {_quote_identifier(table)}"
+                ).fetchone()[0]
+            )
+            if actual != count:
+                print(
+                    f"ERROR: verification failed -- {table} has {actual} rows, "
+                    f"expected {count}"
+                )
+                return False
+        return True
+    finally:
+        conn.close()
+
+
+def _migrate_blob_database(
+    db_path: Path,
+    new_width: int,
+    *,
+    out_path: Path | None = None,
+    reembed: bool = False,
+    replace: bool = False,
+    dry_run: bool = False,
+    check_provider: bool = True,
+) -> int:
+    """Migrate a SQLite skills database's packed BLOB embeddings.
+
+    Args:
+        db_path: The SQLite database to migrate.
+        new_width: The target vector width.
+        out_path: Where to write the migrated copy when not replacing.
+        reembed: Re-embed and re-pack the stale blobs.
+        replace: Replace the input file (backs it up first).
+        dry_run: Report what would happen without changing anything.
+        check_provider: Probe the provider when ``reembed`` is set.
+
+    Returns:
+        A process exit code.
+    """
+    if not db_path.exists():
+        print(f"ERROR: {db_path} does not exist")
+        return 1
+    blob_columns, blob_lengths, null_count = _inspect_sqlite_blobs(
+        db_path, reembed=reembed
+    )
+    if not blob_columns:
+        print(f"No BLOB embedding columns found in {db_path}; nothing to migrate.")
+        return 0
+    expected_bytes = new_width * 4
+    stale = _stale_blob_counts(blob_columns, blob_lengths, expected_bytes)
+    if not any(stale.values()) and not (reembed and null_count):
+        print(
+            f"BLOB embeddings in {db_path} are already at width {new_width} "
+            f"({expected_bytes} bytes); nothing to migrate."
+        )
+        return 0
+    print(f"BLOB database : {db_path}")
+    _print_blob_report("BLOB columns", blob_columns, blob_lengths, new_width, reembed)
+    if reembed and null_count:
+        print(
+            f"Re-embed will backfill {null_count} NULL invocation embeddings "
+            "with a non-empty user_query."
+        )
+    if dry_run:
+        print("\nDry run -- nothing changed.")
+        return 0
+    if reembed and check_provider and not _require_provider(new_width):
+        return 1
+
+    work = Path(tempfile.mkdtemp(prefix="sb-blob-migrate-"))
+    working = work / ("working" + (db_path.suffix or ".db"))
+    _copy_sqlite_database(db_path, working)
+
+    source_conn = sqlite3.connect(str(db_path))
+    try:
+        expected_counts = {
+            table: int(
+                source_conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query
+                    f"SELECT count(*) FROM {_quote_identifier(table)}"
+                ).fetchone()[0]
+            )
+            for table in blob_columns
+        }
+    finally:
+        source_conn.close()
+
+    conn = sqlite3.connect(str(working))
+    try:
+        cleared = _clear_stale_blobs(conn, blob_columns, expected_bytes)
+        updated = 0
+        failed_ids: list[int] = []
+        if reembed:
+            updated, failed_ids = asyncio.run(
+                _reembed_sqlite_blobs(conn, blob_columns, new_width)
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    print(f"Cleared {cleared} stale BLOB embeddings.")
+    if reembed:
+        print(f"Re-embedded/repacked {updated} BLOB embeddings.")
+    if failed_ids:
+        print(
+            f"ERROR: {len(failed_ids)} skill_invocation rows could not be "
+            f"re-embedded (ids: {failed_ids}); the original database was not "
+            "changed."
+        )
+        print(f"Working copy kept at {working} for inspection.")
+        return 1
+
+    if not _verify_sqlite_blobs(
+        working,
+        new_width,
+        expected_counts,
+        require_invocation_embeddings=reembed,
+    ):
+        print(f"Working copy kept at {working} for inspection.")
+        return 1
+
+    backup = db_path.with_suffix(db_path.suffix + ".pre-migration.bak")
+    if replace:
+        _copy_sqlite_database(db_path, backup)
+        print(f"Backed up the original to {backup}")
+        _copy_sqlite_database(working, db_path)
+        print(f"Migrated {db_path} to {new_width}-dim BLOB embeddings.")
+    else:
+        destination = out_path or db_path.with_suffix(
+            db_path.suffix + f".migrated-{new_width}{db_path.suffix or '.db'}"
+        )
+        _copy_sqlite_database(working, destination)
+        print(f"Migrated copy written to {destination}.")
+        print(
+            "The original was not modified. Re-run with --replace to put it in place."
+        )
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
+def migrate_blob_database(
+    db_path: Path,
+    new_width: int,
+    *,
+    out_path: Path | None = None,
+    reembed: bool = False,
+    replace: bool = False,
+    dry_run: bool = False,
+) -> int:
+    """Migrate the BLOB-backed embeddings in a SQLite skills database.
+
+    Args:
+        db_path: The SQLite skills database to migrate.
+        new_width: The target vector width.
+        out_path: Where to write the migrated copy when not replacing.
+        reembed: Re-embed and re-pack the stale blobs.
+        replace: Replace the input file (backs it up first).
+        dry_run: Report what would happen without changing anything.
+
+    Returns:
+        A process exit code.
+    """
+    return _migrate_blob_database(
+        db_path,
+        new_width,
+        out_path=out_path,
+        reembed=reembed,
+        replace=replace,
+        dry_run=dry_run,
+        check_provider=True,
+    )
 
 
 def _rewrite_width(schema_sql: str, old_width: int, new_width: int) -> str:
@@ -195,16 +856,19 @@ def _copy_data(
     target: duckdb.DuckDBPyConnection,
     vector_columns: dict[str, list[tuple[str, int]]],
     source_alias: str = "src",
+    blob_columns: dict[str, list[str]] | None = None,
 ) -> dict[str, int]:
     """Copy every row from the attached source into the target, minus the vectors.
 
     The vector columns are omitted so they default to NULL -- the old
-    vectors belong to the old provider's space.
+    vectors belong to the old provider's space. BLOB embedding columns are
+    omitted for the same reason: their packed bytes are the old width.
 
     Args:
         target: The database being built, with the source attached.
         vector_columns: The vector columns to omit, per table.
         source_alias: The name the source database is attached under.
+        blob_columns: The BLOB embedding columns to omit, per table.
 
     Returns:
         ``{table_name: rows_copied}``.
@@ -233,6 +897,7 @@ def _copy_data(
             ).fetchall()
         ]
         omitted = {name for name, _ in vector_columns.get(table, [])}
+        omitted.update((blob_columns or {}).get(table, []))
         kept = [name for name in all_columns if name not in omitted]
         if not kept:
             copied[table] = 0
@@ -258,17 +923,24 @@ def _copy_data(
     return copied
 
 
-async def _reembed(target_path: Path, tables: dict[str, list[str]]) -> int:
+async def _reembed(
+    target_path: Path,
+    tables: dict[str, list[str]],
+    *,
+    width: int | None = None,
+) -> int:
     """Re-embed the rows of the given tables with the current provider.
 
     Args:
         target_path: The migrated database.
         tables: ``{table_name: [text_column, ...]}`` -- the first text
             column present in the table is used as the text to embed.
+        width: The target vector width. Defaults to the canonical width.
 
     Returns:
         The number of rows that received an embedding.
     """
+    target_width = DEFAULT_EMBEDDING_DIM if width is None else width
     from session_buddy.reflection.embeddings import generate_embedding
 
     conn = duckdb.connect(str(target_path))
@@ -297,6 +969,14 @@ async def _reembed(target_path: Path, tables: dict[str, list[str]]) -> int:
             ]
             if "embedding" not in columns:
                 continue
+            embedding_type = conn.execute(
+                "SELECT data_type FROM duckdb_columns() "
+                "WHERE database_name = current_database() "
+                "AND schema_name = 'main' "
+                "AND table_name = ? AND column_name = 'embedding'",
+                [table],
+            ).fetchone()
+            is_blob = bool(embedding_type and str(embedding_type[0]).upper() == "BLOB")
             text_column = next((c for c in text_columns if c in columns), None)
             if text_column is None:
                 continue
@@ -307,12 +987,13 @@ async def _reembed(target_path: Path, tables: dict[str, list[str]]) -> int:
                 f"{_quote_identifier(text_column)} IS NOT NULL"
             ).fetchall()
             for row_id, text in rows:
-                vector = await generate_embedding(str(text))
-                if vector is None:
+                vector = await generate_embedding(str(text), target_width)
+                if vector is None or len(vector) != target_width:
                     continue
+                value = _pack_vector(vector, target_width) if is_blob else vector
                 conn.execute(  # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
                     f"UPDATE {_quote_identifier(table)} SET embedding = ? WHERE id = ?",
-                    [vector, row_id],
+                    [value, row_id],
                 )
                 updated += 1
         conn.execute("CHECKPOINT")
@@ -363,6 +1044,8 @@ def _rebuild_database(
     vector_columns: dict[str, list[tuple[str, int]]],
     old_width: int,
     new_width: int,
+    *,
+    blob_columns: dict[str, list[str]] | None = None,
 ) -> dict[str, int]:
     """Rebuild the database at the new width.
 
@@ -378,6 +1061,7 @@ def _rebuild_database(
         vector_columns: The vector columns, per table.
         old_width: The width being replaced.
         new_width: The width to write.
+        blob_columns: The BLOB embedding columns to reset, per table.
 
     Returns:
         ``{table_name: rows_copied}``.
@@ -396,7 +1080,7 @@ def _rebuild_database(
 
         target.execute("ATTACH ? AS src (READ_ONLY)", [str(source_file)])
         try:
-            copied = _copy_data(target, vector_columns)
+            copied = _copy_data(target, vector_columns, blob_columns=blob_columns)
         finally:
             target.execute("DETACH src")
         print(f"Copied {sum(copied.values())} rows.")
@@ -437,6 +1121,18 @@ def _verify_migration(
         if bad:
             print(f"ERROR: verification failed -- wrong widths: {bad}")
             return None
+        blob_columns = _duckdb_blob_columns(verifier)
+        if blob_columns:
+            blob_lengths = _duckdb_blob_lengths(verifier, blob_columns)
+            bad_blobs = [
+                (table, column, length)
+                for (table, column), entries in blob_lengths.items()
+                for length, _ in entries
+                if length != new_width * 4
+            ]
+            if bad_blobs:
+                print(f"ERROR: verification failed -- wrong BLOB lengths: {bad_blobs}")
+                return None
         for table, count in copied.items():
             # query_table() takes the table name as a parameter, so the
             # name never has to be interpolated into the statement.
@@ -456,74 +1152,45 @@ def _verify_migration(
         verifier.close()
 
 
-def migrate(
+def _remove_duckdb_sidecars(db_path: Path) -> None:
+    """Remove stale WAL/tmp sidecars before replacing a DuckDB file."""
+    for suffix in (".wal", ".tmp"):
+        sidecar = Path(f"{db_path}{suffix}")
+        try:
+            if sidecar.is_dir():
+                shutil.rmtree(sidecar)
+            elif sidecar.exists():
+                sidecar.unlink()
+        except OSError as exc:
+            print(f"WARNING: could not remove stale sidecar {sidecar}: {exc}")
+
+
+def _migrate_duckdb_database(
     db_path: Path,
     new_width: int,
     *,
-    out_path: Path | None = None,
-    reembed: bool = False,
-    replace: bool = False,
-    dry_run: bool = False,
+    out_path: Path | None,
+    vector_columns: dict[str, list[tuple[str, int]]],
+    blob_columns: dict[str, list[str]],
+    old_width: int,
+    reembed: bool,
+    replace: bool,
 ) -> int:
-    """Migrate ``db_path`` to ``new_width``.
-
-    The migration is **non-destructive by default**: the rebuilt database
-    is written to ``out_path`` and the input is never modified. Passing
-    ``replace`` additionally copies the original to a ``.bak`` and puts
-    the rebuilt file in its place.
+    """Rebuild the DuckDB database at the new width and put it in place.
 
     Args:
-        db_path: The DuckDB file to migrate.
+        db_path: The DuckDB database being migrated.
         new_width: The target vector width.
-        out_path: Where to write the rebuilt database. Defaults to
-            ``<db_path>.migrated-<width>.duckdb``.
-        reembed: Whether to re-embed the rows after the migration.
+        out_path: Where to write the rebuilt database.
+        vector_columns: The FLOAT[N] columns, per table.
+        blob_columns: The BLOB embedding columns, per table.
+        old_width: The width being replaced.
+        reembed: Whether to re-embed the rows after the rebuild.
         replace: Whether to replace the input file with the rebuild.
-        dry_run: Report what would happen without changing anything.
 
     Returns:
         A process exit code.
     """
-    if not db_path.exists():
-        print(f"ERROR: {db_path} does not exist")
-        return 1
-
-    try:
-        conn = duckdb.connect(str(db_path))
-    except Exception as exc:
-        print(f"ERROR: could not open {db_path}: {exc}")
-        print("DuckDB is single-writer -- stop the session-buddy server first.")
-        return 1
-
-    try:
-        conn.execute("LOAD 'vss'")
-        conn.execute("SET hnsw_enable_experimental_persistence=true")
-        vector_columns = _vector_columns(conn)
-    finally:
-        conn.close()
-
-    widths = {w for cols in vector_columns.values() for _, w in cols}
-    if not widths:
-        print("No fixed-size ARRAY columns found; nothing to migrate.")
-        return 0
-    if widths == {new_width}:
-        print(f"Already at width {new_width}; nothing to migrate.")
-        return 0
-    old_width = min(widths)
-    if len(widths) > 1:
-        print(f"ERROR: the database has mixed vector widths {sorted(widths)}")
-        return 1
-
-    print(f"Database : {db_path}")
-    print(f"Width    : {old_width} -> {new_width}")
-    print("Columns  :")
-    for table, cols in sorted(vector_columns.items()):
-        for name, width in cols:
-            print(f"  {table}.{name}: FLOAT[{width}] -> FLOAT[{new_width}]")
-    if dry_run:
-        print("\nDry run -- nothing changed.")
-        return 0
-
     work = Path(tempfile.mkdtemp(prefix="sb-embed-migrate-"))
     source_file = work / "source.duckdb"
     new_file = work / "migrated.duckdb"
@@ -537,22 +1204,37 @@ def migrate(
         shutil.copy2(wal, Path(f"{source_file}.wal"))
 
     copied = _rebuild_database(
-        source_file, new_file, export_dir, vector_columns, old_width, new_width
+        source_file,
+        new_file,
+        export_dir,
+        vector_columns,
+        old_width,
+        new_width,
+        blob_columns=blob_columns,
     )
 
-    # Verify before the swap: the row counts and the widths must match.
+    # Verify before the swap: the row counts, widths and BLOB lengths must match.
     index_count = _verify_migration(new_file, copied, new_width)
     if index_count is None:
         return 1
     print(f"Verified: {sum(copied.values())} rows, {index_count} indexes.")
 
     backup = db_path.with_suffix(db_path.suffix + ".pre-migration.bak")
-    destination = out_path or db_path.with_suffix(
-        db_path.suffix + f".migrated-{new_width}.duckdb"
-    )
+    if out_path is not None:
+        destination = out_path
+    elif replace:
+        destination = db_path
+    else:
+        destination = db_path.with_suffix(
+            db_path.suffix + f".migrated-{new_width}.duckdb"
+        )
     if replace:
         shutil.copy2(db_path, backup)
+        if wal.exists():
+            shutil.copy2(wal, Path(f"{backup}.wal"))
         print(f"Backed up the original to {backup}")
+        if destination == db_path:
+            _remove_duckdb_sidecars(db_path)
         new_file.replace(destination)
         if destination == db_path:
             print(f"Migrated {db_path} to FLOAT[{new_width}].")
@@ -572,12 +1254,292 @@ def migrate(
         updated = asyncio.run(
             _reembed(
                 destination,
-                {"reflections_v2": ["content"], "conversations_v2": ["content"]},
+                {
+                    "reflections_v2": ["content"],
+                    "conversations_v2": ["content"],
+                    "skill_invocation": ["user_query"],
+                },
+                width=new_width,
             )
         )
         print(f"Re-embedded {updated} rows.")
 
     print(f"Working files left in {work} for inspection.")
+    return 0
+
+
+def _open_duckdb_state(
+    db_path: Path,
+) -> (
+    tuple[
+        dict[str, list[tuple[str, int]]],
+        dict[str, list[str]],
+        dict[tuple[str, str], list[tuple[int, int]]],
+    ]
+    | None
+):
+    """Open DuckDB and return its vector columns, BLOB columns and blob lengths.
+
+    Args:
+        db_path: The DuckDB database to inspect.
+
+    Returns:
+        ``(vector_columns, blob_columns, blob_lengths)``, or ``None`` when
+        the database cannot be opened.
+    """
+    try:
+        conn = duckdb.connect(str(db_path))
+    except Exception as exc:
+        print(f"ERROR: could not open {db_path}: {exc}")
+        print("DuckDB is single-writer -- stop the session-buddy server first.")
+        return None
+    try:
+        conn.execute("LOAD 'vss'")
+        conn.execute("SET hnsw_enable_experimental_persistence=true")
+        vector_columns = _vector_columns(conn)
+        blob_columns = _duckdb_blob_columns(conn)
+        blob_lengths = _duckdb_blob_lengths(conn, blob_columns) if blob_columns else {}
+    finally:
+        conn.close()
+    return vector_columns, blob_columns, blob_lengths
+
+
+def _skills_blob_state(
+    skills_db: Path | None,
+    expected_bytes: int,
+    reembed: bool,
+) -> tuple[
+    dict[str, list[str]],
+    dict[tuple[str, str], list[tuple[int, int]]],
+    bool,
+]:
+    """Inspect the optional SQLite skills store's BLOB embeddings.
+
+    Args:
+        skills_db: The optional SQLite skills database.
+        expected_bytes: The required packed byte length.
+        reembed: Whether ``--re-embed`` will backfill NULL rows.
+
+    Returns:
+        ``(columns, lengths, has_work)``.
+    """
+    if skills_db is None:
+        return {}, {}, False
+    columns, lengths, null_count = _inspect_sqlite_blobs(skills_db, reembed=reembed)
+    stale = _stale_blob_counts(columns, lengths, expected_bytes)
+    return columns, lengths, any(stale.values()) or null_count > 0
+
+
+def _non_null_duckdb_centroid_columns(
+    blob_columns: dict[str, list[str]],
+    blob_lengths: dict[tuple[str, str], list[tuple[int, int]]],
+) -> list[str]:
+    """Return DuckDB ``centroid_embedding`` BLOB columns holding values."""
+    return [
+        f"{table}.{column}"
+        for table, columns in blob_columns.items()
+        for column in columns
+        if column == "centroid_embedding" and blob_lengths.get((table, column))
+    ]
+
+
+def _print_nothing_to_migrate(
+    widths: set[int],
+    blob_columns: dict[str, list[str]],
+    new_width: int,
+    expected_bytes: int,
+    skills_db: Path | None,
+    skills_blob_columns: dict[str, list[str]],
+) -> None:
+    """Print why a run has nothing to migrate."""
+    if widths or blob_columns:
+        print(f"Already at width {new_width}; nothing to migrate.")
+    else:
+        print(
+            "No fixed-size ARRAY columns or BLOB embedding columns found; "
+            "nothing to migrate."
+        )
+    if skills_db is not None and skills_blob_columns:
+        print(
+            f"BLOB embeddings in {skills_db} are already at width "
+            f"{new_width} ({expected_bytes} bytes); nothing to migrate."
+        )
+
+
+def _print_migration_plan(
+    db_path: Path,
+    skills_db: Path | None,
+    new_width: int,
+    old_width: int,
+    vector_columns: dict[str, list[tuple[str, int]]],
+    blob_columns: dict[str, list[str]],
+    blob_lengths: dict[tuple[str, str], list[tuple[int, int]]],
+    duckdb_work: bool,
+    skills_blob_columns: dict[str, list[str]],
+    skills_blob_lengths: dict[tuple[str, str], list[tuple[int, int]]],
+    has_skills_blobs: bool,
+    reembed: bool,
+) -> None:
+    """Print the planned DuckDB and SQLite BLOB migrations."""
+    if duckdb_work:
+        print(f"Database : {db_path}")
+        print(f"Width    : {old_width} -> {new_width}")
+        print("Columns  :")
+        for table, cols in sorted(vector_columns.items()):
+            for name, width in cols:
+                print(f"  {table}.{name}: FLOAT[{width}] -> FLOAT[{new_width}]")
+        if blob_columns:
+            _print_blob_report(
+                "DuckDB BLOB embeddings",
+                blob_columns,
+                blob_lengths,
+                new_width,
+                reembed,
+            )
+    if has_skills_blobs:
+        print(f"BLOB database : {skills_db}")
+        _print_blob_report(
+            "BLOB columns",
+            skills_blob_columns,
+            skills_blob_lengths,
+            new_width,
+            reembed,
+        )
+
+
+def migrate(
+    db_path: Path,
+    new_width: int,
+    *,
+    out_path: Path | None = None,
+    reembed: bool = False,
+    replace: bool = False,
+    dry_run: bool = False,
+    skills_db: Path | None = None,
+) -> int:
+    """Migrate ``db_path`` to ``new_width``.
+
+    The migration is **non-destructive by default**: the rebuilt database
+    is written to ``out_path`` and the input is never modified. Passing
+    ``replace`` additionally copies the original to a ``.bak`` and puts
+    the rebuilt file in its place.
+
+    When ``skills_db`` is given, the SQLite skills store's packed BLOB
+    embeddings (``skill_invocation.embedding`` and
+    ``skill_clusters.centroid_embedding``) are migrated in the same run.
+    Stale-width blobs are cleared to NULL and, with ``reembed``,
+    re-embedded/re-packed at ``new_width``. If ``reembed`` is requested and
+    no provider returns a vector of ``new_width``, the script stops before
+    changing either database.
+
+    Args:
+        db_path: The DuckDB file to migrate.
+        new_width: The target vector width.
+        out_path: Where to write the rebuilt database. Defaults to
+            ``<db_path>.migrated-<width>.duckdb``.
+        reembed: Whether to re-embed the rows after the migration.
+        replace: Whether to replace the input file with the rebuild.
+        dry_run: Report what would happen without changing anything.
+        skills_db: Optional SQLite skills database whose BLOB embeddings
+            are migrated too.
+
+    Returns:
+        A process exit code.
+    """
+    if not db_path.exists():
+        print(f"ERROR: {db_path} does not exist")
+        return 1
+    if skills_db is not None and not skills_db.exists():
+        print(f"ERROR: {skills_db} does not exist")
+        return 1
+
+    state = _open_duckdb_state(db_path)
+    if state is None:
+        return 1
+    vector_columns, blob_columns, blob_lengths = state
+
+    widths = {w for cols in vector_columns.values() for _, w in cols}
+    if len(widths) > 1:
+        print(f"ERROR: the database has mixed vector widths {sorted(widths)}")
+        return 1
+
+    expected_bytes = new_width * 4
+    unsupported_centroids = _non_null_duckdb_centroid_columns(
+        blob_columns, blob_lengths
+    )
+    if unsupported_centroids:
+        print(
+            "ERROR: DuckDB centroid_embedding BLOB columns cannot be safely "
+            f"re-packed: {', '.join(unsupported_centroids)}. Migrate centroid "
+            "embeddings in the SQLite skills store with --skills-db instead; "
+            "nothing was changed."
+        )
+        return 1
+    duckdb_stale = _stale_blob_counts(blob_columns, blob_lengths, expected_bytes)
+    vector_needs_work = bool(widths) and widths != {new_width}
+    duckdb_work = vector_needs_work or any(duckdb_stale.values())
+    old_width = min(widths) if widths else new_width
+
+    skills_blob_columns, skills_blob_lengths, has_skills_blobs = _skills_blob_state(
+        skills_db, expected_bytes, reembed
+    )
+
+    if not duckdb_work and not has_skills_blobs:
+        _print_nothing_to_migrate(
+            widths,
+            blob_columns,
+            new_width,
+            expected_bytes,
+            skills_db,
+            skills_blob_columns,
+        )
+        return 0
+
+    _print_migration_plan(
+        db_path,
+        skills_db,
+        new_width,
+        old_width,
+        vector_columns,
+        blob_columns,
+        blob_lengths,
+        duckdb_work,
+        skills_blob_columns,
+        skills_blob_lengths,
+        has_skills_blobs,
+        reembed,
+    )
+
+    if dry_run:
+        print("\nDry run -- nothing changed.")
+        return 0
+
+    if reembed and not _require_provider(new_width):
+        return 1
+
+    if duckdb_work:
+        code = _migrate_duckdb_database(
+            db_path,
+            new_width,
+            out_path=out_path,
+            vector_columns=vector_columns,
+            blob_columns=blob_columns,
+            old_width=old_width,
+            reembed=reembed,
+            replace=replace,
+        )
+        if code != 0:
+            return code
+
+    if skills_db is not None and has_skills_blobs:
+        return _migrate_blob_database(
+            skills_db,
+            new_width,
+            reembed=reembed,
+            replace=replace,
+            dry_run=False,
+            check_provider=False,
+        )
     return 0
 
 
@@ -618,6 +1580,13 @@ def main() -> int:
         action="store_true",
         help="Report what would change without changing anything.",
     )
+    parser.add_argument(
+        "--skills-db",
+        type=Path,
+        default=None,
+        help="Also migrate the SQLite skills store's BLOB embeddings "
+        "(skill_invocation.embedding, skill_clusters.centroid_embedding).",
+    )
     args = parser.parse_args()
     return migrate(
         args.db,
@@ -626,6 +1595,7 @@ def main() -> int:
         reembed=args.re_embed,
         replace=args.replace,
         dry_run=args.dry_run,
+        skills_db=args.skills_db,
     )
 
 

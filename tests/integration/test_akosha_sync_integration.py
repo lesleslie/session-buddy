@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 from session_buddy.storage.akosha_config import AkoshaSyncConfig
 from session_buddy.storage.akosha_sync import HybridAkoshaSync
 from session_buddy.storage.cloud_sync import CloudSyncMethod
@@ -537,11 +538,11 @@ def _seed_conversations_v2(reflection_db: Path) -> None:
     conn = duckdb.connect(str(reflection_db))
     try:
         conn.execute(
-            """
+            f"""
             CREATE TABLE conversations_v2 (
                 id TEXT PRIMARY KEY,
                 content TEXT,
-                embedding FLOAT[384],
+                embedding FLOAT[{DEFAULT_EMBEDDING_DIM}],
                 category TEXT,
                 subcategory TEXT,
                 importance_score REAL,

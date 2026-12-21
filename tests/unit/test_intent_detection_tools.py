@@ -8,6 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+
 
 # =============================================================================
 # Test Fixtures
@@ -251,7 +253,7 @@ class TestIntentDetectorSemanticMatch:
         detector = IntentDetector()
         detector._load_default_patterns()
 
-        mock_embedding = [0.1] * 768
+        mock_embedding = [0.1] * DEFAULT_EMBEDDING_DIM
 
         with patch("session_buddy.reflection_tools.generate_embedding", new_callable=AsyncMock) as mock_embed:
             mock_embed.return_value = mock_embedding

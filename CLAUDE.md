@@ -243,7 +243,7 @@ reflection_tools.py - Compatibility wrapper
 
 **server.py** (~336 lines): Thin entrypoint that re-exports the FastMCP instance from `server_optimized.py` and runs `python -m session_buddy.server`. Bulk of the MCP wiring lives in `server_optimized.py`; profile-driven registrations live in `session_buddy/mcp/tools/profiles.py`.
 
-**reflection_tools.py**: DuckDB database with FLOAT[768] vector embeddings from the HTTP provider chain in `session_buddy/reflection/embeddings.py`, async architecture with executor threads, text search fallback
+**reflection_tools.py**: DuckDB database with FLOAT[1024] vector embeddings from the HTTP provider chain in `session_buddy/reflection/embeddings.py`, async architecture with executor threads, text search fallback
 
 **crackerjack_integration.py**: Real-time parsing of Crackerjack output, quality metrics aggregation, test result analysis, command history learning
 
@@ -285,7 +285,7 @@ async def generate_embedding(text: str) -> np.ndarray:
 
 # ❌ Avoid: Blocking the event loop
 async def bad_embedding(text: str) -> np.ndarray:
-    return onnx_session.run(None, {"input": text})  # Blocks!
+    return _sync_http_client.post(embeddings_url, json={"input": text})  # Blocks!
 ```
 
 #### 2. Graceful Degradation
@@ -298,7 +298,7 @@ async def bad_embedding(text: str) -> np.ndarray:
 
 - Embeddings come from the configured HTTP provider chain; the width is pinned by `session_buddy/memory/embedding_dim.py`
 - Local DuckDB storage in `~/.claude/`
-- Zero network dependencies for core features
+- Core session features stay local; semantic embeddings require the configured HTTP provider
 - Complete user data control
 
 #### 4. Selective Auto-Store (High Signal-to-Noise)
@@ -341,7 +341,7 @@ ORDER BY similarity DESC, timestamp DESC
 LIMIT 20;
 ```
 
-- FLOAT[768] vectors, cosine similarity, hybrid semantic + temporal ranking
+- FLOAT[1024] vectors, cosine similarity, hybrid semantic + temporal ranking
 
 ### Session Management Workflow
 
@@ -372,7 +372,7 @@ LIMIT 20;
 CREATE TABLE conversations (
     id TEXT PRIMARY KEY,
     content TEXT,
-    embedding FLOAT[768],  -- session_buddy.memory.embedding_dim.DEFAULT_EMBEDDING_DIM
+    embedding FLOAT[1024],  -- session_buddy.memory.embedding_dim.DEFAULT_EMBEDDING_DIM
     project TEXT,
     timestamp TIMESTAMP
 );
@@ -380,12 +380,12 @@ CREATE TABLE conversations (
 CREATE TABLE reflections (
     id TEXT PRIMARY KEY,
     content TEXT,
-    embedding FLOAT[768],
+    embedding FLOAT[1024],
     tags TEXT[]
 );
 ```
 
-**Vector Search**: HTTP embedding via the provider chain in `session_buddy/reflection/embeddings.py` (dedicated llama-embed server → OpenAI/Bifrost → Ollama → chat llama-server), admitting only a leg whose width equals `DEFAULT_EMBEDDING_DIM`; text search when no leg qualifies
+**Vector Search**: HTTP embedding via the direct OpenAI leg in `session_buddy/reflection/embeddings.py` (`text-embedding-3-large` shortened with `dimensions=1024` via `OPENAI_API_KEY`), admitting only a leg whose width equals `DEFAULT_EMBEDDING_DIM`; the local chat `llama_server` leg is skipped because its width differs, and there is no `llama_embed` server or Bifrost gateway in the chain. A startup gate that fails when no eligible provider is reachable is planned in the wave-2 `sb-embedding-gate-health` slice (wired into the server lifespan); until it lands, query-time fallback is text search when no leg qualifies.
 
 **Multi-Project**: `ProjectGroup`/`ProjectDependency` tables, cross-project search with dependency-aware ranking, typed relationships (continuation/reference/related)
 
@@ -471,7 +471,7 @@ storage:
 
 ## Available MCP Tools
 
-**Total: 226 MCP tools** across 32 tool groups when `SESSION_BUDDY_TOOL_PROFILE=full` (verified 2026-11-08, measured against the live surface via `session_buddy.server_optimized.build_live_server()`). The profile is applied by the launcher when the server starts; see [README.md](README.md#available-mcp-tools) for complete list.
+**Total: 227 MCP tools** across 32 tool groups when `SESSION_BUDDY_TOOL_PROFILE=full` (verified 2026-12-21, measured against the live surface via `session_buddy.server_optimized.build_live_server()`). The profile is applied by the launcher when the server starts; see [README.md](README.md#available-mcp-tools) for complete list.
 
 ### Tool Profile System
 

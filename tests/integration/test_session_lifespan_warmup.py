@@ -1,14 +1,16 @@
 """Regression test for the launchd-restart loop observed 2026-10-10.
 
-Session-Buddy's ``/health`` endpoint aggregates two data feeds via
+Session-Buddy's ``/health`` endpoint aggregates three data feeds via
 ``mcp_common.health.aggregator.aggregate_feed_states``:
 
 1. ``skills_signer`` — initialized by ``init_signer_feed_state()``
    inside ``session_lifecycle`` before the ``yield``.
 2. ``bodai_events`` — the ``BodaiEventsPublisher`` singleton at
    ``tasks_events._publisher``.
+3. ``embedding`` — initialized by ``init_embedding_feed_state()`` after
+   the pre-yield ``verify_provider_reachable()`` gate.
 
-When either feed reports ``ingester_running=False`` with
+When any feed reports ``ingester_running=False`` with
 ``cycles_total == 0``, the aggregator evaluates the
 ``FEED_NEVER_POPULATED + INGESTER_NOT_RUNNING`` branch and returns
 ``StatusValue.FAILED`` (see ``mcp-common/health/feed.py:213``). The

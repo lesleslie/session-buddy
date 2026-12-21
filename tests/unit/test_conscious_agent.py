@@ -5,6 +5,7 @@ import typing as t
 import duckdb
 import pytest
 from session_buddy.memory.conscious_agent import ConsciousAgent
+from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 
 @pytest.mark.asyncio
@@ -15,11 +16,11 @@ async def test_conscious_agent_promotes_and_demotes(
     db_path = tmp_path / "agent.duckdb"
     conn = duckdb.connect(str(db_path), config={"allow_unsigned_extensions": True})
     conn.execute(
-        """
+        f"""
         CREATE TABLE conversations_v2 (
             id TEXT PRIMARY KEY,
             content TEXT,
-            embedding FLOAT[384],
+            embedding FLOAT[{DEFAULT_EMBEDDING_DIM}],
             category TEXT,
             subcategory TEXT,
             importance_score REAL,

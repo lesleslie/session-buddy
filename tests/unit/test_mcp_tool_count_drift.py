@@ -22,12 +22,12 @@ Measuring in-process made this test depend on the import history of the
 whole suite. ``session_buddy/server.py`` registers ``search_code_graph``
 onto the SAME module-level ``mcp`` instance that ``server_optimized.py``
 owns (``from session_buddy.server_optimized import mcp``), so once any
-earlier test imports that legacy module the in-process surface grows from
-226 to 227 and the pin fails for a reason that has nothing to do with the
-surface the server actually starts with. The golden fixture
-(``tests/fixtures/full/tool_names.json``) is captured by
-``scripts/capture_profile_fixtures.py``, which also uses a subprocess, so
-both measurements agree at 226.
+earlier test imports that legacy module the in-process surface grows by
+one extra tool beyond the 227 golden count and the pin fails for a reason
+that has nothing to do with the surface the server actually starts with.
+The golden fixture (``tests/fixtures/full/tool_names.json``) is captured
+by ``scripts/capture_profile_fixtures.py``, which also uses a subprocess,
+so both measurements agree at 227.
 
 If this test fails, regenerate the count with:
 

@@ -1,7 +1,7 @@
 ---
 status: draft
 date: 2026-11-05
-last_reviewed: 2026-11-06
+last_reviewed: 2026-12-21
 role: canonical
 topic: memory-architecture
 ---
@@ -722,6 +722,17 @@ repo's own DuckDB (**2.0.0**):
   is authoritative.)
 
 ## Embedding: one embedder for the fleet
+
+> ⚠ **Superseded — 2026-12-21.** The fleet section below (this heading
+> through *NEW (fleet): Mahavishnu 384 → 768*, including its subsections)
+> is retained for historical context only and must **not** be executed as
+> written. The width is now the fixed fleet width **1024** with
+> `text-embedding-3-large` and `dimensions=1024`, and a missing real
+> embedding provider is a **startup failure** (the mock is not a write
+> path). Current position:
+> `mahavishnu/docs/plans/2026-11-19-fleet-standardisation.md` §3.5, and
+> the updated draft
+> `session_buddy/docs/plans/2026-11-06-fleet-embedding-width-768.md`.
 
 **Decision.** Oneiric's `EmbeddingService` gains an **OpenAI leg** (Bifrost
 gateway first, direct OpenAI second), and Session-Buddy and Akosha both use
