@@ -234,6 +234,21 @@ playwright-results.json
 test-results/
 
 
+# The package ships a tracked `session_buddy/data/` directory, but the
+# shared `data/` rule above excludes it from every build (hatchling
+# honours .gitignore when selecting wheel files). This negation is
+# repo-local and lives outside the shared block, so `crackerjack gitignore
+# sync` keeps it.
+#
+# The rule bites twice. `git` does not honour an ignore rule against a
+# file that is already tracked, so the YAML stayed in the index -- but
+# hatchling applies the ignore patterns without consulting the index, so
+# the file was dropped from the wheel. `session_buddy/core/
+# intent_detector.py` reads it relative to the installed package, so an
+# installed session-buddy silently fell back to its default patterns.
+!session_buddy/data/
+
+
 # >>> bodai-shared-gitignore >>>
 # Source of truth: crackerjack/templates/GITIGNORE_BODAI.md
 # Enforced by: crackerjack check `gitignore-conformance`
@@ -244,13 +259,11 @@ test-results/
 
 # Local configuration overlay (per-machine / per-developer; never commit)
 # Patterns mirror mahavishnu/.gitignore §Local Configuration so all Bodai
-# repos ignore the same overlay set. The four files are: developer-local
-# overrides (`local.yaml`), the legacy repo catalog (`repos.yaml`),
-# the orchestrator-managed catalog (`ecosystem.yaml`), and the per-machine
-# fleet registry overlay (`registry_metadata.local.yaml`, sibling of the
-# tracked `registry_metadata.yaml`).
+# repos ignore the same overlay set. The three files are: developer-local
+# overrides (`local.yaml`), the orchestrator-managed catalog (`ecosystem.yaml`),
+# and the per-machine fleet registry overlay (`registry_metadata.local.yaml`,
+# sibling of the tracked `registry_metadata.yaml`).
 settings/local.yaml
-settings/repos.yaml
 settings/ecosystem.yaml
 settings/registry_metadata.local.yaml
 
@@ -300,6 +313,11 @@ htmlcov/
 .crackerjack/
 # Ignore new local test files; existing tracked tests remain versioned.
 /tests/
+# Static-analysis and tool cache outputs (pyscn reports, lint/scan caches).
+# These are local run artifacts written under the repository root and must
+# never be tracked. Carried here so every Bodai repo gets the same rule.
+.pyscn/
+.cache/
 # Vitest config timestamp cache
 vitest.config.js.timestamp-*.mjs
 # Playwright output cruft
@@ -329,6 +347,14 @@ test-results/
 # session-buddy MCP server; they are regenerated on demand and are never
 # source. Same rationale as `.ua/` above — never track them.
 .session-buddy/
+
+# Project-local MCP server config (local-only, per-machine).
+# `<repo>/.mcp.json` carries the harness's MCP server list — local ports,
+# extra experimental servers, credential-bearing headers — and varies per
+# developer/harness. The public repo ships `.mcp.json.sample` as the
+# template instead; the working file is never tracked. Already-tracked
+# files need `git rm --cached .mcp.json` per repo.
+/.mcp.json
 
 # === Bodai `.claude/` policy ===
 # Default-deny the entire .claude/ tree, then narrow allowlist for the
@@ -393,19 +419,19 @@ test-results/
 # it fleet-wide instead of each repo rediscovering the gap.
 # Verified 2026-10-20: no tracked file under any data/ dir in akosha,
 # oneiric, mahavishnu, crackerjack, session-buddy or mcp-common.
+#
+# Superseded 2026-11-28: two of those repos DO now ship a tracked `data/`
+# subpackage -- crackerjack/data/ (the embedded agent schema) and
+# session_buddy/data/ (the intent detector's pattern file). The rule
+# binds the packaging build even though it does not bind the index:
+# hatchling applies the ignore patterns without consulting git's index,
+# so a tracked file under data/ is dropped from the wheel and the
+# installed package cannot read it. The shared rule stays, because it is
+# what keeps akosha's runtime databases out of the index; a repo that
+# ships package data negates it LOCALLY, outside this block, so the
+# sync does not overwrite it:
+#
+#     !crackerjack/data/       # in crackerjack/.gitignore
+#     !session_buddy/data/     # in session-buddy/.gitignore
 data/
 # <<< bodai-shared-gitignore <<<
-
-# The package ships a tracked `session_buddy/data/` directory, but the
-# shared `data/` rule above excludes it from every build (hatchling
-# honours .gitignore when selecting wheel files). This negation is
-# repo-local and lives outside the shared block, so `crackerjack gitignore
-# sync` keeps it.
-#
-# The rule bites twice. `git` does not honour an ignore rule against a
-# file that is already tracked, so the YAML stayed in the index -- but
-# hatchling applies the ignore patterns without consulting the index, so
-# the file was dropped from the wheel. `session_buddy/core/
-# intent_detector.py` reads it relative to the installed package, so an
-# installed session-buddy silently fell back to its default patterns.
-!session_buddy/data/
