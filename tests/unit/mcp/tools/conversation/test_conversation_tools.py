@@ -16,8 +16,10 @@ Targets:
   truncation, exception path
 
 Test approach: ``_FakeMCP`` captures ``@mcp_server.tool()`` registrations;
-``ReflectionDatabase`` is patched at the module attribute that the inline
-import resolves to (``session_buddy.reflection.database.ReflectionDatabase``).
+the manual store path resolves the provenance-capable adapter through
+``require_reflection_database`` (patched on the ``conversation_tools``
+module), while the search path still imports ``ReflectionDatabase`` inline
+(patched at ``session_buddy.reflection.database.ReflectionDatabase``).
 ``get_sync_typed``, ``store_conversation_checkpoint_helper`` and
 ``get_conversation_stats`` are patched on the ``conversation_tools`` module
 itself, matching the production imports.
@@ -106,6 +108,32 @@ def _patch_reflection_db_raises(
     )
 
 
+def _patch_require_db(
+    monkeypatch: pytest.MonkeyPatch, **methods: Any
+) -> MagicMock:
+    """Patch ``require_reflection_database`` to return a configured mock."""
+    db_mock = MagicMock()
+    for name, return_value in methods.items():
+        setattr(db_mock, name, AsyncMock(return_value=return_value))
+    monkeypatch.setattr(
+        ct,
+        "require_reflection_database",
+        AsyncMock(return_value=db_mock),
+    )
+    return db_mock
+
+
+def _patch_require_db_raises(
+    monkeypatch: pytest.MonkeyPatch, exc: BaseException
+) -> None:
+    """Patch ``require_reflection_database`` to raise ``exc``."""
+    monkeypatch.setattr(
+        ct,
+        "require_reflection_database",
+        AsyncMock(side_effect=exc),
+    )
+
+
 @pytest.fixture(autouse=True)
 def _patch_logger(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stub ``_get_logger`` so log calls accept arbitrary kwargs."""
@@ -154,7 +182,7 @@ class TestStoreConversation:
     async def test_happy_path_with_project_and_metadata(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        db = _patch_reflection_db(monkeypatch, store_conversation="conv-1")
+        db = _patch_require_db(monkeypatch, store_conversation="conv-1")
         out = await mcp.tools["session_buddy_store_conversation"](
             "this is the conversation body for storage",  # > 10 chars
             project="my-proj",
@@ -170,11 +198,13 @@ class TestStoreConversation:
         assert kwargs["metadata"]["project"] == "my-proj"
         assert kwargs["metadata"]["source"] == "manual_storage"
         assert kwargs["metadata"]["user"] == "alice"
+        assert kwargs["source_type"] == "manual"
+        assert kwargs["category"] == "context"
 
     async def test_happy_path_auto_detects_project_from_cwd(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
     ) -> None:
-        db = _patch_reflection_db(monkeypatch, store_conversation="conv-x")
+        db = _patch_require_db(monkeypatch, store_conversation="conv-x")
         monkeypatch.chdir(tmp_path)
         out = await mcp.tools["session_buddy_store_conversation"](
             "some reasonably long content", project=None
@@ -189,7 +219,7 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Exactly 10 chars must succeed (boundary)."""
-        db = _patch_reflection_db(monkeypatch, store_conversation="ok")
+        db = _patch_require_db(monkeypatch, store_conversation="ok")
         out = await mcp.tools["session_buddy_store_conversation"]("1234567890")
         assert "✅" in out
         db.store_conversation.assert_awaited_once()
@@ -197,7 +227,7 @@ class TestStoreConversation:
     async def test_content_too_short(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        db = _patch_reflection_db(monkeypatch, store_conversation="never")
+        db = _patch_require_db(monkeypatch, store_conversation="never")
         out = await mcp.tools["session_buddy_store_conversation"]("short")
         assert "❌" in out
         assert "minimum 10" in out
@@ -206,7 +236,7 @@ class TestStoreConversation:
     async def test_content_below_minimum_nine_chars(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        db = _patch_reflection_db(monkeypatch, store_conversation="never")
+        db = _patch_require_db(monkeypatch, store_conversation="never")
         out = await mcp.tools["session_buddy_store_conversation"]("123456789")
         assert "❌" in out
         db.store_conversation.assert_not_awaited()
@@ -214,7 +244,7 @@ class TestStoreConversation:
     async def test_database_exception_returns_failure(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _patch_reflection_db_raises(monkeypatch, RuntimeError("disk gone"))
+        _patch_require_db_raises(monkeypatch, RuntimeError("disk gone"))
         out = await mcp.tools["session_buddy_store_conversation"](
             "some content that is long enough to pass"
         )
@@ -225,7 +255,7 @@ class TestStoreConversation:
     async def test_metadata_merge_keeps_defaults(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        db = _patch_reflection_db(monkeypatch, store_conversation="conv-y")
+        db = _patch_require_db(monkeypatch, store_conversation="conv-y")
         await mcp.tools["session_buddy_store_conversation"](
             "long enough content body", project="p1", metadata={"a": 1, "b": 2}
         )
@@ -235,6 +265,48 @@ class TestStoreConversation:
         assert meta["timestamp"] is None
         assert meta["a"] == 1
         assert meta["b"] == 2
+
+    async def test_manual_store_persists_source_type_through_adapter(
+        self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+    ) -> None:
+        """The real adapter writer persists source_type='manual' and category."""
+        from session_buddy.adapters.reflection_adapter_oneiric import (
+            ReflectionDatabaseAdapterOneiric,
+        )
+        from session_buddy.adapters.settings import ReflectionAdapterSettings
+
+        settings = ReflectionAdapterSettings(
+            database_path=tmp_path / "manual_store.duckdb",
+            enable_embeddings=False,
+        )
+        db = ReflectionDatabaseAdapterOneiric(settings=settings)
+        await db.initialize()
+        try:
+            monkeypatch.setattr(
+                ct, "require_reflection_database", AsyncMock(return_value=db)
+            )
+            out = await mcp.tools["session_buddy_store_conversation"](
+                "manual conversation that must carry provenance",
+                project="prov-project",
+                metadata={"model": "test-model"},
+            )
+            assert "✅" in out
+            row = db.conn.execute(
+                """
+                SELECT source_type, category, project
+                FROM conversations_v2
+                """
+            ).fetchone()
+            assert row == ("manual", "context", "prov-project")
+            provenance = db.conn.execute(
+                """
+                SELECT source_type, model
+                FROM memory_provenance
+                """
+            ).fetchone()
+            assert provenance == ("manual", "test-model")
+        finally:
+            await db.aclose()
 
 
 # ---------------------------------------------------------------------------

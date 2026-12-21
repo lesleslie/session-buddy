@@ -19,6 +19,7 @@ from session_buddy.core.conversation_storage import (
     store_conversation_checkpoint as store_conversation_checkpoint_helper,
 )
 from session_buddy.di import get_sync_typed
+from session_buddy.utils.database_tools import require_reflection_database
 from session_buddy.utils.error_management import _get_logger
 
 
@@ -47,8 +48,6 @@ def _register_store_conversation_tool(mcp_server: FastMCP) -> None:
         try:
             from pathlib import Path
 
-            from session_buddy.reflection.database import ReflectionDatabase
-
             # Auto-detect project if not provided
             if not project:
                 project = Path.cwd().name
@@ -67,21 +66,23 @@ def _register_store_conversation_tool(mcp_server: FastMCP) -> None:
             if len(content) < 10:
                 return "❌ Content too short (minimum 10 characters)"
 
-            # Store conversation
-            async with ReflectionDatabase() as db:
-                conversation_id = await db.store_conversation(
-                    content=content,
-                    metadata=conversation_metadata,
-                )
+            # Store conversation through the provenance-capable adapter writer.
+            db = await require_reflection_database()
+            conversation_id = await db.store_conversation(
+                content=content,
+                metadata=conversation_metadata,
+                source_type="manual",
+                category="context",
+            )
 
-                logger.info(
-                    "Manually stored conversation, project=%s, conversation_id=%s, length=%d",
-                    project,
-                    conversation_id,
-                    len(content),
-                )
+            logger.info(
+                "Manually stored conversation, project=%s, conversation_id=%s, length=%d",
+                project,
+                conversation_id,
+                len(content),
+            )
 
-                return f"""✅ Conversation stored successfully!
+            return f"""✅ Conversation stored successfully!
 
 📝 Conversation ID: {conversation_id}
 📁 Project: {project}

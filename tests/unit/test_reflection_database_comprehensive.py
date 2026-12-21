@@ -7,6 +7,7 @@ and error handling for the reflection database system.
 
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -179,6 +180,66 @@ class TestReflectionDatabaseStorage:
         conv_id = await initialized_db.store_conversation(content, {})
 
         assert conv_id is not None
+
+    @pytest.mark.asyncio
+    async def test_store_conversation_persists_provenance(self, initialized_db):
+        """Optional provenance kwargs persist to v2 columns and lineage table."""
+        metadata = {"project": "prov", "source_session": "sess-1", "model": "m-1"}
+
+        conv_id = await initialized_db.store_conversation(
+            "Provenance conversation",
+            metadata,
+            source_type="manual",
+            turn_parent_id="turn-1",
+            causal_parent_id="cause-1",
+            category="context",
+        )
+
+        conn = initialized_db._get_conn()
+        row = conn.execute(
+            """
+            SELECT source_type, turn_parent_id, causal_parent_id, category, metadata
+            FROM conversations_v2
+            WHERE id = ?
+            """,
+            [conv_id],
+        ).fetchone()
+        assert row is not None
+        assert row[:4] == ("manual", "turn-1", "cause-1", "context")
+        assert json.loads(row[4]) == metadata
+        provenance = conn.execute(
+            """
+            SELECT source_type, source_ref, model
+            FROM memory_provenance
+            WHERE memory_id = ?
+            """,
+            [conv_id],
+        ).fetchone()
+        assert provenance == ("manual", "sess-1", "m-1")
+
+    @pytest.mark.asyncio
+    async def test_store_conversation_legacy_call_keeps_provenance_null(
+        self, initialized_db
+    ):
+        """Legacy positional callers still write metadata and leave provenance NULL."""
+        metadata = {"project": "legacy", "custom": "kept"}
+
+        conv_id = await initialized_db.store_conversation("Legacy conversation", metadata)
+
+        conn = initialized_db._get_conn()
+        row = conn.execute(
+            """
+            SELECT source_type, turn_parent_id, causal_parent_id, category, metadata
+            FROM conversations_v2
+            WHERE id = ?
+            """,
+            [conv_id],
+        ).fetchone()
+        assert row is not None
+        assert row[:4] == (None, None, None, "context")
+        assert json.loads(row[4]) == metadata
+        provenance = conn.execute("SELECT COUNT(*) FROM memory_provenance").fetchone()
+        assert provenance is not None and provenance[0] == 0
 
     @pytest.mark.asyncio
     async def test_store_reflection(self, initialized_db):

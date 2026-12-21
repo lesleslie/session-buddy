@@ -428,12 +428,26 @@ class ReflectionDatabase:
 
         return embedding
 
-    async def store_conversation(self, content: str, metadata: dict[str, Any]) -> str:
-        """Store conversation with optional embedding.
+    async def store_conversation(
+        self,
+        content: str,
+        metadata: dict[str, Any],
+        *,
+        source_type: str | None = None,
+        turn_parent_id: str | None = None,
+        causal_parent_id: str | None = None,
+        category: str = "context",
+    ) -> str:
+        """Store conversation with optional embedding and provenance.
 
         Args:
             content: Conversation text content
             metadata: Optional metadata (project, source, etc.)
+            source_type: Optional provenance tag (must match the schema's
+                allowed values when supplied)
+            turn_parent_id: Optional parent turn ID in a transcript chain
+            causal_parent_id: Optional causal parent memory ID
+            category: Conversation category (defaults to ``context``)
 
         Returns:
             Conversation ID
@@ -463,6 +477,10 @@ class ReflectionDatabase:
             embedding,
             self.is_temp_db,
             self.lock if self.is_temp_db else None,
+            source_type=source_type,
+            turn_parent_id=turn_parent_id,
+            causal_parent_id=causal_parent_id,
+            category=category,
         )
 
     async def store_reflection(

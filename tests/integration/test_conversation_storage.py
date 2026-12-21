@@ -80,6 +80,16 @@ async def test_conversation_storage(tmp_path) -> None:
         assert count > 0, "Should have at least one conversation"
         print(f"✅ Found {count} conversation(s) in database")
 
+        source_types = await asyncio.get_event_loop().run_in_executor(
+            None,
+            lambda: db._get_conn()
+            .execute(f"SELECT source_type FROM {CONVERSATIONS_TABLE}")
+            .fetchall(),
+        )
+        assert source_types and source_types[0][0] == "manual", (
+            f"Expected manual provenance, got {source_types!r}"
+        )
+
         # Check for embeddings
         if db.is_temp_db:
             with db.lock:

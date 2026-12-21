@@ -184,6 +184,8 @@ async def test_store_checkpoint_persists_context_and_metadata(
             "quality_score": 91,
             "timestamp": fixed_time.isoformat(),
         },
+        source_type="manual",
+        category="context",
     )
     db.close.assert_called_once_with()
 
@@ -204,6 +206,8 @@ async def test_store_checkpoint_truncates_and_uses_unknown_project(
     kwargs = db.store_conversation.await_args.kwargs
     assert kwargs["content"] == "abcde\n... [truncated]"
     assert kwargs["metadata"]["project"] == "unknown"
+    assert kwargs["source_type"] is None
+    assert kwargs["category"] == "context"
 
 
 async def test_store_checkpoint_guards_disabled_and_short_context(
@@ -250,12 +254,17 @@ async def test_store_checkpoint_reports_store_and_lock_failures(
 
     logger = MagicMock()
     monkeypatch.setattr(storage, "get_conversation_logger", lambda: logger)
+    real_get_settings = settings_module.get_settings
     monkeypatch.setattr(
         settings_module,
         "get_settings",
         MagicMock(side_effect=database_module.DatabaseLockedError("locked")),
     )
     locked = await storage.store_conversation_checkpoint(manager)
+
+    # Fixture teardown re-runs DI configure, which resolves settings again.
+    # Restore the real settings accessor before the test exits.
+    monkeypatch.setattr(settings_module, "get_settings", real_get_settings)
 
     assert locked["error"] == "locked"
     logger.debug.assert_called_once()

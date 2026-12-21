@@ -160,6 +160,11 @@ async def store_conversation(
     embedding: list[float] | None,
     is_temp_db: bool = False,
     lock: Any = None,
+    *,
+    source_type: str | None = None,
+    turn_parent_id: str | None = None,
+    causal_parent_id: str | None = None,
+    category: str = "context",
 ) -> str:
     """Store a conversation in the database.
 
@@ -170,6 +175,11 @@ async def store_conversation(
         embedding: Optional pre-generated embedding vector
         is_temp_db: Whether this is an in-memory temp DB
         lock: Optional lock for thread-safe temp DB access
+        source_type: Optional provenance tag (must match the schema's
+            allowed values when supplied)
+        turn_parent_id: Optional parent turn ID in a transcript chain
+        causal_parent_id: Optional causal parent memory ID
+        category: Conversation category (defaults to ``context``)
 
     Returns:
         Conversation ID
@@ -218,19 +228,41 @@ async def store_conversation(
         # nosemgrep: sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
         conn.execute(
             f"""
-            INSERT INTO {CONVERSATIONS_TABLE} (id, content, embedding, category, project, timestamp, metadata)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO {CONVERSATIONS_TABLE} (
+                id, content, embedding, category, project, timestamp, metadata,
+                source_type, turn_parent_id, causal_parent_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 conversation_id,
                 db_content,
                 embedding,
-                "context",
+                category or "context",
                 metadata.get("project") if metadata else None,
                 datetime.now(UTC),
                 _serialize_metadata(metadata),
+                source_type,
+                turn_parent_id,
+                causal_parent_id,
             ],
         )
+        if source_type is not None:
+            meta = metadata or {}
+            conn.execute(
+                """
+                INSERT INTO memory_provenance
+                    (id, memory_id, source_type, source_ref, model)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                [
+                    uuid7().hex,
+                    conversation_id,
+                    source_type,
+                    meta.get("source_session"),
+                    meta.get("model"),
+                ],
+            )
 
     if is_temp_db and lock:
         # For temp DB, use lock to protect database operations

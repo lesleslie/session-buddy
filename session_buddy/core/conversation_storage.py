@@ -217,6 +217,8 @@ async def store_conversation_checkpoint(
             conversation_id = await db.store_conversation(
                 content=conversation_text,
                 metadata=conversation_metadata,
+                source_type="manual" if is_manual else None,
+                category="context",
             )
 
             result["success"] = True
