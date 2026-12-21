@@ -130,7 +130,10 @@ from session_buddy.memory.peer_modeling import (
     get_peer_model,
     upsert_peer_model,
 )
-from session_buddy.memory.schema_v2 import schema_v2_sql
+from session_buddy.memory.schema_v2 import (
+    ensure_source_type_vocabulary,
+    schema_v2_sql,
+)
 from session_buddy.skills.distiller import (
     DEFAULT_EVIDENCE_THRESHOLD as _DEFAULT_EVIDENCE_THRESHOLD,
 )
@@ -1189,6 +1192,9 @@ class ReflectionDatabaseAdapterOneiric:
         The v2 schema is global (not collection-scoped), so it is created
         once per database file and shared by every adapter instance.
         """
+        ensure_source_type_vocabulary(
+            self.conn, "pax_session", embedding_dim=self.embedding_dim
+        )
         statements = [
             stmt.strip()
             for stmt in schema_v2_sql(self.embedding_dim).split(";")
@@ -1619,7 +1625,8 @@ class ReflectionDatabaseAdapterOneiric:
                 duplicates are invisible.
             dedup_threshold: Minimum Jaccard similarity (0.0 to 1.0)
             source_type: Provenance tag (``claude_code`` | ``crackerjack``
-                | ``mahavishnu_workflow`` | ``manual`` | ``migration``).
+                | ``mahavishnu_workflow`` | ``manual`` | ``migration``
+                | ``pax_session``).
                 Subject to the ``source_type_check`` CHECK constraint.
             turn_parent_id: ID of the parent turn in a transcript chain.
             causal_parent_id: ID of the parent that caused this memory.
@@ -1927,6 +1934,7 @@ class ReflectionDatabaseAdapterOneiric:
             "mahavishnu_workflow",
             "manual",
             "migration",
+            "pax_session",
         },
     )
 
@@ -1947,7 +1955,8 @@ class ReflectionDatabaseAdapterOneiric:
             query: Text fragment to match in ``content`` (LIKE %query%).
             source_type: Optional provenance tag. Must be one of
                 ``claude_code``, ``crackerjack``, ``mahavishnu_workflow``,
-                ``manual``, ``migration`` — matching the v2 CHECK constraint.
+                ``manual``, ``migration``, ``pax_session`` — matching the v2
+                CHECK constraint.
             project: Optional project name filter.
             limit: Maximum number of rows to return.
 

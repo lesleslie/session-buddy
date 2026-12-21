@@ -4,9 +4,18 @@ Enhanced Memory Schema v2 - Memori-inspired categorization with DuckDB.
 Combines Memori's superior categorization with session-mgmt's vector search.
 """
 
+import logging
+import re
+import typing as t
+from collections import defaultdict
 from enum import StrEnum
 
-from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
+from session_buddy.memory.embedding_dim import (
+    DEFAULT_EMBEDDING_DIM,
+    read_live_embedding_width,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class MemoryCategory(StrEnum):
@@ -75,9 +84,9 @@ CREATE TABLE IF NOT EXISTS conversations_v2 (
     metadata VARCHAR,  -- JSON-encoded metadata (allowlist-filtered)
     source_type TEXT CHECK (
         source_type IS NULL OR source_type IN (
-            'claude_code', 'crackerjack', 'mahavishnu_workflow', 'manual', 'migration'
+            'claude_code', 'crackerjack', 'mahavishnu_workflow', 'manual', 'migration', 'pax_session'
         )
-    ),  -- claude_code | crackerjack | mahavishnu_workflow | manual | migration
+    ),  -- claude_code | crackerjack | mahavishnu_workflow | manual | migration | pax_session
     turn_parent_id TEXT,  -- Parent turn in a transcript chain
     causal_parent_id TEXT  -- Parent that caused this memory to be written
 );
@@ -461,6 +470,390 @@ def schema_v2_sql(embedding_dim: int = DEFAULT_EMBEDDING_DIM) -> str:
         _SCHEMA_V2_TEMPLATE.replace("__EMBEDDING_DIM__", str(embedding_dim))
         + CROSS_REPO_CHECKPOINT_V2_1_DDL
     )
+
+
+def conversations_v2_create_sql(embedding_dim: int = DEFAULT_EMBEDDING_DIM) -> str:
+    """Return the canonical ``CREATE TABLE`` statement for ``conversations_v2``."""
+    prefix = "CREATE TABLE IF NOT EXISTS conversations_v2"
+    start = _SCHEMA_V2_TEMPLATE.index(prefix)
+    end = _SCHEMA_V2_TEMPLATE.index(");", start) + 2
+    return _SCHEMA_V2_TEMPLATE[start:end].replace(
+        "__EMBEDDING_DIM__", str(embedding_dim)
+    )
+
+
+def _quote_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _table_columns(conn: t.Any, qualified_name: str) -> list[str]:
+    cursor = conn.execute(f"SELECT * FROM {qualified_name} LIMIT 0")
+    return [column[0] for column in (cursor.description or [])]
+
+
+def _split_top_level(text: str, separator: str = ",") -> list[str]:
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    quote: str | None = None
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quote is not None:
+            if char == quote:
+                if index + 1 < len(text) and text[index + 1] == quote:
+                    index += 1
+                else:
+                    quote = None
+        elif char == "-" and index + 1 < len(text) and text[index + 1] == "-":
+            newline = text.find("\n", index + 2)
+            if newline == -1:
+                break
+            index = newline
+        elif char in ("'", '"'):
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == separator and depth == 0:
+            parts.append(text[start:index])
+            start = index + 1
+        index += 1
+    parts.append(text[start:])
+    return parts
+
+
+def _replace_source_type_check(column_def: str, required: str) -> str:
+    lower = column_def.lower()
+    check_index = lower.find("check")
+    if check_index == -1:
+        return column_def
+    open_index = column_def.find("(", check_index)
+    if open_index == -1:
+        return column_def
+    depth = 0
+    quote: str | None = None
+    end_index = len(column_def)
+    index = open_index
+    while index < len(column_def):
+        char = column_def[index]
+        if quote is not None:
+            if char == quote:
+                if index + 1 < len(column_def) and column_def[index + 1] == quote:
+                    index += 1
+                else:
+                    quote = None
+        elif char in ("'", '"'):
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                end_index = index + 1
+                break
+        index += 1
+    allowed = re.findall(r"'([^']+)'", column_def[open_index:end_index])
+    if required not in allowed:
+        allowed.append(required)
+    values = ", ".join(f"'{value}'" for value in allowed)
+    check_sql = f"CHECK (source_type IS NULL OR source_type IN ({values}))"
+    return column_def[:check_index] + check_sql + column_def[end_index:]
+
+
+def _upgrade_conversations_v2_ddl(conn: t.Any, required: str) -> str | None:
+    row = conn.execute(
+        """
+        SELECT sql FROM duckdb_tables()
+        WHERE schema_name = 'main' AND table_name = 'conversations_v2'
+        """
+    ).fetchone()
+    if not row or not isinstance(row[0], str):
+        return None
+    ddl = row[0]
+    open_index = ddl.find("(")
+    close_index = ddl.rfind(")")
+    if open_index == -1 or close_index <= open_index:
+        return None
+    columns = _split_top_level(ddl[open_index + 1 : close_index])
+    rewritten: list[str] = []
+    changed = False
+    for column in columns:
+        lowered = column.lower()
+        if "check" in lowered and "source_type" in lowered:
+            updated = _replace_source_type_check(column, required)
+            changed = changed or updated != column
+            rewritten.append(updated)
+        else:
+            rewritten.append(column)
+    if not changed:
+        return None
+    return ddl[: open_index + 1] + ",".join(rewritten) + ddl[close_index:]
+
+
+def _column_name_from_ddl_part(part: str) -> str | None:
+    lines = [
+        line
+        for line in part.splitlines()
+        if line.strip() and not line.strip().startswith("--")
+    ]
+    stripped = "\n".join(lines).strip()
+    if not stripped:
+        return None
+    upper = stripped.upper()
+    if upper.startswith(("CHECK", "PRIMARY", "UNIQUE", "FOREIGN", "CONSTRAINT")):
+        return None
+    if stripped.startswith('"'):
+        chars: list[str] = []
+        index = 1
+        while index < len(stripped):
+            char = stripped[index]
+            if char == '"':
+                if index + 1 < len(stripped) and stripped[index + 1] == '"':
+                    chars.append('"')
+                    index += 2
+                    continue
+                return "".join(chars)
+            chars.append(char)
+            index += 1
+        return None
+    token = stripped.split(None, 1)[0]
+    return token or None
+
+
+def _live_conversations_columns(
+    conn: t.Any,
+) -> list[tuple[str, str, bool, str | None]]:
+    rows = conn.execute(
+        """
+        SELECT column_name, data_type, is_nullable, column_default
+        FROM duckdb_columns()
+        WHERE schema_name = 'main' AND table_name = 'conversations_v2'
+        ORDER BY column_index
+        """
+    ).fetchall()
+    return [
+        (
+            str(row[0]),
+            str(row[1]),
+            bool(row[2]),
+            row[3] if isinstance(row[3], str) else None,
+        )
+        for row in rows
+    ]
+
+
+def _fallback_conversations_v2_ddl(
+    conn: t.Any,
+    embedding_dim: int | None,
+) -> str:
+    live_width = read_live_embedding_width(conn, "conversations_v2")
+    width = live_width or embedding_dim or DEFAULT_EMBEDDING_DIM
+    canonical = conversations_v2_create_sql(width)
+    open_index = canonical.find("(")
+    close_index = canonical.rfind(")")
+    if open_index == -1 or close_index <= open_index:
+        msg = "cannot migrate conversations_v2: canonical DDL has no column list"
+        raise RuntimeError(msg)
+    canonical_columns = {
+        name
+        for part in _split_top_level(canonical[open_index + 1 : close_index])
+        if (name := _column_name_from_ddl_part(part)) is not None
+    }
+    extra_definitions: list[str] = []
+    for name, data_type, is_nullable, default in _live_conversations_columns(conn):
+        if name in canonical_columns:
+            continue
+        definition = f"{_quote_identifier(name)} {data_type}"
+        if not is_nullable:
+            definition += " NOT NULL"
+        if default is not None:
+            definition += f" DEFAULT {default}"
+        extra_definitions.append(definition)
+    if not extra_definitions:
+        return canonical
+    joined = ",\n    ".join(extra_definitions)
+    return canonical[:close_index] + ",\n    " + joined + "\n" + canonical[close_index:]
+
+
+def _topological_table_order(conn: t.Any, root: str) -> list[str]:
+    rows = conn.execute(
+        """
+        SELECT table_name, referenced_table
+        FROM duckdb_constraints()
+        WHERE schema_name = 'main'
+          AND constraint_type = 'FOREIGN KEY'
+          AND referenced_table IS NOT NULL
+        """
+    ).fetchall()
+    children: dict[str, set[str]] = defaultdict(set)
+    parents: dict[str, set[str]] = defaultdict(set)
+    for child, parent in rows:
+        if child == parent:
+            continue
+        children[parent].add(child)
+        parents[child].add(parent)
+    reachable: set[str] = set()
+    stack = [root]
+    while stack:
+        parent = stack.pop()
+        for child in children.get(parent, set()):
+            if child not in reachable:
+                reachable.add(child)
+                stack.append(child)
+    remaining = {root} | reachable
+    ordered: list[str] = []
+    while remaining:
+        ready = sorted(
+            table for table in remaining if not (parents.get(table, set()) & remaining)
+        )
+        if not ready:
+            msg = "foreign-key cycle prevents conversations_v2 migration"
+            raise RuntimeError(msg)
+        ordered.extend(ready)
+        remaining.difference_update(ready)
+    return ordered
+
+
+def _table_ddls(conn: t.Any, tables: list[str]) -> dict[str, str]:
+    if not tables:
+        return {}
+    placeholders = ", ".join("?" for _ in tables)
+    rows = conn.execute(
+        f"""
+        SELECT table_name, sql FROM duckdb_tables()
+        WHERE schema_name = 'main' AND table_name IN ({placeholders})
+        """,
+        tables,
+    ).fetchall()
+    return {name: sql for name, sql in rows if isinstance(sql, str)}
+
+
+def _table_indexes(conn: t.Any, tables: list[str]) -> list[str]:
+    if not tables:
+        return []
+    placeholders = ", ".join("?" for _ in tables)
+    rows = conn.execute(
+        f"""
+        SELECT sql FROM duckdb_indexes()
+        WHERE schema_name = 'main' AND sql IS NOT NULL
+          AND table_name IN ({placeholders})
+        """,
+        tables,
+    ).fetchall()
+    return [sql for (sql,) in rows if isinstance(sql, str)]
+
+
+def _copy_table_data(conn: t.Any, source_table: str, target_table: str) -> None:
+    source_q = _quote_identifier(source_table)
+    target_q = _quote_identifier(target_table)
+    source_columns = _table_columns(conn, source_q)
+    target_columns = _table_columns(conn, target_q)
+    shared = [column for column in target_columns if column in set(source_columns)]
+    if not shared:
+        return
+    columns = ", ".join(_quote_identifier(column) for column in shared)
+    conn.execute(f"INSERT INTO {target_q} ({columns}) SELECT {columns} FROM {source_q}")
+
+
+def ensure_source_type_vocabulary(
+    conn: t.Any,
+    required_source_type: str = "pax_session",
+    *,
+    embedding_dim: int | None = None,
+) -> bool:
+    """Upgrade an existing ``conversations_v2`` CHECK to admit a source type.
+
+    Fresh databases get the updated CHECK from :func:`schema_v2_sql`. Existing
+    databases whose ``source_type`` column was added by ``ALTER TABLE`` have no
+    CHECK and need no migration. Only a database created with an older inline
+    CHECK needs the table rebuilt. The rebuild runs in one transaction, keeps
+    rows, dependent tables and their indexes, and rolls back untouched on
+    failure.
+
+    Returns:
+        ``True`` when the table was rebuilt, ``False`` when no action was
+        needed.
+    """
+    import duckdb
+
+    exists = conn.execute(
+        """
+        SELECT 1 FROM duckdb_tables()
+        WHERE schema_name = 'main' AND table_name = 'conversations_v2'
+        """
+    ).fetchone()
+    if exists is None:
+        return False
+    check_rows = conn.execute(
+        """
+        SELECT constraint_text FROM duckdb_constraints()
+        WHERE schema_name = 'main'
+          AND table_name = 'conversations_v2'
+          AND constraint_type = 'CHECK'
+        """
+    ).fetchall()
+    source_checks = [
+        row[0]
+        for row in check_rows
+        if isinstance(row[0], str) and "source_type" in row[0].lower()
+    ]
+    if not source_checks:
+        return False
+    allowed_token = f"'{required_source_type}'"
+    if any(allowed_token in check_text for check_text in source_checks):
+        return False
+
+    order = _topological_table_order(conn, "conversations_v2")
+    dependent_tables = order[1:]
+    ddls = _table_ddls(conn, dependent_tables)
+    missing = [table for table in dependent_tables if table not in ddls]
+    if missing:
+        msg = f"cannot migrate conversations_v2: missing DDL for {missing}"
+        raise RuntimeError(msg)
+    new_root_ddl = _upgrade_conversations_v2_ddl(conn, required_source_type)
+    if new_root_ddl is None:
+        new_root_ddl = _fallback_conversations_v2_ddl(conn, embedding_dim)
+    indexes = _table_indexes(conn, order)
+    backups = {
+        table: f"__sb_mig_{index}_{table}_bak" for index, table in enumerate(order)
+    }
+    try:
+        conn.execute("BEGIN TRANSACTION")
+        for table, backup in backups.items():
+            conn.execute(
+                f"CREATE OR REPLACE TABLE {_quote_identifier(backup)} AS "
+                f"SELECT * FROM {_quote_identifier(table)}"
+            )
+        for table in reversed(order):
+            conn.execute(f"DROP TABLE {_quote_identifier(table)}")
+        conn.execute(new_root_ddl)
+        _copy_table_data(conn, backups["conversations_v2"], "conversations_v2")
+        for table in dependent_tables:
+            conn.execute(ddls[table])
+            _copy_table_data(conn, backups[table], table)
+        for backup in backups.values():
+            conn.execute(f"DROP TABLE {_quote_identifier(backup)}")
+        conn.execute("COMMIT")
+    except Exception as exc:
+        try:
+            conn.execute("ROLLBACK")
+        except duckdb.Error:
+            pass
+        msg = f"failed to upgrade conversations_v2 source_type CHECK: {exc}"
+        raise RuntimeError(msg) from exc
+
+    for index_sql in indexes:
+        try:
+            conn.execute(index_sql)
+        except (duckdb.Error, OSError) as exc:
+            logger.warning(
+                "index recreation skipped after conversations_v2 migration "
+                "(adapter rebuilds HNSW indexes after loading VSS): %s",
+                exc,
+            )
+    return True
 
 
 # Migration from v1 to v2

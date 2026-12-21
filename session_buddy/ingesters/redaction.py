@@ -27,6 +27,12 @@ ALLOWED_METADATA_KEYS: frozenset[str] = frozenset(
         "model",
         "token_usage",
         "extracted_at",
+        # Transcript-turn provenance: the source JSONL turn uuid is the
+        # ingester idempotency key, and turn_timestamp preserves the
+        # record's own time while the row timestamp is ingestion time.
+        "turn_uuid",
+        "turn_timestamp",
+        "is_sidechain",
         # Project scoping tag — needed by Cross-Tool Fabric and
         # peer_modeling to filter by project. Not a secret; this is
         # the project's filesystem path or repo name (already public

@@ -1570,8 +1570,8 @@ def _register_indexed_search_tools(mcp: Any) -> None:
         """Cross-tool memory search: filter v2 by source_type and project.
 
         source_type must be one of: claude_code, crackerjack,
-        mahavishnu_workflow, manual, migration. Leave None to search
-        all sources.
+        mahavishnu_workflow, manual, migration, pax_session. Leave None
+        to search all sources.
         """
         return await _search_by_source_impl(query, source_type, project, limit)
 
@@ -1581,8 +1581,8 @@ def _register_indexed_search_tools(mcp: Any) -> None:
 
         Phase 1 Feature #4. Each record lists the source_type
         (claude_code | crackerjack | mahavishnu_workflow | manual |
-        migration), the source_ref (typically a session id), the
-        model, and the extracted_at timestamp. Returns a formatted
+        migration | pax_session), the source_ref (typically a session id),
+        the model, and the extracted_at timestamp. Returns a formatted
         Markdown summary.
         """
         return await _memory_lineage_impl(memory_id)

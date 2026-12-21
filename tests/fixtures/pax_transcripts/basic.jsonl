@@ -1,0 +1,9 @@
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"What changed in the fleet plan?"}]},"uuid":"turn-user-1","timestamp":"2026-12-20T10:00:00+00:00"}
+{"type":"assistant","message":{"role":"assistant","model":"test-model","content":[{"type":"tool_use","id":"tool-1","name":"run_code","input":{"value":"SECRET_TOOL_INPUT"}}]},"uuid":"turn-assistant-tool-only","timestamp":"2026-12-20T10:00:01+00:00"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tool-1","content":"SECRET_TOOL_RESULT"}]},"uuid":"turn-tool-result","timestamp":"2026-12-20T10:00:02+00:00"}
+{"type":"assistant","message":{"role":"assistant","model":"test-model","content":[{"type":"text","text":"It added the Pax ingester."},{"type":"tool_use","id":"tool-2","name":"grep","input":{"pattern":"pax"}},{"type":"tool_use","id":"tool-3","name":"grep","input":{"pattern":"session"}}],"usage":{"input_tokens":12,"output_tokens":8,"cache_read_input_tokens":3}},"uuid":"turn-assistant-text","timestamp":"2026-12-20T10:00:03+00:00"}
+{"type":"user","message":{"role":"user","content":"Also preserve timestamps."},"uuid":"turn-user-string-content","timestamp":"2026-12-20T10:00:04+00:00"}
+{"type":"summary","summary":"ignored","uuid":"turn-summary","timestamp":"2026-12-20T10:00:05+00:00"}
+{"type":"user","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"META IGNORED"}]},"uuid":"turn-meta","timestamp":"2026-12-20T10:00:06+00:00"}
+{"type":"user","isSidechain":true,"message":{"role":"user","content":[{"type":"text","text":"SIDECHAIN IGNORED"}]},"uuid":"turn-sidechain","timestamp":"2026-12-20T10:00:07+00:00"}
+not json at all
