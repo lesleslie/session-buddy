@@ -482,33 +482,59 @@ class TestCheckAutoCaptureRecent:
 class TestCheckClaudeHooksConfig:
     """Verify the global Claude Code hooks config has the required events."""
 
-    def _settings_path(self, tmp_path: Path) -> Path:
-        # The check uses a hard-coded absolute path. We have to either
-        # monkey-patch ``Path`` resolution or stub it. The simplest is
-        # to patch the module's reference to ``Path``.
-        return tmp_path / "settings.local.json"
+    @staticmethod
+    def _use_settings_path(
+        monkeypatch: pytest.MonkeyPatch, settings_path: Path
+    ) -> None:
+        """Point the check at ``settings_path`` through the settings layer."""
+        fake_settings = SimpleNamespace(
+            paths=SimpleNamespace(claude_settings_path=settings_path)
+        )
+        monkeypatch.setattr(
+            "session_buddy.settings.get_settings",
+            lambda: fake_settings,
+        )
+
+    def test_default_path_comes_from_configuration(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from session_buddy.settings import PathsConfig
+
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.delenv(
+            "SESSION_BUDDY_PATHS__CLAUDE_SETTINGS_PATH", raising=False
+        )
+        assert (
+            PathsConfig().claude_settings_path
+            == tmp_path / ".claude" / "settings.local.json"
+        )
+
+    def test_env_override_is_read_from_configuration(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from session_buddy.settings import SessionBuddySettings
+
+        custom = tmp_path / "custom-settings.json"
+        monkeypatch.setenv(
+            "SESSION_BUDDY_PATHS__CLAUDE_SETTINGS_PATH", str(custom)
+        )
+        settings = SessionBuddySettings()
+        assert settings.paths.claude_settings_path == custom
 
     async def test_unhealthy_when_settings_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        fake_path = tmp_path / "nonexistent.json"
-        monkeypatch.setattr(doctor, "Path", lambda *a, **kw: fake_path if a == () or a == ("/Users/les/.claude/settings.local.json",) else Path(*a, **kw))
-        # Simpler: just make the settings file not exist
-        assert not fake_path.exists()
-        # Use direct module attribute swap to point at the fake path
-        monkeypatch.setattr(doctor, "settings_path", fake_path, raising=False)
-        # Restore real Path
-        monkeypatch.setattr(doctor, "Path", Path)
+        missing = tmp_path / "nonexistent.json"
+        self._use_settings_path(monkeypatch, missing)
         result = await doctor.check_claude_hooks_config()
-        # We can't easily test the real path; rely on the function
-        # returning *some* ComponentHealth regardless of file presence.
         assert result.name == "claude_hooks_config"
-        assert result.status in {HealthStatus.HEALTHY, HealthStatus.UNHEALTHY}
+        assert result.status is HealthStatus.UNHEALTHY
+        assert str(missing) in result.message
 
     async def test_healthy_when_hooks_present(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Provide a fake settings file with valid SessionStart/End hooks."""
+        """Provide a configured settings file with valid SessionStart/End hooks."""
         real_settings = tmp_path / "settings.json"
         # Create a real script that exists on disk
         script = tmp_path / "hook.py"
@@ -535,19 +561,7 @@ class TestCheckClaudeHooksConfig:
                 },
             ),
         )
-
-        # Replace the doctor module's hardcoded path by monkey-patching
-        # the Path call inside the function. We do this by patching
-        # Path() to return our temp file.
-        real_Path = doctor.Path
-
-        class _FakePath(real_Path):
-            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
-                if str(args[0]) == "/Users/les/.claude/settings.local.json":
-                    return real_Path(real_settings)
-                return real_Path(*args, **kwargs)
-
-        monkeypatch.setattr(doctor, "Path", _FakePath)
+        self._use_settings_path(monkeypatch, real_settings)
         result = await doctor.check_claude_hooks_config()
         assert result.name == "claude_hooks_config"
         assert result.status is HealthStatus.HEALTHY
@@ -557,16 +571,7 @@ class TestCheckClaudeHooksConfig:
     ) -> None:
         real_settings = tmp_path / "settings.json"
         real_settings.write_text(json.dumps({"hooks": {"Other": []}}))
-
-        real_Path = doctor.Path
-
-        class _FakePath(real_Path):
-            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
-                if str(args[0]) == "/Users/les/.claude/settings.local.json":
-                    return real_Path(real_settings)
-                return real_Path(*args, **kwargs)
-
-        monkeypatch.setattr(doctor, "Path", _FakePath)
+        self._use_settings_path(monkeypatch, real_settings)
         result = await doctor.check_claude_hooks_config()
         assert result.status is HealthStatus.UNHEALTHY
         assert "Missing hook events" in result.message
@@ -592,15 +597,7 @@ class TestCheckClaudeHooksConfig:
                 },
             ),
         )
-        real_Path = doctor.Path
-
-        class _FakePath(real_Path):
-            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
-                if str(args[0]) == "/Users/les/.claude/settings.local.json":
-                    return real_Path(real_settings)
-                return real_Path(*args, **kwargs)
-
-        monkeypatch.setattr(doctor, "Path", _FakePath)
+        self._use_settings_path(monkeypatch, real_settings)
         result = await doctor.check_claude_hooks_config()
         assert result.status is HealthStatus.DEGRADED
         assert "unresolved" in result.message.lower() or "missing" in result.message.lower()
@@ -611,15 +608,7 @@ class TestCheckClaudeHooksConfig:
     ) -> None:
         real_settings = tmp_path / "settings.json"
         real_settings.write_text("{not-json")
-        real_Path = doctor.Path
-
-        class _FakePath(real_Path):
-            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
-                if str(args[0]) == "/Users/les/.claude/settings.local.json":
-                    return real_Path(real_settings)
-                return real_Path(*args, **kwargs)
-
-        monkeypatch.setattr(doctor, "Path", _FakePath)
+        self._use_settings_path(monkeypatch, real_settings)
         result = await doctor.check_claude_hooks_config()
         assert result.status is HealthStatus.UNHEALTHY
         assert "Could not parse" in result.message
@@ -629,15 +618,7 @@ class TestCheckClaudeHooksConfig:
     ) -> None:
         real_settings = tmp_path / "settings.json"
         real_settings.write_text(json.dumps([1, 2, 3]))
-        real_Path = doctor.Path
-
-        class _FakePath(real_Path):
-            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
-                if str(args[0]) == "/Users/les/.claude/settings.local.json":
-                    return real_Path(real_settings)
-                return real_Path(*args, **kwargs)
-
-        monkeypatch.setattr(doctor, "Path", _FakePath)
+        self._use_settings_path(monkeypatch, real_settings)
         result = await doctor.check_claude_hooks_config()
         # Not a dict: no "hooks" key, so missing events path triggers
         assert result.status is HealthStatus.UNHEALTHY

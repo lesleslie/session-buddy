@@ -405,7 +405,7 @@ async def _probe_provider(width: int) -> bool:
 
     try:
         vector = await generate_embedding("embedding-migration-probe", width)
-    except Exception:  # noqa: BLE001 - health_probe: any provider error means the probe reports unavailable
+    except Exception:
         return False
     return vector is not None and len(vector) == width
 

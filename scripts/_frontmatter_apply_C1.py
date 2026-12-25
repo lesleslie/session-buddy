@@ -23,7 +23,7 @@ FM_TEMPLATE = (
     "\n"
 )
 
-REPO_ROOT = Path("/Users/les/Projects/session-buddy")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 # Per-file explicit assignments. Filename-keyed. Anything not listed falls into
@@ -361,6 +361,8 @@ EXCLUDED_DIRS = {
 EXCLUDED_PATHS = {
     "docs/schemas/document-frontmatter-v1.md",
     "docs/plans/PLAN_INDEX.md",
+    # Instruction files: canonical AGENTS.md and its CLAUDE.md pointer are
+    # both skipped by the frontmatter sweep.
     "CLAUDE.md",
     "AGENTS.md",
     "README.md",  # top-level README (project, not docs)

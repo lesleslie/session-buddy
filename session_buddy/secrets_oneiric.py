@@ -38,8 +38,8 @@ def _resolve_backend() -> str:
     if backend not in _VALID_BACKENDS:
         msg = (
             f"ONEIRIC_SECRETS_BACKEND={backend!r} not in "
-            f"{sorted(_VALID_BACKENDS)}. See oneiric docs at "
-            f"/Users/les/Projects/oneiric/oneiric/adapters/secrets/."
+            f"{sorted(_VALID_BACKENDS)}. See oneiric/adapters/secrets/ in "
+            f"the oneiric repository."
         )
         raise ValueError(msg)
     return backend

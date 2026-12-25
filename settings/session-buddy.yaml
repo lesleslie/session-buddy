@@ -48,6 +48,7 @@ paths:
   log_dir: "~/.local/state/session-buddy"
   global_workspace_path: "~/Projects/claude"
   log_file_path: "~/.local/state/session-buddy/session-buddy.log"
+  claude_settings_path: "~/.claude/settings.local.json"
 
 # === Database ===
 database:

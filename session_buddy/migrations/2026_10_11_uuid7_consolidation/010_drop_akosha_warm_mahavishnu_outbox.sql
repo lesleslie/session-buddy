@@ -13,22 +13,22 @@
 -- marker. The actual removal is a filesystem-level operation executed in
 -- Phase 0.5 (offline maintenance window):
 --
---   Step 7: rm -rf "/Users/les/Library/Application Support/akosha/warm"
---   Step 8: rm -f  /Users/les/.mahavishnu/outbox.duckdb*
+--   Step 7: rm -rf "~/Library/Application Support/akosha/warm"
+--   Step 8: rm -f  ~/.mahavishnu/outbox.duckdb*
 --
 -- The two files / directories removed here are:
 --
---   * /Users/les/Library/Application Support/akosha/warm
+--   * ~/Library/Application Support/akosha/warm
 --       The dead akosha warm directory. Its contents are untracked (no
 --       live writer since the component that owned this scratchpad was
 --       removed from all six core component pyproject.toml manifests,
 --       per Phase 1 findings). The
---       canonical akosha storage is /Users/les/Projects/akosha/data/, not
+--       canonical akosha storage is ~/Projects/akosha/data/, not
 --       the ~/Library/Application Support/warm scratchpad. Per Phase 0.5
 --       step 7, the directory itself (not just the file inside) is
 --       removed — there is no live writer that could resurrect it.
 --
---   * /Users/les/.mahavishnu/outbox.duckdb (and .duckdb.wal siblings)
+--   * ~/.mahavishnu/outbox.duckdb (and .duckdb.wal siblings)
 --       The mahavishnu outbox DuckDB file. The trailing glob in the
 --       `rm -f` covers outbox.duckdb itself plus any auxiliary DuckDB
 --       write-ahead-log files (outbox.duckdb.wal) and any temporary
@@ -52,7 +52,7 @@
 --     _generate_ulid -> generate_id) rewrite the substrate callers.
 --
 --   Note: the live akosha hot store at
---   /Users/les/Projects/akosha/data/warm/warm.db is NOT touched by this
+--   ~/Projects/akosha/data/warm/warm.db is NOT touched by this
 --   script. Phase 4 implements the lazy dual-write migration against
 --   that file (it is the canonical akosha warm store and is load-
 --   bearing for in-flight queries). It is preserved across Phase 0.5
@@ -60,8 +60,8 @@
 --   Phase 4 + Phase 0.5 step 5 "Do NOT wipe" list.
 --
 -- Phase 0.5 commands (verbatim):
---   Step 7: rm -rf "/Users/les/Library/Application Support/akosha/warm"
---   Step 8: rm -f  /Users/les/.mahavishnu/outbox.duckdb*
+--   Step 7: rm -rf "~/Library/Application Support/akosha/warm"
+--   Step 8: rm -f  ~/.mahavishnu/outbox.duckdb*
 --
 -- Pre-wipe archive (Phase 1 step 3, already complete per the plan):
 --   Both targets are included in the
@@ -83,7 +83,7 @@
 --      Phase 0.5 step 8 `rm -f` runs. The plan's Phase 0.5 step 1
 --      enumerates the pids.
 --   3. The canonical akosha store at
---      /Users/les/Projects/akosha/data/warm/warm.db is the post-
+--      ~/Projects/akosha/data/warm/warm.db is the post-
 --      migration read/write target and is NOT removed by this script
 --      (see the Phase 4 lazy dual-write migration which preserves the
 --      legacy entity_id column).
@@ -112,8 +112,8 @@
 --   * Script 009 (drop_sessions_duckdb) and THIS script (010) are the
 --     file-removal pair that collapses the cross-component storage
 --     surface to one DuckDB file per concern (reflection.duckdb for
---     session-buddy, /Users/les/Projects/akosha/data/warm/warm.db for
---     akosha, with the dead /Users/les/Library/Application
+--     session-buddy, ~/Projects/akosha/data/warm/warm.db for
+--     akosha, with the dead ~/Library/Application
 --     Support/akosha/warm scratchpad and the deprecated
 --     ~/.mahavishnu/outbox.duckdb file removed wholesale).
 --
@@ -121,7 +121,7 @@
 -- (Strict-UUID7 offline migration with consolidation) per the plan. No
 -- UUID7 PK columns or TEXT id columns are created here (file removal
 -- is by definition not a schema migration). The companion file removal
--- step for /Users/les/.claude/data/sessions.duckdb is script 009.
+-- step for ~/.claude/data/sessions.duckdb is script 009.
 
 BEGIN;
 -- No DDL: this script is a documentation marker for the Phase 0.5

@@ -392,7 +392,7 @@ def _get_most_recent_client_repo(git_repos: list[tuple[float, str]]) -> str | No
 
 def _find_recent_git_repository() -> str | None:
     """Look for recent git repositories in common project directories."""
-    for projects_dir in ("/Users/les/Projects", str(Path.home() / "Projects")):
+    for projects_dir in (str(Path.home() / "Projects"),):
         projects_path = Path(projects_dir)
         if not projects_path.exists():
             continue

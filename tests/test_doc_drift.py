@@ -2,7 +2,7 @@
 
 These tests pin three classes of facts that have drifted in past releases:
 
-1. The total number of MCP tools exposed by the server (matches README/CLAUDE.md claims).
+1. The total number of MCP tools exposed by the server (matches README/AGENTS.md claims).
 2. Documented environment variables are actually read by the package code.
 3. The HTTP ``User-Agent`` string interpolates from ``__version__`` rather than
    hardcoding a version literal.
@@ -35,7 +35,7 @@ EXPECTED_MIN_TOOLS = 100
 
 @pytest.mark.asyncio
 async def test_mcp_tool_count_matches_documented() -> None:
-    """Pin the canonical MCP tool count so README/CLAUDE.md claims stay in sync."""
+    """Pin the canonical MCP tool count so README/AGENTS.md claims stay in sync."""
     old_profile = os.environ.get("SESSION_BUDDY_TOOL_PROFILE")
     os.environ["SESSION_BUDDY_TOOL_PROFILE"] = "full"
     try:
@@ -50,7 +50,7 @@ async def test_mcp_tool_count_matches_documented() -> None:
 
     assert len(tools) >= EXPECTED_MIN_TOOLS, (
         f"Expected >= {EXPECTED_MIN_TOOLS} tools at full profile, got {len(tools)}. "
-        "Update README.md / CLAUDE.md tool counts, or relax this threshold."
+        "Update README.md / AGENTS.md tool counts, or relax this threshold."
     )
 
 
@@ -58,7 +58,7 @@ async def test_mcp_tool_count_matches_documented() -> None:
 # Env var wiring guard
 # ---------------------------------------------------------------------------
 
-# Documented env vars from README.md / CLAUDE.md / .env.example. Each entry
+# Documented env vars from README.md / AGENTS.md / .env.example. Each entry
 # is verified to be read via ``os.getenv`` (or ``os.environ.get``) somewhere
 # in the package source tree.
 #
@@ -96,7 +96,7 @@ def _read_source_text() -> str:
 
 
 def test_documented_env_vars_are_wired() -> None:
-    """Every env var documented in README/CLAUDE.md must be read by package code."""
+    """Every env var documented in README/AGENTS.md must be read by package code."""
     src = _read_source_text()
     missing: list[str] = []
     for var in DOCUMENTED_ENV_VARS:

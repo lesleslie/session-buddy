@@ -1,7 +1,7 @@
 """CI guard: pin session-buddy MCP tool count to prevent docs drift.
 
 Refreshed 2026-08-19 from stale `42 MCP tools` claim in README.md:330 and
-CLAUDE.md:443, then re-verified 2026-11-21 against the live surface. The
+AGENTS.md, then re-verified 2026-11-21 against the live surface. The
 FULL profile count is 227 after adding the mandatory embedding-system
 inspection tool (fleet standard §3.5).
 
@@ -36,7 +36,7 @@ If this test fails, regenerate the count with:
         "import asyncio; from session_buddy.server_optimized import build_live_server; \\
         print(len(asyncio.run(build_live_server().list_tools())))"
 
-Then update this assertion AND the README/CLAUDE.md tool counts in the
+Then update this assertion AND the README/AGENTS.md tool counts in the
 same commit.
 """
 
@@ -111,5 +111,5 @@ def test_full_profile_tool_count_pinned() -> None:
 
     assert len(names) == EXPECTED_FULL_TOOL_COUNT, (
         f"Tool count drifted from {EXPECTED_FULL_TOOL_COUNT} to {len(names)}. "
-        "Update the README/CLAUDE.md tool counts + this test in the same commit."
+        "Update the README/AGENTS.md tool counts + this test in the same commit."
     )

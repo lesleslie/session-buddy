@@ -5,7 +5,7 @@ Targets error branches and helper paths not exercised by the existing
 code paths (not the entire dependency chain) by patching at well-defined
 boundaries.
 
-Conventions follow the project CLAUDE.md:
+Conventions follow the project AGENTS.md:
 - ``from __future__ import annotations`` first line of source
 - Modern ``X | None`` / ``list[str]`` syntax
 - ``@pytest.mark.unit`` markers

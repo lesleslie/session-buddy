@@ -58,7 +58,7 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b10\.\d+\.\d+\.\d+\b"), "10."),
     (re.compile(r"\b192\.168\.\d+\.\d+\b"), "192"),
     (re.compile(r"\b172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+\b"), "172"),
-    (re.compile(r"/Users/[^/\s]+/\.ssh/"), "/.ssh/"),
+    (re.compile(r"/(?:Users|home)/[^/\s]+/\.ssh/"), "/.ssh/"),
     (re.compile(r"~/\.ssh/"), "~/.ssh/"),
     (re.compile(r"\S+@\S+\.\S+"), "@"),
     (re.compile(r"\+?\d{1,3}[-.\s]??\(?\d{1,4}\)?[-.\s]??\d{1,4}[-.\s]??\d{1,9}"), "0"),

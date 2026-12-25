@@ -355,17 +355,21 @@ async def check_auto_capture_recent(db_path: Path | None = None) -> ComponentHea
 async def check_claude_hooks_config() -> ComponentHealth:
     """Verify the global Claude Code hooks config has the expected events.
 
-    Reads ``/Users/les/.claude/settings.local.json`` (the canonical
-    session-buddy hooks host) and asserts ``SessionStart`` and
-    ``SessionEnd`` are present, and that the script paths they invoke
-    resolve on disk.
+    Reads the Claude Code settings file resolved from
+    ``paths.claude_settings_path`` in the active configuration (default
+    ``~/.claude/settings.local.json``; override with
+    ``SESSION_BUDDY_PATHS__CLAUDE_SETTINGS_PATH``) and asserts
+    ``SessionStart`` and ``SessionEnd`` are present, and that the script
+    paths they invoke resolve on disk.
 
     Read-only — does NOT modify the file. If hooks are missing, that's
     a configuration problem the user should fix deliberately, not
     something the doctor should auto-rewire.
     """
+    from session_buddy.settings import get_settings
+
     name = "claude_hooks_config"
-    settings_path = Path("/Users/les/.claude/settings.local.json")
+    settings_path = Path(get_settings().paths.claude_settings_path)
     if not settings_path.exists():
         return ComponentHealth(
             name=name,

@@ -3,7 +3,7 @@
 -- Plan: docs/plans/2026-10-11-uuid7-only-migration.md (Phase 0, script 9 of 10)
 -- Description: Document the filesystem-level removal of the duplicate /
 --              vestigial session-buddy DuckDB file at
---              /Users/les/.claude/data/sessions.duckdb. The canonical
+--              ~/.claude/data/sessions.duckdb. The canonical
 --              session-buddy store is reflection.duckdb; sessions.duckdb
 --              was a parallel database that the session-buddy hot path
 --              no longer reads or writes. The UUID7 consolidation
@@ -13,7 +13,7 @@
 -- marker. The actual removal is a filesystem-level operation executed in
 -- Phase 0.5 (offline maintenance window) step 6:
 --
---   rm -f /Users/les/.claude/data/sessions.duckdb*
+--   rm -f ~/.claude/data/sessions.duckdb*
 --
 -- The trailing glob covers sessions.duckdb itself plus any auxiliary
 -- DuckDB write-ahead-log files (sessions.duckdb.wal) and any temporary
@@ -35,7 +35,7 @@
 --     itself is the problem.
 --
 -- Phase 0.5 step 6 command (verbatim):
---   rm -f /Users/les/.claude/data/sessions.duckdb*
+--   rm -f ~/.claude/data/sessions.duckdb*
 --
 -- Pre-wipe archive (Phase 1 step 3, already complete per the plan):
 --   sessions.duckdb is included in the
@@ -67,10 +67,10 @@
 -- (Strict-UUID7 offline migration with consolidation) per the plan. No
 -- UUID7 PK columns or TEXT id columns are created here (file removal
 -- is by definition not a schema migration). The companion file removal
--- step for /Users/les/.mahavishnu/outbox.duckdb is script 010.
+-- step for ~/.mahavishnu/outbox.duckdb is script 010.
 
 BEGIN;
 -- No DDL: this script is a documentation marker for the Phase 0.5
--- filesystem-level `rm -f /Users/les/.claude/data/sessions.duckdb*`.
+-- filesystem-level `rm -f ~/.claude/data/sessions.duckdb*`.
 -- The migration runner treats this script as a no-op pass.
 COMMIT;

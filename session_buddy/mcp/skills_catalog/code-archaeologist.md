@@ -112,7 +112,7 @@ result = await mcp__session_buddy__session_buddy_code_call_chain(
     symbol_name="init_signer_feed_state",
     direction="both",
     max_depth=10,
-    repo_path="/Users/les/Projects/session-buddy",
+    repo_path="/path/to/session-buddy",
 )
 # result["chain"] is the list of caller/callee records.
 ```

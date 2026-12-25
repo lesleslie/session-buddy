@@ -281,7 +281,7 @@ def main():
 
     print("\n✅ For more information, see:")
     print("   - session_buddy/mcp/auth.py (implementation)")
-    print("   - Session-Buddy CLAUDE.md (documentation)")
+    print("   - Session-Buddy AGENTS.md (documentation)")
 
 
 if __name__ == "__main__":

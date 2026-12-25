@@ -238,8 +238,20 @@ class PathsConfig(_BaseConfig):
         default_factory=lambda: resolve_state_dir() / "session-buddy.log",
         description="Log file path",
     )
+    claude_settings_path: Path = Field(
+        default_factory=lambda: Path(
+            os.path.expanduser("~/.claude/settings.local.json")
+        ),
+        description="Claude Code settings file inspected by the doctor hooks check",
+    )
 
-    @field_validator("data_dir", "log_dir", "global_workspace_path", "log_file_path")
+    @field_validator(
+        "data_dir",
+        "log_dir",
+        "global_workspace_path",
+        "log_file_path",
+        "claude_settings_path",
+    )
     @classmethod
     def _expand_user_paths(cls, v: Path | str) -> Path:
         """Expand ``~`` to home directory."""

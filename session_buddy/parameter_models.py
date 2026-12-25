@@ -70,7 +70,7 @@ class WorkingDirectoryParams(BaseModel):
     working_directory: str | None = Field(
         default=None,
         description="Optional working directory override (defaults to PWD environment variable or current directory)",
-        examples=[".", "/Users/username/project", "~/Projects/my-app"],
+        examples=[".", "/home/username/project", "~/Projects/my-app"],
     )
 
     @field_validator("working_directory")

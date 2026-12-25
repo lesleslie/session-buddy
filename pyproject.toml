@@ -68,7 +68,10 @@ dependencies = [
     # Phase 3 (REQ-HOSTINT-003): 0.38.0 is the floor for
     # ``mcp_common.skills_signer`` (the shared ed25519 signing
     # implementation that ``session_buddy.skills_signer`` re-exports).
-    "mcp-common>=0.38.0",
+    # Phase 4: 0.39.0 is the floor for ``mcp_common.instruction_drift``
+    # (the shared instruction drift audit that
+    # ``scripts/audit_instruction_drift.py`` delegates to).
+    "mcp-common>=0.39.0",
     # Wave 3 (W3): oneiric listed as a *direct* dependency even though
     # mcp-common transitively pulls it in. Action kits (``SecuritySignatureAction``,
     # ``DataSanitizeAction``, etc.) are part of oneiric's public API surface,

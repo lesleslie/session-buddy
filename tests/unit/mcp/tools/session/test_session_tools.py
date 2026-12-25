@@ -303,8 +303,8 @@ class TestFindRecentGitRepository:
             return []
 
         monkeypatch.setattr(mod, "_collect_git_repos", fake_collect)
-        # Both /Users/les/Projects and ~/Projects exist on the test host,
-        # but the fake_collect returns empty.
+        # ~/Projects may exist on the test host, but the fake_collect
+        # returns empty.
         assert _find_recent_git_repository() is None
 
 

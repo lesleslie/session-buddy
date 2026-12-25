@@ -38,7 +38,7 @@ class SessionPaths:
     Example:
         >>> paths = SessionPaths.from_home()
         >>> print(paths.claude_dir)
-        PosixPath('/Users/username/.claude')
+        PosixPath('/home/username/.claude')
 
         >>> # Use with DI container
         >>> depends.set(SessionPaths, paths)
