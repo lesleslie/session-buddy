@@ -15,13 +15,11 @@ this file.
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
 from pathlib import Path
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Tool count guard
@@ -60,7 +58,9 @@ async def test_mcp_tool_count_matches_documented() -> None:
 
 # Documented env vars from README.md / AGENTS.md / .env.example. Each entry
 # is verified to be read via ``os.getenv`` (or ``os.environ.get``) somewhere
-# in the package source tree.
+# in the package source tree, either as a string literal or through a
+# module-level constant assigned that literal (e.g. ``AKOSHA_URL_ENV =
+# "AKOSHA_URL"`` passed to ``os.getenv(AKOSHA_URL_ENV, ...)``).
 #
 # Limitation: ``SESSION_BUDDY_TOOL_PROFILE`` is documented
 # but consumed indirectly via Pydantic Settings or string-literal forwarding
@@ -95,17 +95,36 @@ def _read_source_text() -> str:
     return "\n".join(chunks)
 
 
+def _module_constants_for(src: str, value: str) -> set[str]:
+    """Return module-level constant names assigned the exact string ``value``."""
+    return set(
+        re.findall(
+            rf"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[\"']{re.escape(value)}[\"']\s*(?:#.*)?$",
+            src,
+            re.MULTILINE,
+        )
+    )
+
+
+def _env_var_is_read(src: str, var: str) -> bool:
+    """Whether ``src`` reads ``var`` via os.getenv/os.environ.get, literal or constant."""
+    targets = [rf"[\"']{re.escape(var)}[\"']"]
+    targets.extend(
+        rf"\b{re.escape(constant)}\b"
+        for constant in _module_constants_for(src, var)
+    )
+    pattern = re.compile(
+        rf"os\.(?:getenv|environ\.get)\(\s*(?:{'|'.join(targets)})",
+    )
+    return pattern.search(src) is not None
+
+
 def test_documented_env_vars_are_wired() -> None:
     """Every env var documented in README/AGENTS.md must be read by package code."""
     src = _read_source_text()
-    missing: list[str] = []
-    for var in DOCUMENTED_ENV_VARS:
-        pattern = re.compile(
-            rf"os\.getenv\(\s*[\"']{re.escape(var)}[\"']|"
-            rf"os\.environ\.get\(\s*[\"']{re.escape(var)}[\"']",
-        )
-        if not pattern.search(src):
-            missing.append(var)
+    missing: list[str] = [
+        var for var in DOCUMENTED_ENV_VARS if not _env_var_is_read(src, var)
+    ]
     assert not missing, (
         f"Documented env vars not read by package code: {missing}. "
         "Either remove them from docs or wire them via os.getenv."
