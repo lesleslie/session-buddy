@@ -233,22 +233,6 @@ playwright-report/
 playwright-results.json
 test-results/
 
-
-# The package ships a tracked `session_buddy/data/` directory, but the
-# shared `data/` rule above excludes it from every build (hatchling
-# honours .gitignore when selecting wheel files). This negation is
-# repo-local and lives outside the shared block, so `crackerjack gitignore
-# sync` keeps it.
-#
-# The rule bites twice. `git` does not honour an ignore rule against a
-# file that is already tracked, so the YAML stayed in the index -- but
-# hatchling applies the ignore patterns without consulting the index, so
-# the file was dropped from the wheel. `session_buddy/core/
-# intent_detector.py` reads it relative to the installed package, so an
-# installed session-buddy silently fell back to its default patterns.
-!session_buddy/data/
-
-
 # >>> bodai-shared-gitignore >>>
 # Source of truth: crackerjack/templates/GITIGNORE_BODAI.md
 # Enforced by: crackerjack check `gitignore-conformance`
@@ -435,3 +419,19 @@ test-results/
 #     !session_buddy/data/     # in session-buddy/.gitignore
 data/
 # <<< bodai-shared-gitignore <<<
+
+# The package ships a tracked `session_buddy/data/` directory, but the
+# shared `data/` rule above excludes it from every build (hatchling
+# honours .gitignore when selecting wheel files). This negation MUST sit
+# below the shared block: gitignore's last matching pattern wins, and
+# `crackerjack gitignore sync` splices the block in place so repo-local
+# rules below it are preserved.
+#
+# The rule bites twice. `git` does not honour an ignore rule against a
+# file that is already tracked, so the YAML stayed in the index -- but
+# hatchling applies the ignore patterns without consulting the index, so
+# the file was dropped from the wheel. `session_buddy/core/
+# intent_detector.py` reads it relative to the installed package, so an
+# installed session-buddy silently fell back to its default patterns.
+!session_buddy/data/
+!session_buddy/data/**
