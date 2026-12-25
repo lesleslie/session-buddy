@@ -1,7 +1,7 @@
 """Unit tests for the Phase 1 server-published skills tools.
 
 Covers:
-- static catalog integrity (3 starter skills with valid metadata)
+- static catalog integrity (4 starter skills with valid metadata)
 - B-4 path-traversal allowlist at the API boundary
 - signature verification round-trip on ``get_skill`` response
 - H-6 collision: the previous ``list_skills`` MCP tool name is now
@@ -9,9 +9,11 @@ Covers:
   while the bare ``list_skills`` name is reclaimed by
   ``session_buddy_list_skills`` for the new packaging-metadata shape
 
-These tests do NOT spin up the MCP server — they exercise
-``register_skill_tools`` against a real FastMCP app so the
-``@app.tool(name=...)`` decorators bind the public surface exactly
+The wire shape, allowlist, and metadata construction live in
+``mcp_common.skills_tools``; this module owns the catalog, the body
+loader, the signing policy, and the cycle bump. These tests do NOT spin
+up the MCP server — they exercise ``register_skill_tools`` against a
+real FastMCP app so the registration binds the public surface exactly
 as the production wiring does, then call the registered functions
 directly.
 """
@@ -21,6 +23,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from mcp_common.canonical_schemas._validators import allowlisted_name
+from mcp_common.skills_tools import _build_unsigned_metadata as _factory_metadata
+from mcp_common.skills_tools import _strip_body
 
 from session_buddy.mcp.signer_feed import (
     SignerFeedState,
@@ -29,12 +34,12 @@ from session_buddy.mcp.signer_feed import (
 from session_buddy.mcp.skill_schema import SkillMetadata
 from session_buddy.mcp.tools.skill_tools import (
     _CATALOG_DIR,
+    _SERVER_KEY,
     _STATIC_SKILLS,
     _STATIC_SKILLS_BY_NAME,
-    _build_unsigned_metadata,
-    _is_allowlisted,
+    _body_loader,
     _read_body,
-    _sign_metadata,
+    _sign,
     register_skill_tools,
 )
 from session_buddy.skills_signer import (
@@ -93,6 +98,18 @@ async def _all_tool_names(app: Any) -> set[str]:
     return {getattr(t, "name", None) for t in tools}
 
 
+def _build_unsigned_metadata(name: str) -> SkillMetadata:
+    """Build the factory's unsigned metadata for a static skill.
+
+    Mirrors what ``mcp_common.skills_tools._get_skill_impl`` does: look
+    up the catalog entry, load its body through ``_body_loader`` via the
+    catalog filename, strip it, and let the factory build the schema.
+    """
+    entry = _STATIC_SKILLS_BY_NAME[name]
+    body = _strip_body(_body_loader(name))
+    return _factory_metadata(entry, server_key=_SERVER_KEY, body=body)
+
+
 # ---------------------------------------------------------------------------
 # Static catalog
 # ---------------------------------------------------------------------------
@@ -118,11 +135,9 @@ class TestStaticCatalog:
                 f"{_CATALOG_DIR / entry['body_filename']}"
             )
 
-    def test_server_name_is_session_buddy(self) -> None:
+    def test_server_key_is_session_buddy(self) -> None:
         """The H-6 reclaim uses the server-prefixed MCP tool name."""
-        from session_buddy.mcp.tools.skill_tools import _SERVER_NAME
-
-        assert _SERVER_NAME == "session_buddy"
+        assert _SERVER_KEY == "session_buddy"
 
     def test_build_unsigned_metadata_search_sessions(self) -> None:
         m = _build_unsigned_metadata("search-sessions")
@@ -134,17 +149,18 @@ class TestStaticCatalog:
         assert m.content_type == "skill"
         assert m.signature is None
         assert m.server_pubkey_id is None
-        # SHA-256 of the body matches the recorded content_hash
-        body = _read_body("search-sessions.md")
+        # SHA-256 of the stripped body matches the recorded content_hash
+        body = _strip_body(_read_body("search-sessions.md"))
         assert m.content_hash == _sha256_hex(body.encode("utf-8"))
         assert m.body_size == len(body.encode("utf-8"))
 
-    def test_build_unsigned_metadata_unknown_raises(self) -> None:
-        with pytest.raises(KeyError, match="unknown skill"):
-            _build_unsigned_metadata("does-not-exist")
+    def test_unknown_skill_not_in_catalog(self) -> None:
+        assert "does-not-exist" not in _STATIC_SKILLS_BY_NAME
+        with pytest.raises(KeyError):
+            _body_loader("does-not-exist")
 
     def test_all_static_skills_build_metadata(self) -> None:
-        """Every catalog entry round-trips through _build_unsigned_metadata."""
+        """Every catalog entry round-trips through the factory builder."""
         for entry in _STATIC_SKILLS:
             m = _build_unsigned_metadata(entry["name"])
             assert m.tool_refs == entry["tool_refs"]
@@ -153,7 +169,9 @@ class TestStaticCatalog:
 
     def test_static_skills_by_name_index_complete(self) -> None:
         """The O(1) name index covers every entry in the static list."""
-        assert set(_STATIC_SKILLS_BY_NAME) == {entry["name"] for entry in _STATIC_SKILLS}
+        assert set(_STATIC_SKILLS_BY_NAME) == {
+            entry["name"] for entry in _STATIC_SKILLS
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -162,7 +180,7 @@ class TestStaticCatalog:
 
 
 class TestAllowlistBoundary:
-    """Mirror ``SkillMetadata`` validation at the API boundary."""
+    """The shared validator mirrors ``SkillMetadata`` validation at the boundary."""
 
     @pytest.mark.parametrize(
         "name",
@@ -176,7 +194,7 @@ class TestAllowlistBoundary:
         ],
     )
     def test_accepted_names(self, name: str) -> None:
-        assert _is_allowlisted(name) is True
+        assert allowlisted_name(name) is True
 
     @pytest.mark.parametrize(
         "name",
@@ -202,7 +220,7 @@ class TestAllowlistBoundary:
         ],
     )
     def test_rejected_names(self, name: str) -> None:
-        assert _is_allowlisted(name) is False
+        assert allowlisted_name(name) is False
 
 
 # ---------------------------------------------------------------------------
@@ -211,16 +229,24 @@ class TestAllowlistBoundary:
 
 
 class TestSignatureRoundTrip:
-    """``_sign_metadata`` produces a signature that verifies against the manifest."""
+    """``_sign`` produces a signature that verifies against the manifest."""
+
+    def setup_method(self) -> None:
+        reset_signer_feed_state()
+
+    def teardown_method(self) -> None:
+        reset_signer_feed_state()
+        _install_state(None)
 
     def test_sign_then_verify(self) -> None:
         keypair = generate_keypair()
         signer = SkillsSigner.from_keypair(keypair)
         manifest = build_pubkey_manifest(keypair)
         assert not manifest.is_empty()
+        _install_state(SignerFeedState(manifest=manifest, signer=signer))
 
         m = _build_unsigned_metadata("search-sessions")
-        signed = _sign_metadata(m, signer)
+        signed = _sign(m)
         assert signed.signature is not None
         assert signed.server_pubkey_id == keypair.key_id
 
@@ -234,6 +260,13 @@ class TestSignatureRoundTrip:
             manifest,
         )
         assert manifest_entry.key_id == keypair.key_id
+
+    def test_sign_without_state_raises(self) -> None:
+        """Pre-lifespan: ``_sign`` raises so the factory returns the envelope."""
+        _install_state(None)
+        m = _build_unsigned_metadata("search-sessions")
+        with pytest.raises(RuntimeError, match="not initialized"):
+            _sign(m)
 
 
 # ---------------------------------------------------------------------------
@@ -300,6 +333,20 @@ class TestMCPToolRegistration:
         assert meta["server_pubkey_id"] is not None
         # body has the YAML frontmatter
         assert result["body"].startswith("---\nname: search-sessions")
+
+    @pytest.mark.asyncio
+    async def test_get_skill_content_hash_matches_body(self) -> None:
+        """Factory B-6: content_hash is the sha256 of the returned (stripped) body."""
+        state = _seed_state()
+        _install_state(state)
+        app = _build_app()
+        tool = await _resolve_tool(app, "session_buddy_get_skill")
+        result = await tool("search-sessions")
+        assert result["success"] is True
+        meta = result["metadata"]
+        expected = _sha256_hex(result["body"].encode("utf-8"))
+        assert meta["content_hash"] == expected
+        assert meta["body_size"] == len(result["body"].encode("utf-8"))
 
     @pytest.mark.asyncio
     async def test_get_skill_signature_verifies(self) -> None:
@@ -426,7 +473,7 @@ class TestBodaiSessionBuddyTaskSystemSkill:
         assert (_CATALOG_DIR / "bodai-session-buddy-task-system.md").is_file()
 
     def test_build_unsigned_metadata_for_task_system(self) -> None:
-        """The new skill round-trips through _build_unsigned_metadata."""
+        """The new skill round-trips through the factory metadata builder."""
         m = _build_unsigned_metadata("bodai-session-buddy-task-system")
         assert isinstance(m, SkillMetadata)
         assert m.server == "session_buddy"
@@ -436,8 +483,8 @@ class TestBodaiSessionBuddyTaskSystemSkill:
         assert m.content_type == "skill"
         assert m.signature is None
         assert m.server_pubkey_id is None
-        # SHA-256 of the body matches the recorded content_hash
-        body = _read_body("bodai-session-buddy-task-system.md")
+        # SHA-256 of the stripped body matches the recorded content_hash
+        body = _strip_body(_read_body("bodai-session-buddy-task-system.md"))
         assert m.content_hash == _sha256_hex(body.encode("utf-8"))
         assert m.body_size == len(body.encode("utf-8"))
 
