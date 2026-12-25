@@ -75,11 +75,13 @@ async def add_embedding_column(conn: Any, dry_run: bool = False) -> bool:
         print("[DRY RUN] Would add embedding column to kg_entities")
         return True
 
+    import duckdb
+
     try:
         conn.execute("ALTER TABLE kg_entities ADD COLUMN embedding FLOAT[384]")
         print("✅ Added embedding column to kg_entities")
         return True
-    except Exception as e:
+    except duckdb.Error as e:
         print(f"❌ Failed to add embedding column: {e}")
         return False
 
@@ -111,7 +113,7 @@ async def generate_embedding_for_entity(entity: dict[str, Any]) -> list[float] |
         embedding = await generate_embedding(text)
 
         return embedding
-    except Exception as e:
+    except (ImportError, KeyError, TypeError, ValueError, RuntimeError, OSError) as e:
         print(f"⚠️  Failed to generate embedding for {entity['name']}: {e}")
         return None
 
@@ -184,7 +186,7 @@ async def migrate_embeddings(
             print("⚠️  ONNX session not available, trying transformers fallback")
 
         print("✅ Embedding system initialized")
-    except Exception as e:
+    except (ImportError, OSError, RuntimeError) as e:
         print(f"❌ Failed to initialize embedding system: {e}")
         return {"error": f"Failed to initialize embedding system: {e}"}
 
@@ -226,7 +228,7 @@ async def migrate_embeddings(
                         (embedding, entity["id"]),
                     )
                     success_count += 1
-                except Exception as e:
+                except (duckdb.Error, ValueError, TypeError) as e:
                     print(f"  ❌ Failed to update {entity['name']}: {e}")
                     failed_count += 1
             else:

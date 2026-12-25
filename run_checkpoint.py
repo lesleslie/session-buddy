@@ -32,7 +32,7 @@ async def main():
         elif "quality_score" in result.lower():
             print(f"\n📊 {result}")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: checkpoint entry point prints any error and returns 1
         print(f"❌ Checkpoint failed: {e}")
         import traceback
 

@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import json
 import subprocess
 import time
@@ -33,7 +34,11 @@ class QualityTracker:
     def run_command(self, cmd: list[str]) -> tuple[int, str, str]:
         """Run command and return exit code, stdout, stderr."""
         result = subprocess.run(
-            cmd, capture_output=True, text=True, cwd=self.project_dir
+            cmd,
+            capture_output=True,
+            text=True,
+            cwd=self.project_dir,
+            check=False,
         )
         return result.returncode, result.stdout, result.stderr
 
@@ -63,7 +68,7 @@ class QualityTracker:
                 data = json.loads(cov_file.read_text())
                 total_coverage = data.get("totals", {}).get("percent_covered", 0)
                 return {"coverage_pct": round(total_coverage, 1)}
-        except Exception as e:
+        except (OSError, ValueError, TypeError, AttributeError) as e:
             return {"coverage_pct": 0, "error": str(e)}
 
         # Fallback: parse from terminal output
@@ -106,7 +111,7 @@ class QualityTracker:
         typed_funcs = 0
 
         for file in py_files:
-            try:
+            with contextlib.suppress(OSError, UnicodeDecodeError):
                 content = file.read_text()
                 # Count function definitions
                 import re
@@ -116,8 +121,6 @@ class QualityTracker:
                 hints = len(re.findall(r"def \w+\([^)]*\) ->", content))
                 total_funcs += funcs
                 typed_funcs += hints
-            except Exception:
-                pass
 
         coverage = (typed_funcs / total_funcs * 100) if total_funcs > 0 else 0
 
@@ -139,11 +142,9 @@ class QualityTracker:
         total_tests = 0
 
         for test_file in test_files:
-            try:
+            with contextlib.suppress(OSError, UnicodeDecodeError):
                 content = test_file.read_text()
                 total_tests += content.count("def test_")
-            except Exception:
-                pass
 
         return {"test_count": total_tests}
 
@@ -288,7 +289,7 @@ class QualityTracker:
             history = history[-100:]
 
             history_file.write_text(json.dumps(history, indent=2))
-        except Exception as e:
+        except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"⚠️  Could not save history: {e}")
 
 

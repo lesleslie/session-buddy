@@ -28,6 +28,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -204,7 +205,7 @@ class JSONToSQLiteMigrator:
                 if file_stats.failed > 0:
                     print(f"  ✗ Failed: {file_stats.failed}")
 
-            except Exception as e:
+            except (OSError, ValueError, sqlite3.Error) as e:
                 print(f"  ✗ Error: {e}")
                 total_stats.failed += 1
                 total_stats.errors.append(f"{json_file}: {e}")
@@ -275,7 +276,13 @@ class JSONToSQLiteMigrator:
                     self._import_invocation(conn, invocation)
                     stats.imported += 1
 
-                except Exception as e:
+                except (
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                    AttributeError,
+                    sqlite3.Error,
+                ) as e:
                     stats.failed += 1
                     stats.errors.append(
                         f"{invocation.skill_name}@{invocation.invoked_at}: {e}"
@@ -509,18 +516,16 @@ class JSONToSQLiteMigrator:
                     db_invocations = 0
                 finally:
                     conn.close()
-            except Exception:
+            except sqlite3.Error, OSError:
                 # Database exists but can't be read
                 db_invocations = 0
 
         # Count JSON invocations
         json_invocations = 0
         for json_file in json_files:
-            try:
+            with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
                 data = json.loads(json_file.read_text())
                 json_invocations += len(data.get("invocations", []))
-            except Exception:
-                pass
 
         return {
             "json_files_found": len(json_files),

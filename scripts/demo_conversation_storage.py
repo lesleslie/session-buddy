@@ -155,7 +155,7 @@ async def main() -> int:
     try:
         await demo_conversation_storage()
         return 0
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo entry point prints any error and returns 1
         print(f"\n❌ Demo failed: {e}")
         import traceback
 

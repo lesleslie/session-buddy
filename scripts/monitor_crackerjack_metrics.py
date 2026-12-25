@@ -948,7 +948,7 @@ Examples:
     except sqlite3.Error as e:
         print(f"Database error: {e}", file=sys.stderr)
         return 1
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: metrics CLI reports any unexpected error and returns 1
         print(f"Unexpected error: {e}", file=sys.stderr)
         return 1
 

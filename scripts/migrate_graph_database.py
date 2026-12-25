@@ -357,7 +357,7 @@ Examples:
     except FileNotFoundError:
         sys.exit(0)  # Not an error, just nothing to migrate
 
-    except Exception:
+    except Exception:  # noqa: BLE001 - cli_top_level: migration CLI prints any traceback and exits 1
         import traceback
 
         traceback.print_exc()

@@ -405,7 +405,7 @@ async def _probe_provider(width: int) -> bool:
 
     try:
         vector = await generate_embedding("embedding-migration-probe", width)
-    except Exception:
+    except Exception:  # noqa: BLE001 - health_probe: any provider error means the probe reports unavailable
         return False
     return vector is not None and len(vector) == width
 
@@ -1021,7 +1021,7 @@ async def _reembed(
         # to a file.
         conn.execute("LOAD 'vss'")
         conn.execute("SET hnsw_enable_experimental_persistence=true")
-    except Exception:
+    except duckdb.Error:
         print(
             "WARNING: the vss extension is not available; the rows will be "
             "re-embedded later, from the server."
@@ -1359,7 +1359,7 @@ def _open_duckdb_state(
     """
     try:
         conn = duckdb.connect(str(db_path))
-    except Exception as exc:
+    except (duckdb.Error, OSError) as exc:
         print(f"ERROR: could not open {db_path}: {exc}")
         print("DuckDB is single-writer -- stop the session-buddy server first.")
         return None

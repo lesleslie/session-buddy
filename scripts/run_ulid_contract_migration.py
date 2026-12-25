@@ -84,7 +84,7 @@ def run_contract_migration():
         print("   3. Deploy to production")
         print()
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: migration script reports any failure and exits 1
         print(f"   ❌ Migration failed: {e}")
         sys.exit(1)
     finally:

@@ -130,7 +130,7 @@ def fix_database_schema() -> bool:
     except ImportError:
         print("❌ DuckDB not available")
         return False
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: fix script reports any schema failure and returns False
         print(f"❌ Schema fix failed: {e}")
         return False
 
@@ -172,7 +172,7 @@ def test_embedding_system() -> bool:
 
         return asyncio.run(test())
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: embedding self-test reports any failure and returns False
         print(f"❌ Embedding test failed: {e}")
         return False
 

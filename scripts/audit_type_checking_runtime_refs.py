@@ -383,7 +383,12 @@ def _format_context(node: ast.AST) -> str:
     """Short snippet describing how the offending name is used."""
     try:
         return ast.unparse(node).split("\n")[0][:120]
-    except Exception:  # pragma: no cover — defensive
+    except (
+        ValueError,
+        TypeError,
+        AttributeError,
+        RecursionError,
+    ):  # pragma: no cover — defensive
         return f"<{type(node).__name__}>"
 
 

@@ -120,7 +120,7 @@ def demo_session_buddy_auth():
         print("✅ JWT Manager initialized")
         print(f"   Algorithm: {manager.algorithm}")
         print(f"   Expiration: {manager.expire_minutes} minutes")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo step reports any failure and returns
         print(f"❌ Failed to create JWT Manager: {e}")
         return
 
@@ -134,7 +134,7 @@ def demo_session_buddy_auth():
         )
         print("✅ Token created successfully")
         print(f"   Token (first 50 chars): {token[:50]}...")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo step reports any failure and returns
         print(f"❌ Failed to generate token: {e}")
         return
 
@@ -148,7 +148,7 @@ def demo_session_buddy_auth():
         print(f"   Role: {payload.get('role', 'N/A')}")
         print(f"   Projects: {payload.get('projects', 'N/A')}")
         print(f"   Issuer: {payload['iss']}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo step reports any failure and returns
         print(f"❌ Failed to verify token: {e}")
         return
 
@@ -186,7 +186,7 @@ def demo_session_buddy_auth():
         # Verify refreshed token has extended expiration
         new_payload = manager.verify_token(new_token)
         print(f"   Refreshed at: {new_payload.get('refreshed_at', 'N/A')}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo step reports any failure and continues
         print(f"❌ Failed to refresh token: {e}")
 
     # Test generate_test_token utility
@@ -196,7 +196,7 @@ def demo_session_buddy_auth():
         test_token = generate_test_token("test_user")
         print("✅ Test token generated")
         print(f"   Token (first 50 chars): {test_token[:50]}...")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: demo step reports any failure and continues
         print(f"❌ Failed to generate test token: {e}")
 
     print("\n" + "=" * 60)

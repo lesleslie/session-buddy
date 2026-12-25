@@ -56,7 +56,7 @@ def main() -> int:
             return 1
 
         return 0
-    except Exception as e:
+    except duckdb.Error as e:
         print(f"❌ Failed to add embedding column: {e}")
         return 1
 

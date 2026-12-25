@@ -28,7 +28,7 @@ for py_file in core_dir.rglob("*.py"):
                 if isinstance(node, ast.ImportFrom):
                     if node.module and "session_buddy.mcp" in node.module:
                         mcp_imports.append(f"{py_file}:{node.lineno}")
-        except Exception as e:
+        except (OSError, SyntaxError, ValueError, RecursionError) as e:
             issues.append(f"Failed to parse {py_file}: {e}")
 
 if mcp_imports:

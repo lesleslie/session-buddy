@@ -61,6 +61,7 @@ def run_vulture(package_path: Path, min_confidence: int = 80) -> ToolResult:
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
         duration_ms = (time.time() - start_time) * 1000
 
@@ -110,7 +111,7 @@ def run_vulture(package_path: Path, min_confidence: int = 80) -> ToolResult:
             issues_found=0,
             error_message="Timeout after 120s",
         )
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
         duration_ms = (time.time() - start_time) * 1000
         return ToolResult(
             tool_name="Vulture",
@@ -142,6 +143,7 @@ def run_deadcode(package_path: Path) -> ToolResult:
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
         duration_ms = (time.time() - start_time) * 1000
 
@@ -169,7 +171,7 @@ def run_deadcode(package_path: Path) -> ToolResult:
             issues_found=0,
             error_message="Timeout after 120s",
         )
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
         duration_ms = (time.time() - start_time) * 1000
         return ToolResult(
             tool_name="deadcode",
@@ -194,6 +196,7 @@ def run_skylos(package_path: Path) -> ToolResult:
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
         duration_ms = (time.time() - start_time) * 1000
 
@@ -230,7 +233,7 @@ def run_skylos(package_path: Path) -> ToolResult:
             issues_found=0,
             error_message="Timeout after 120s",
         )
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
         duration_ms = (time.time() - start_time) * 1000
         return ToolResult(
             tool_name="Skylos",

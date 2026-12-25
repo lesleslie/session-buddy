@@ -203,7 +203,7 @@ def test_run_safe_concurrent_sanitization():
             # Verify secret not leaked
             assert f"SECRET_{threading.get_ident()}" not in result.stdout
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - background_task: worker thread records any failure for the assertion below
             errors.append(e)
         finally:
             # Cleanup

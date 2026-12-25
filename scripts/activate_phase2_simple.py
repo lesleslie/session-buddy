@@ -119,7 +119,7 @@ def generate_embeddings_sync() -> dict[str, int]:
                     f"  Progress: {generated}/{entities_without} embeddings generated"
                 )
 
-        except Exception as e:
+        except (duckdb.Error, ValueError, TypeError) as e:
             print(f"  ⚠️  Failed to generate embedding for {name}: {e}")
             skipped += 1
             continue
@@ -227,7 +227,7 @@ def discover_relationships_sync(threshold: float = 0.75) -> dict[str, int]:
             if created % 10 == 0:
                 print(f"  Progress: {created} relationships created")
 
-        except Exception as e:
+        except (duckdb.Error, ValueError, TypeError) as e:
             print(f"  ⚠️  Failed to create relationship: {e}")
             skipped += 1
             continue

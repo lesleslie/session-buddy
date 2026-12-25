@@ -117,7 +117,7 @@ def main() -> int:
         print("     kill -9 <PID>")
         print("  3. Or use a different port by modifying this script")
         return 1
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: exporter main reports any unexpected error and returns 1
         logger.error(f"❌ Unexpected error: {e}")
         return 1
 

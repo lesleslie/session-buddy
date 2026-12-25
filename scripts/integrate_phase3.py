@@ -118,7 +118,7 @@ def apply_integration_patch() -> bool:
             else:
                 print("   ⚠️ Pattern not found - may already be patched")
 
-    except Exception as e:
+    except (OSError, UnicodeDecodeError) as e:
         print(f"   ❌ Error: {e}")
         return False
 
@@ -194,7 +194,7 @@ def validate_integration() -> bool:
 
         return all_pass
 
-    except Exception as e:
+    except (OSError, UnicodeDecodeError) as e:
         print(f"❌ Error: {e}")
         return False
 
@@ -219,6 +219,7 @@ def run_tests() -> bool:
             "-v",
         ],
         cwd=Path(__file__).parent.parent,
+        check=False,
     )
 
     print()

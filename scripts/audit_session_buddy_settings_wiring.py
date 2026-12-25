@@ -237,7 +237,9 @@ def scan_with_ripgrep(
             argv.extend(["-g", g])
         argv.extend([pattern, str(root)])
         try:
-            proc = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+            proc = subprocess.run(
+                argv, capture_output=True, text=True, timeout=60, check=False
+            )
         except subprocess.TimeoutExpired:
             print(f"  [timeout] {root}", file=sys.stderr)
             continue
@@ -314,7 +316,9 @@ def scan_with_grep(
             str(root),
         ]
         try:
-            proc = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+            proc = subprocess.run(
+                argv, capture_output=True, text=True, timeout=120, check=False
+            )
         except subprocess.TimeoutExpired:
             print(f"  [timeout] {root}", file=sys.stderr)
             continue
@@ -390,7 +394,9 @@ def find_dynamic_consumers(
             for g in EXCLUDE_GLOBS:
                 argv.extend(["-g", g])
             try:
-                proc = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+                proc = subprocess.run(
+                    argv, capture_output=True, text=True, timeout=60, check=False
+                )
             except subprocess.TimeoutExpired:
                 continue
             for line in proc.stdout.splitlines():

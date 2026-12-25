@@ -38,7 +38,7 @@ def test_session_buddy():
     try:
         spec.loader.exec_module(event_models)
         spec2.loader.exec_module(schemas)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - cli_top_level: validation script continues when dynamic imports fail
         print(f"⚠ Import error (expected): {e}")
         print("Testing JSON Schema files directly...")
 
