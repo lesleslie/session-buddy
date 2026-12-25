@@ -2,9 +2,9 @@
 
 Implements plan §5 Phase 5:
 
-- Atomic writes at ``~/.claude/skills/.installer-cache.json`` (``.tmp →
+- Atomic writes at ``~/.agents/skills/.installer-cache.json`` (``.tmp →
   rename``, mirror Phase 2's atomic-write pattern).
-- Lock file at ``~/.claude/skills/.installer-cache.lock`` (F-7) to
+- Lock file at ``~/.agents/skills/.installer-cache.lock`` (F-7) to
   guard concurrent ``validate`` invocations.
 - Schema mirrors plan §5 task #6::
 
@@ -55,11 +55,13 @@ from typing import Any
 # ---------------------------------------------------------------------------
 
 
-# Default cache directory (matches plan §5 task #6). ``skills/`` is
-# already the canonical Skill install root per Phase 2. The cache
-# file lives next to the installed skills so a workspace reset does
-# not silently drop it.
-DEFAULT_CACHE_DIR: Path = Path.home() / ".claude" / "skills"
+# Default cache directory (matches plan §5 task #6). ``~/.agents/skills``
+# is the canonical Skill publish root; ``~/.claude/skills`` is a mirror
+# kept only while Claude Code is a host. The cache file lives next to
+# the published skills so a workspace reset does not silently drop it.
+# The cache is a short-lived poll snapshot, so a cache left at the legacy
+# ``~/.claude/skills`` path is not read; it is rebuilt in the new root.
+DEFAULT_CACHE_DIR: Path = Path.home() / ".agents" / "skills"
 DEFAULT_CACHE_FILENAME: str = ".installer-cache.json"
 DEFAULT_LOCK_FILENAME: str = ".installer-cache.lock"
 
@@ -95,7 +97,7 @@ class ServerRun:
 class InstallerCache:
     """In-memory representation of the marketplace installer cache.
 
-    Persisted as JSON at ``~/.claude/skills/.installer-cache.json``.
+    Persisted as JSON at ``~/.agents/skills/.installer-cache.json``.
     The schema is dictated by plan §5 task #6.
     """
 
@@ -367,6 +369,10 @@ def _build_arg_parser():
         "--path",
         type=Path,
         default=DEFAULT_CACHE_DIR / DEFAULT_CACHE_FILENAME,
+        help=(
+            "Path to the installer cache "
+            f"(default: {DEFAULT_CACHE_DIR / DEFAULT_CACHE_FILENAME})."
+        ),
     )
     return parser
 
