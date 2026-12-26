@@ -15,6 +15,37 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.41.0] - 2026-12-25
+
+### Changed
+
+- Chore/hostint-p4-followups-sb -> main
+- Docs/sb-embedding-1024-migration -> main
+- Feat/hostint-p1-sb-adapter -> main
+- Feat/hostint-p3-roots-sb -> main
+- Feat/hostint-p3-signer-sb -> main
+- Feat/hostint-p3-skills-sb -> main
+- Feat/hostint-p4-instructions-session-buddy -> main
+- Feat/sb-embedding-gate-health -> main
+- Feat/sb-pax-transcript-ingester -> main
+- Fix/greenbase-doc-env-drift-sb -> main
+- Fix/greenbase-wheel-data-sb -> main
+- Fix/sb-akosha-push-client -> main
+- Fix/sb-conversation-provenance -> main
+- Fix/sb-migrate-fk-order -> main
+- Refactor/sb-embedding-core-1024 -> main
+- Ruff-ruf012-phase2 -> main
+
+### Fixed
+
+- lint: Clear remaining in-scope Ruff findings
+- quality: Clear comprehensive hook findings
+- quality: Drop redundant creosote exclusions
+
+### Internal
+
+- gitignore: Ignore project-local .mcp.json and untrack it
+
 ## [0.40.0] - 2026-12-19
 
 ### Changed

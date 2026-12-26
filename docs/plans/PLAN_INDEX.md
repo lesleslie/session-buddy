@@ -1,6 +1,6 @@
 # Plan Index
 
-_Regenerated 2026-12-19 by `crackerjack.tools.plan_index_sync` (phase)._
+_Regenerated 2026-12-26 by `crackerjack.tools.plan_index_sync` (phase)._
 
 ### Docs: adr
 
@@ -20,7 +20,7 @@ _Regenerated 2026-12-19 by `crackerjack.tools.plan_index_sync` (phase)._
 | [`docs/plans/2026-10-29-reflection-delete-tool.md`](2026-10-29-reflection-delete-tool.md) | 2026-10-29 | `active` | `implementation` | `memory-architecture` | Per-Reflection Delete Tool |
 | [`docs/plans/2026-10-30-xdg-data-directory-migration.md`](2026-10-30-xdg-data-directory-migration.md) | 2026-10-30 | `shipped` | `implementation` | `storage-consolidation` | XDG Data Directory Migration — 2026-10-30 |
 | [`docs/plans/2026-11-06-conversation-transcript-ingestion.md`](2026-11-06-conversation-transcript-ingestion.md) | 2026-11-06 | `draft` | `implementation` | `memory-architecture` | Conversation Transcript Ingestion Implementation Plan |
-| [`docs/plans/2026-11-06-fleet-embedding-width-768.md`](2026-11-06-fleet-embedding-width-768.md) | 2026-11-06 | `draft` | `implementation` | `embeddings` | Fleet Embedding Width 768 Implementation Plan |
+| [`docs/plans/2026-11-06-fleet-embedding-width-768.md`](2026-11-06-fleet-embedding-width-768.md) | 2026-11-06 | `draft` | `implementation` | `embeddings` | Fleet Embedding Width 1024 Implementation Plan |
 | [`docs/plans/2026-11-07-task-metadata-single-store.md`](2026-11-07-task-metadata-single-store.md) | 2026-11-07 | `active` | `implementation` | `memory-architecture` | Task Metadata Single-Store Implementation Plan |
 | [`docs/plans/2026-11-16-session-buddy-test-drift-audit.md`](2026-11-16-session-buddy-test-drift-audit.md) | 2026-11-16 | `draft` | `implementation` | `testing-infrastructure` | Session-Buddy Test Drift Audit |
 | [`docs/plans/2026-11-30-content-keyed-kg-parse-cache.md`](2026-11-30-content-keyed-kg-parse-cache.md) | 2026-11-30 | `active` | `implementation` | `code-analysis` | Content-Keyed Parse Cache for the Code Knowledge Graph |
