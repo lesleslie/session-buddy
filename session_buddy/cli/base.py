@@ -172,7 +172,7 @@ def start_server_handler() -> None:
         launch(
             build_server=build_live_server,
             component_name="session-buddy",
-            secrets_path=Path("~/.config/secrets.env"),
+            secrets_path=Path("~/.config/secrets.env").expanduser(),
             settings_path=None,
             host="127.0.0.1",
             port=settings.http_port,

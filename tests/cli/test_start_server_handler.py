@@ -161,6 +161,7 @@ def test_start_server_handler_passes_secrets_path(
 
     secrets_path = mock_launch.call_args.kwargs["secrets_path"]
     assert isinstance(secrets_path, Path)
+    assert secrets_path == Path.home() / ".config" / "secrets.env"
     assert str(secrets_path).endswith(".config/secrets.env")
 
 
