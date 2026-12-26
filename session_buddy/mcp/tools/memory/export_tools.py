@@ -13,7 +13,7 @@ Two MCP tools live here:
   ingestion into RAG indexes that respect frontmatter.
 - ``lint_memory(reflection_id)`` — re-runs an OWASP-style scan over
   the reflection's content for **known false-negatives** of the write
-  guard (``memory_guard_adapter.py``): Cyrillic homoglyphs inside
+  guard (``memory_guard.py``): Cyrillic homoglyphs inside
   ASCII-looking tokens (the canonical example being ``skаbc...``
   where the second character is a Cyrillic "а"), and base64 blobs
   long enough to be a plausible exfiltration channel (>= 40 chars).
@@ -401,7 +401,7 @@ async def lint_memory(
 
     Plan 3 Phase 1 Tier 1 Item #3. Returns a list of issue dicts
     describing homoglyph / base64 false-negatives — patterns the
-    write-path guard doesn't catch (``memory_guard_adapter.py`` only
+    write-path guard doesn't catch (``memory_guard.py`` only
     screens known secret shapes like ``sk_...`` and JWT literals).
 
     Args:

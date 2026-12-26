@@ -447,7 +447,7 @@ def _read_task_metadata(
     # the screen dropped (written before the screen existed, or by a
     # path that skipped it) would otherwise hand the value back — the
     # read path is where that resurrection would happen.
-    from session_buddy.security.memory_guard_adapter import MemoryGuardAdapter
+    from session_buddy.security.memory_guard import MemoryGuardAdapter
 
     return MemoryGuardAdapter().screen_metadata(merged).metadata
 

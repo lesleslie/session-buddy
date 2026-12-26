@@ -52,7 +52,7 @@ from session_buddy.ingesters.redaction import (
     redact_metadata,
 )
 from session_buddy.memory.category_evolution import CategoryEvolutionEngine
-from session_buddy.security.memory_guard_adapter import (
+from session_buddy.security.memory_guard import (
     MAX_METADATA_BYTES as _MAX_METADATA_BYTES,
 )
 from session_buddy.stores.settings import ReflectionAdapterSettings
@@ -445,7 +445,7 @@ class ReflectionDatabaseAdapterOneiric:
         if metadata is None:
             return None, tags
 
-        from session_buddy.security.memory_guard_adapter import (
+        from session_buddy.security.memory_guard import (
             GuardAction,
             MemoryGuardAdapter,
         )

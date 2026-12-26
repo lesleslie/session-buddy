@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .memory_guard_adapter import (
+from .memory_guard import (
     GuardAction,
     GuardDecision,
     MemoryGuardAdapter,

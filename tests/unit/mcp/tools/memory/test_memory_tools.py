@@ -124,7 +124,7 @@ def _make_guard(
     guard = MagicMock()
     decision = MagicMock()
     if action is not None:
-        from session_buddy.security.memory_guard_adapter import GuardAction
+        from session_buddy.security.memory_guard import GuardAction
 
         decision.action = action
         decision.content = content
@@ -142,7 +142,7 @@ def patched_guard(monkeypatch: pytest.MonkeyPatch):
     ``_set_guard_action`` directly instead of trying to pass args to the
     fixture.
     """
-    from session_buddy.security.memory_guard_adapter import GuardAction
+    from session_buddy.security.memory_guard import GuardAction
 
     current_action = {"action": GuardAction.ALLOW, "rule": None}
 
@@ -152,7 +152,7 @@ def patched_guard(monkeypatch: pytest.MonkeyPatch):
         )
 
     monkeypatch.setattr(
-        "session_buddy.security.memory_guard_adapter.MemoryGuardAdapter", factory
+        "session_buddy.security.memory_guard.MemoryGuardAdapter", factory
     )
     return current_action  # mutable dict tests can mutate
 
@@ -450,7 +450,7 @@ class TestStoreReflectionImpl:
         self, monkeypatch: pytest.MonkeyPatch, patched_guard
     ) -> None:
         """When guard BLOCKs, MemoryGuardBlockedError propagates (not caught)."""
-        from session_buddy.security.memory_guard_adapter import (
+        from session_buddy.security.memory_guard import (
             GuardAction,
             MemoryGuardBlockedError,
         )

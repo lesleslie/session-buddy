@@ -16,7 +16,7 @@ places worth knowing about:
   ``upload`` / ``download`` / ``delete`` / ``exists`` only
 
 Run:
-    python examples/oneiric_storage_adapter_usage.py
+    python examples/oneiric_storage_usage.py
 """
 
 import asyncio

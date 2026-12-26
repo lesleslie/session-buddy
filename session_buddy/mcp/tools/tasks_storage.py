@@ -155,7 +155,7 @@ def persist_task_metadata(
     would hold a value the screen removed — and the read path merges
     the sidecar into the document, so it would come back.
     """
-    from session_buddy.security.memory_guard_adapter import (
+    from session_buddy.security.memory_guard import (
         MAX_METADATA_BYTES,
         MemoryGuardAdapter,
     )

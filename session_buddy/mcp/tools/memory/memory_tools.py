@@ -15,7 +15,7 @@ import re
 import typing as t
 from typing import TYPE_CHECKING, Any
 
-from session_buddy.security.memory_guard_adapter import MemoryGuardBlockedError
+from session_buddy.security.memory_guard import MemoryGuardBlockedError
 from session_buddy.utils.database_tools import require_reflection_database
 from session_buddy.utils.error_management import (
     DatabaseUnavailableError,
@@ -243,7 +243,7 @@ async def _screen_and_persist_reflection(
     # ``MemoryGuardBlockedError`` is imported at module top so the
     # ``except`` clause in the caller can name it even when ``validate_required``
     # raises before this import block executes.
-    from session_buddy.security.memory_guard_adapter import (
+    from session_buddy.security.memory_guard import (
         GuardAction,
         MemoryGuardAdapter,
     )
