@@ -21,10 +21,10 @@ from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 # Import the module under test
 from session_buddy.advanced_search import AdvancedSearchEngine
-from session_buddy.adapters.reflection_adapter import (
+from session_buddy.stores.reflection import (
     ReflectionDatabaseAdapter as ReflectionDatabase,
 )
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.utils.search import (
     SearchFacet,
     SearchFilter,

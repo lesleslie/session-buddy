@@ -1285,7 +1285,7 @@ class SessionLifecycleManager:
             try:
                 # The helper lives in session_buddy.utils.database_tools,
                 # not the adapter module.  The brief's import path
-                # (session_buddy.adapters.reflection_adapter_oneiric) is
+                # (session_buddy.stores.reflection_oneiric) is
                 # not exported there — the adapter is a class, not a
                 # helper.
                 from session_buddy.utils.database_tools import (

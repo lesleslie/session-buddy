@@ -4,14 +4,14 @@ import inspect
 import typing as t
 from contextlib import suppress
 
-from session_buddy.adapters.settings import (
+from session_buddy.di import get_sync_typed
+from session_buddy.di.container import depends
+from session_buddy.stores.settings import (
     CacheAdapterSettings,
     KnowledgeGraphAdapterSettings,
     ReflectionAdapterSettings,
     StorageAdapterSettings,
 )
-from session_buddy.di import get_sync_typed
-from session_buddy.di.container import depends
 
 
 def get_reflection_settings() -> ReflectionAdapterSettings:
@@ -58,12 +58,12 @@ async def init_reflection_adapter() -> None:
     """Initialize reflection adapter using Oneiric implementation."""
     # Try to use Oneiric implementation first
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric as ReflectionDatabaseAdapter,
         )
     except ImportError:
         # Fallback to ACB implementation for compatibility
-        from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+        from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
     with suppress(Exception):
         existing = depends.get_sync(ReflectionDatabaseAdapter)
@@ -90,7 +90,7 @@ def health_reflection_adapter() -> bool:
     """Check health of reflection adapter (supports both Oneiric and ACB implementations)."""
     # Try Oneiric implementation first
     with suppress(ImportError):
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -99,7 +99,7 @@ def health_reflection_adapter() -> bool:
             return isinstance(adapter, ReflectionDatabaseAdapterOneiric)
 
     # Fallback to ACB implementation
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
     with suppress(Exception):
         adapter = depends.get_sync(ReflectionDatabaseAdapter)
@@ -109,11 +109,11 @@ def health_reflection_adapter() -> bool:
 
 async def cleanup_reflection_adapter() -> None:
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric as ReflectionDatabaseAdapter,
         )
     except ImportError:
-        from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+        from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
     with suppress(Exception):
         adapter = depends.get_sync(ReflectionDatabaseAdapter)
@@ -127,12 +127,12 @@ async def init_knowledge_graph_adapter() -> None:
     """Initialize knowledge graph adapter using Oneiric implementation."""
     # Try to use Oneiric implementation first
     try:
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric as KnowledgeGraphDatabaseAdapter,
         )
     except ImportError:
         # Fallback to ACB implementation for compatibility
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -151,7 +151,7 @@ def health_knowledge_graph_adapter() -> bool:
     """Check health of knowledge graph adapter (supports both Oneiric and ACB implementations)."""
     # Try Oneiric implementation first
     with suppress(ImportError):
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -160,7 +160,7 @@ def health_knowledge_graph_adapter() -> bool:
             return isinstance(adapter, KnowledgeGraphDatabaseAdapterOneiric)
 
     # Fallback to ACB implementation
-    from session_buddy.adapters.knowledge_graph_adapter import (
+    from session_buddy.stores.knowledge_graph import (
         KnowledgeGraphDatabaseAdapter,
     )
 
@@ -172,11 +172,11 @@ def health_knowledge_graph_adapter() -> bool:
 
 def cleanup_knowledge_graph_adapter() -> None:
     try:
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric as KnowledgeGraphDatabaseAdapter,
         )
     except ImportError:
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -189,7 +189,7 @@ def cleanup_knowledge_graph_adapter() -> None:
 def init_storage_adapters() -> None:
     """Initialize storage adapters using Oneiric implementation."""
     # Oneiric-only implementation
-    from session_buddy.adapters.storage_oneiric import (
+    from session_buddy.stores.storage_oneiric import (
         configure_storage_buckets,
         init_storage_registry,
         register_storage_adapter,
@@ -204,7 +204,7 @@ def init_storage_adapters() -> None:
 
 def health_storage_adapters() -> bool:
     """Check health of storage adapters."""
-    from session_buddy.adapters.storage_oneiric import get_storage_adapter
+    from session_buddy.stores.storage_oneiric import get_storage_adapter
 
     settings = get_storage_settings()
     with suppress(Exception):
@@ -226,7 +226,7 @@ async def _cleanup_adapter(adapter: t.Any) -> bool:
 
 
 async def cleanup_storage_adapters() -> None:
-    from session_buddy.adapters.storage_oneiric import get_storage_adapter
+    from session_buddy.stores.storage_oneiric import get_storage_adapter
 
     settings = get_storage_settings()
     with suppress(Exception):

@@ -155,10 +155,10 @@ class TestQueryConversationsByClassification:
 
     @pytest.fixture
     async def adapter(self, tmp_path):
-        from session_buddy.adapters import (
-            reflection_adapter_oneiric as reflection_module,
+        from session_buddy.stores import (
+            reflection_oneiric as reflection_module,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         settings = ReflectionAdapterSettings(
             database_path=tmp_path / "test.duckdb",

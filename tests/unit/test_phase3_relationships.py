@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+from session_buddy.stores.knowledge_graph_oneiric import (
     KnowledgeGraphDatabaseAdapterOneiric,
 )
 

@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from session_buddy.adapters.knowledge_graph_phase3_patch import (
+from session_buddy.stores.knowledge_graph_phase3_patch import (
     _extract_pattern_from_text,
     _extract_relationships_from_observations,
     _infer_transitive_type,
@@ -1207,7 +1207,7 @@ class TestPatchContract:
 
     def test_all_exported_functions_present(self):
         """Verifies all functions are exported in __all__."""
-        from session_buddy.adapters.knowledge_graph_phase3_patch import __all__
+        from session_buddy.stores.knowledge_graph_phase3_patch import __all__
 
         expected_exports = [
             "phase3_infer_relationship_type",
@@ -1267,7 +1267,7 @@ class TestPatchContract:
 
     def test_module_docstring_present(self):
         """Verifies module has proper docstring."""
-        from session_buddy.adapters import knowledge_graph_phase3_patch as module
+        from session_buddy.stores import knowledge_graph_phase3_patch as module
 
         assert module.__doc__ is not None
         assert "Phase 3" in module.__doc__

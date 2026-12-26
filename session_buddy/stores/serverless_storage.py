@@ -10,7 +10,7 @@ Architecture:
     New: serverless_mode.py → ServerlessStorageAdapter → SessionStorageAdapter → Oneiric storage
 
 Example:
-    >>> from session_buddy.adapters.serverless_storage_adapter import ServerlessStorageAdapter
+    >>> from session_buddy.stores.serverless_storage import ServerlessStorageAdapter
     >>> storage = ServerlessStorageAdapter(backend="file")
     >>> await storage.store_session(session_state, ttl_seconds=3600)
     True
@@ -48,7 +48,7 @@ def _parse_session_expires_at(value: str | datetime | None) -> datetime:
 
 
 if t.TYPE_CHECKING:
-    from session_buddy.adapters.session_storage_adapter import (
+    from session_buddy.stores.session_storage import (
         SessionStorageAdapter,
     )
 
@@ -119,7 +119,7 @@ class ServerlessStorageAdapter(SessionStorage):
 
         """
         if self._storage is None:
-            from session_buddy.adapters.session_storage_adapter import (
+            from session_buddy.stores.session_storage import (
                 SessionStorageAdapter,
             )
 

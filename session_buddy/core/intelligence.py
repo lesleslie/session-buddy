@@ -25,10 +25,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.di import depends
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
-from session_buddy.di import depends
 
 logger = logging.getLogger(__name__)
 

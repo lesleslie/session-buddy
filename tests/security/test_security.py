@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from session_buddy.adapters.reflection_adapter import (
+from session_buddy.stores.reflection import (
     ReflectionDatabaseAdapter as ReflectionDatabase,
 )
 

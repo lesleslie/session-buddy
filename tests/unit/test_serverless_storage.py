@@ -1,4 +1,4 @@
-"""Unit tests for serverless_storage_adapter module.
+"""Unit tests for serverless_storage module.
 
 Tests the ServerlessStorageAdapter which bridges serverless_mode.py to
 the Oneiric SessionStorageAdapter for persistent session state.
@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from session_buddy.adapters.serverless_storage_adapter import (
+from session_buddy.stores.serverless_storage import (
     ServerlessStorageAdapter,
     create_serverless_storage,
 )
@@ -83,7 +83,7 @@ class TestServerlessStorageAdapterEnsureStorage:
         adapter = ServerlessStorageAdapter(backend="memory")
 
         with patch(
-            "session_buddy.adapters.session_storage_adapter.SessionStorageAdapter",
+            "session_buddy.stores.session_storage.SessionStorageAdapter",
             return_value=mock_session_storage_adapter,
         ):
             result = await adapter._ensure_storage()
@@ -105,7 +105,7 @@ class TestServerlessStorageAdapterEnsureStorage:
         adapter = ServerlessStorageAdapter(backend="s3")
 
         with patch(
-            "session_buddy.adapters.session_storage_adapter.SessionStorageAdapter"
+            "session_buddy.stores.session_storage.SessionStorageAdapter"
         ) as mock_class:
             mock_instance = AsyncMock()
             mock_class.return_value = mock_instance

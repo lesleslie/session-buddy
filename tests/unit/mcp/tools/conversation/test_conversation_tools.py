@@ -266,10 +266,10 @@ class TestStoreConversation:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
     ) -> None:
         """The real adapter writer persists source_type='manual' and category."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         settings = ReflectionAdapterSettings(
             database_path=tmp_path / "manual_store.duckdb",

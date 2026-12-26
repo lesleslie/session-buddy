@@ -27,7 +27,7 @@ from session_buddy.memory.embedding_dim import (
 from session_buddy.utils.time import utc_now
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 
@@ -231,10 +231,10 @@ class CausalChainTracker:
             ``async`` because embedding generation is a real network call.
         """
         # Import here to avoid circular dependency
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.di import depends
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.di import depends
 
         self.db = depends.get_sync(ReflectionDatabaseAdapterOneiric)
         if self.db is not None:

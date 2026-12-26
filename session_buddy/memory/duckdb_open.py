@@ -107,7 +107,7 @@ _probed_paths: set[str] = set()
 # Every opener of a given file must therefore agree on its config.
 # ``reflection.duckdb`` is opened through this module (by
 # ``session_buddy/reflection/database.py`` and
-# ``session_buddy/adapters/reflection_adapter_oneiric.py``) and also
+# ``session_buddy/stores/reflection_oneiric.py``) and also
 # directly by ``session_buddy/memory/persistence.py`` with
 # ``allow_unsigned_extensions`` -- the same config, deliberately.
 # ``knowledge_graph.duckdb`` is opened here by

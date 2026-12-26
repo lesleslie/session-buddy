@@ -57,7 +57,7 @@ async def session_buddy__code_search_symbols_impl(
     limit: int = 20,
 ) -> dict[str, Any]:
     """Search for code symbols in the knowledge graph."""
-    from session_buddy.adapters.knowledge_graph_adapter import (
+    from session_buddy.stores.knowledge_graph import (
         KnowledgeGraphDatabaseAdapter,
     )
 
@@ -107,7 +107,7 @@ async def session_buddy__code_get_symbol_graph_impl(
     symbol_name: str, depth: int = 2
 ) -> dict[str, Any]:
     """Get a symbol with its knowledge graph relationships."""
-    from session_buddy.adapters.knowledge_graph_adapter import (
+    from session_buddy.stores.knowledge_graph import (
         KnowledgeGraphDatabaseAdapter,
     )
 
@@ -142,7 +142,7 @@ async def session_buddy__code_get_symbol_graph_impl(
 
 async def session_buddy__code_list_projects_impl() -> dict[str, Any]:
     """List all projects that have been ingested."""
-    from session_buddy.adapters.knowledge_graph_adapter import (
+    from session_buddy.stores.knowledge_graph import (
         KnowledgeGraphDatabaseAdapter,
     )
 

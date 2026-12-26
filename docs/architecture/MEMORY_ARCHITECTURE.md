@@ -2,7 +2,7 @@
 
 > **Status**: Living document. Updated whenever the storage schema, MCP surface, or integration contracts change.
 > **Audience**: Bodai ecosystem contributors, Claude Code users, and downstream components (Akosha, Crackerjack, Mahavishnu, mcp-common, Oneiric).
-> **Source of truth**: The runtime schema in `session_buddy/adapters/reflection_adapter_oneiric.py` and the MCP tool implementations in `session_buddy/mcp/tools/`.
+> **Source of truth**: The runtime schema in `session_buddy/stores/reflection_oneiric.py` and the MCP tool implementations in `session_buddy/mcp/tools/`.
 
 Session-Buddy is the **memory component** of the Bodai ecosystem. It owns
 reflection storage, knowledge-graph state, distilled skills, serverless
@@ -422,7 +422,7 @@ bare-string key is broken by design.
 
 **Regression test**:
 `tests/integration/test_init_reflection_adapter.py::test_init_reflection_adapter_registers_under_class_key`
-runs the canonical registration path (`adapters/lifecycle.init_reflection_adapter()`)
+runs the canonical registration path (`stores/lifecycle.init_reflection_adapter()`)
 then resolves via `require_reflection_database()` — exactly what every
 MCP wrapper does in production.
 
@@ -446,7 +446,7 @@ project-scoped search returns only the matching one.
 ### General contract test policy
 
 - **No fixture-only registration**: any test that exercises the DI
-  container must call the canonical `adapters/lifecycle.init_reflection_adapter()`
+  container must call the canonical `stores/lifecycle.init_reflection_adapter()`
   path, not a fixture that bypasses registration.
 - **No mocks on the DB layer**: tests that verify a write/read contract
   must use a real Oneiric adapter in `tmp_path`, not a `MagicMock`. The
@@ -687,7 +687,7 @@ ______________________________________________________________________
 ## See Also
 
 - `bodai/docs/memory/INDEX.md` (Stage 3) — Global memory routing decision tree and cross-system data flow.
-- `session_buddy/adapters/reflection_adapter_oneiric.py` — Authoritative schema definition.
+- `session_buddy/stores/reflection_oneiric.py` — Authoritative schema definition.
 - `session_buddy/mcp/tools/memory/memory_tools.py` — MCP read surface implementations.
 - `session_buddy/mcp/tools/memory/memory_write_tools.py` — MCP write surface implementations.
 - `tests/integration/test_reflection_round_trip.py` — Contract regression tests for Section 5.

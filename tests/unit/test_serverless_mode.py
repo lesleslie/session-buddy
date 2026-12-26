@@ -730,7 +730,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_retrieve_expired_session(self) -> None:
         """Should return None and delete expired session."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -751,7 +751,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_store_session_with_ttl_metadata(self) -> None:
         """Should store TTL metadata with session."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.backends.base import SessionState
@@ -777,7 +777,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_store_session_handles_exception(self) -> None:
         """Should return False on storage exception."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.backends.base import SessionState
@@ -805,7 +805,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_retrieve_session_handles_exception(self) -> None:
         """Should return None on retrieval exception."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -823,7 +823,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_delete_session_handles_exception(self) -> None:
         """Should return False on delete exception."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -844,7 +844,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_retrieve_with_invalid_ttl_format(self) -> None:
         """Should handle invalid TTL timestamp format gracefully."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -864,7 +864,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_list_sessions_filters_expired(self) -> None:
         """Should filter out expired sessions in list."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -895,7 +895,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_list_sessions_no_expiry(self) -> None:
         """Should include sessions without expiry time."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -918,7 +918,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_cleanup_expired_sessions_none_found(self) -> None:
         """Should return 0 when no sessions are expired."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -939,7 +939,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_cleanup_expired_sessions_deletes_expired(self) -> None:
         """Should delete expired sessions during cleanup."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -968,7 +968,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_cleanup_handles_invalid_timestamp(self) -> None:
         """Should skip sessions with invalid timestamps."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -1000,7 +1000,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_is_available_returns_false_on_exception(self) -> None:
         """Should return False when storage check fails."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -1018,7 +1018,7 @@ class TestServerlessStorageAdapterEdgeCases:
     @pytest.mark.asyncio
     async def test_is_available_handles_corrupted_data(self) -> None:
         """Should handle corrupted test data gracefully."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -1042,7 +1042,7 @@ class TestServerlessModeConcurrency:
     @pytest.mark.asyncio
     async def test_concurrent_session_create(self) -> None:
         """Should handle concurrent session creation."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.serverless_mode import ServerlessSessionManager
@@ -1064,7 +1064,7 @@ class TestServerlessModeConcurrency:
     @pytest.mark.asyncio
     async def test_concurrent_session_updates(self) -> None:
         """Should handle concurrent updates to same session."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.serverless_mode import ServerlessSessionManager
@@ -1097,7 +1097,7 @@ class TestServerlessModeIntegration:
     @pytest.mark.asyncio
     async def test_full_session_lifecycle(self) -> None:
         """Should complete full session lifecycle."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.serverless_mode import ServerlessSessionManager
@@ -1147,7 +1147,7 @@ class TestServerlessModeIntegration:
     @pytest.mark.asyncio
     async def test_session_with_file_backend(self) -> None:
         """Should work with file backend."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.serverless_mode import ServerlessSessionManager
@@ -1170,7 +1170,7 @@ class TestServerlessModeIntegration:
     @pytest.mark.asyncio
     async def test_list_sessions_after_create(self) -> None:
         """Should list sessions correctly after creation."""
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
         from session_buddy.serverless_mode import ServerlessSessionManager
@@ -1289,7 +1289,7 @@ class TestTestStorageBackendsExceptionPaths:
     async def test_test_storage_backends_is_available_raises(self) -> None:
         """If storage.is_available() raises, the result should be False."""
         from session_buddy.serverless_mode import ServerlessConfigManager
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -1311,7 +1311,7 @@ class TestTestStorageBackendsExceptionPaths:
     async def test_test_storage_backends_mixed_success_and_exception(self) -> None:
         """One backend succeeds and one raises; results reflect each independently."""
         from session_buddy.serverless_mode import ServerlessConfigManager
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 
@@ -1344,7 +1344,7 @@ class TestTestStorageBackendsExceptionPaths:
     async def test_test_storage_backends_partial_failure_handled(self) -> None:
         """Multiple exceptions produce multiple False entries without crashing."""
         from session_buddy.serverless_mode import ServerlessConfigManager
-        from session_buddy.adapters.serverless_storage_adapter import (
+        from session_buddy.stores.serverless_storage import (
             ServerlessStorageAdapter,
         )
 

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
 from session_buddy.di.container import depends
@@ -43,7 +43,7 @@ def registered_adapter(tmp_path: Path):
     Mirrors ``init_reflection_adapter`` in ``adapters/lifecycle.py`` but
     scoped to ``tmp_path`` so tests don't pollute the production DB.
     """
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     settings = ReflectionAdapterSettings(
         database_path=tmp_path / "test.duckdb",

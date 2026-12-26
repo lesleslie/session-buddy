@@ -159,11 +159,11 @@ async def main(args: argparse.Namespace) -> int:
 
         if (
             importlib.util.find_spec(
-                "session_buddy.adapters.knowledge_graph_adapter_oneiric"
+                "session_buddy.stores.knowledge_graph_oneiric"
             )
             is None
         ):
-            raise ImportError("knowledge_graph_adapter_oneiric not found")
+            raise ImportError("knowledge_graph_oneiric not found")
     except ImportError as e:
         print(f"❌ Failed to import knowledge graph adapter: {e}")
         return 1

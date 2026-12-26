@@ -495,14 +495,14 @@ def register_storage_backend():
     config = get_config()
 
     if config.storage.backend == "s3":
-        from session_buddy.adapters.s3_storage import S3StorageAdapter
+        from session_buddy.stores.s3_storage import S3StorageAdapter
         adapter = S3StorageAdapter()
     elif config.storage.backend == "azure":
-        from session_buddy.adapters.azure_storage import AzureStorageAdapter
+        from session_buddy.stores.azure_storage import AzureStorageAdapter
         adapter = AzureStorageAdapter()
     else:
         # Default to file storage
-        from session_buddy.adapters.file_storage import FileStorageAdapter
+        from session_buddy.stores.file_storage import FileStorageAdapter
         adapter = FileStorageAdapter()
 
     depends.set(StorageAdapter, adapter)
@@ -769,7 +769,7 @@ Session Buddy follows a layered architecture:
    - Implements core interfaces
    - Registers implementations in DI
 
-3. **Infrastructure Layer** (`session_buddy/adapters/`, `session_buddy/utils/`)
+3. **Infrastructure Layer** (`session_buddy/stores/`, `session_buddy/utils/`)
 
    - External service adapters
    - Cross-cutting concerns (logging, config)
@@ -840,7 +840,7 @@ def _register_quality_scorer(force: bool) -> None:
 
 - **Core interfaces** → `core/interfaces.py` or alongside consumers
 - **MCP interfaces** → `mcp/interfaces.py`
-- **Infrastructure interfaces** → `adapters/interfaces.py`
+- **Infrastructure interfaces** → `stores/interfaces.py`
 
 **Example:**
 

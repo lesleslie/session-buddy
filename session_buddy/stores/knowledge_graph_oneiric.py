@@ -24,15 +24,15 @@ import typing as t
 import uuid
 from datetime import UTC, datetime
 
-from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
-    Phase3RelationshipMixin,
-)
-from session_buddy.adapters.settings import KnowledgeGraphAdapterSettings
 from session_buddy.memory.embedding_dim import (
     DEFAULT_EMBEDDING_DIM,
     coerce_embedding,
     read_live_embedding_width,
 )
+from session_buddy.stores.knowledge_graph_phase3 import (
+    Phase3RelationshipMixin,
+)
+from session_buddy.stores.settings import KnowledgeGraphAdapterSettings
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +229,7 @@ class KnowledgeGraphDatabaseAdapterOneiric(Phase3RelationshipMixin):
         # Create settings with custom graph_name if collection_name provided
         if collection_name and settings is None:
             # Create custom settings with collection_name as graph_name
-            from session_buddy.adapters.settings import _resolve_data_dir
+            from session_buddy.stores.settings import _resolve_data_dir
 
             data_dir = _resolve_data_dir()
             settings = KnowledgeGraphAdapterSettings(

@@ -18,8 +18,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from session_buddy.adapters.settings import StorageAdapterSettings, default_session_buckets
-from session_buddy.adapters import storage_oneiric
+from session_buddy.stores.settings import StorageAdapterSettings, default_session_buckets
+from session_buddy.stores import storage_oneiric
 
 
 class TestStorageBaseOneiricFileBackend:

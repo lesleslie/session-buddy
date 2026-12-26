@@ -154,7 +154,7 @@ class TestExtractAndStoreMemory:
                 ):
                     # Mock the adapter used for embedding generation
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
@@ -198,7 +198,7 @@ class TestExtractAndStoreMemory:
                 return_value=mock_persist_result,
             ) as mock_insert,
             patch(
-                "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
             ) as MockDB,
         ):
             mock_engine = MagicMock()
@@ -253,7 +253,7 @@ class TestExtractAndStoreMemory:
                 "session_buddy.mcp.tools.advanced.entity_extraction_tools.EntityExtractionEngine"
             ) as MockEngine,
             patch(
-                "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
             ) as MockDB,
         ):
             mock_engine = MagicMock()
@@ -302,7 +302,7 @@ class TestExtractAndStoreMemory:
                     return_value=mock_persist_result,
                 ) as mock_insert:
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
@@ -347,7 +347,7 @@ class TestExtractAndStoreMemory:
                     return_value=mock_persist_result,
                 ) as mock_insert:
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         mock_instance = MagicMock()
                         mock_instance._generate_embedding = AsyncMock(
@@ -397,7 +397,7 @@ class TestExtractAndStoreMemory:
                         "session_buddy.memory.persistence.log_memory_access",
                     ) as mock_log:
                         with patch(
-                            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                         ) as MockDB:
                             MockDB.return_value.__aenter__ = AsyncMock()
                             MockDB.return_value.__aexit__ = AsyncMock()
@@ -438,7 +438,7 @@ class TestExtractAndStoreMemory:
                         side_effect=RuntimeError("DB full"),
                     ):
                         with patch(
-                            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                         ) as MockDB:
                             MockDB.return_value.__aenter__ = AsyncMock()
                             MockDB.return_value.__aexit__ = AsyncMock()
@@ -474,7 +474,7 @@ class TestExtractAndStoreMemory:
                     return_value=mock_persist_result,
                 ) as mock_insert:
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()
@@ -513,7 +513,7 @@ class TestExtractAndStoreMemory:
                     return_value=mock_persist_result,
                 ) as mock_insert:
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()
@@ -577,7 +577,7 @@ class TestExtractAndStoreMemoryTool:
                     return_value=mock_persist_result,
                 ):
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()
@@ -616,7 +616,7 @@ class TestExtractAndStoreMemoryTool:
                     return_value=mock_persist_result,
                 ):
                     with patch(
-                        "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+                        "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
                     ) as MockDB:
                         MockDB.return_value.__aenter__ = AsyncMock()
                         MockDB.return_value.__aexit__ = AsyncMock()

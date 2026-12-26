@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 
@@ -26,8 +26,8 @@ def create_test_reflection_database(
         A ReflectionDatabase instance configured for testing.
 
     """
-    from session_buddy.adapters.reflection_adapter_oneiric import ReflectionDatabase
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.reflection_oneiric import ReflectionDatabase
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     if db_path is None:
         # Create a temporary file for the test database
@@ -58,8 +58,8 @@ def create_test_reflection_database_with_path(db_path: str | Path):
         A ReflectionDatabase instance configured for testing.
 
     """
-    from session_buddy.adapters.reflection_adapter_oneiric import ReflectionDatabase
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.reflection_oneiric import ReflectionDatabase
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     # Create settings with test configuration
     settings = ReflectionAdapterSettings(

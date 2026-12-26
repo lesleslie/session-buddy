@@ -212,80 +212,80 @@ def _health_lifecycle_manager() -> bool:
 
 
 async def _init_reflection_db() -> None:
-    from session_buddy.adapters.lifecycle import init_reflection_adapter
+    from session_buddy.stores.lifecycle import init_reflection_adapter
 
     with suppress(Exception):
         await init_reflection_adapter()
 
 
 def _health_reflection_db() -> bool:
-    from session_buddy.adapters.lifecycle import health_reflection_adapter
+    from session_buddy.stores.lifecycle import health_reflection_adapter
 
     return health_reflection_adapter()
 
 
 async def _cleanup_reflection_db() -> None:
-    from session_buddy.adapters.lifecycle import cleanup_reflection_adapter
+    from session_buddy.stores.lifecycle import cleanup_reflection_adapter
 
     with suppress(Exception):
         await cleanup_reflection_adapter()
 
 
 async def _init_knowledge_graph() -> None:
-    from session_buddy.adapters.lifecycle import init_knowledge_graph_adapter
+    from session_buddy.stores.lifecycle import init_knowledge_graph_adapter
 
     with suppress(Exception):
         await init_knowledge_graph_adapter()
 
 
 def _health_knowledge_graph() -> bool:
-    from session_buddy.adapters.lifecycle import health_knowledge_graph_adapter
+    from session_buddy.stores.lifecycle import health_knowledge_graph_adapter
 
     return health_knowledge_graph_adapter()
 
 
 def _cleanup_knowledge_graph() -> None:
-    from session_buddy.adapters.lifecycle import cleanup_knowledge_graph_adapter
+    from session_buddy.stores.lifecycle import cleanup_knowledge_graph_adapter
 
     with suppress(Exception):
         cleanup_knowledge_graph_adapter()
 
 
 def _init_storage_adapters() -> None:
-    from session_buddy.adapters.lifecycle import init_storage_adapters
+    from session_buddy.stores.lifecycle import init_storage_adapters
 
     with suppress(Exception):
         init_storage_adapters()
 
 
 def _health_storage_adapters() -> bool:
-    from session_buddy.adapters.lifecycle import health_storage_adapters
+    from session_buddy.stores.lifecycle import health_storage_adapters
 
     return health_storage_adapters()
 
 
 async def _cleanup_storage_adapters() -> None:
-    from session_buddy.adapters.lifecycle import cleanup_storage_adapters
+    from session_buddy.stores.lifecycle import cleanup_storage_adapters
 
     with suppress(Exception):
         await cleanup_storage_adapters()
 
 
 def _init_cache_adapters() -> None:
-    from session_buddy.adapters.lifecycle import init_cache_adapters
+    from session_buddy.stores.lifecycle import init_cache_adapters
 
     with suppress(Exception):
         init_cache_adapters()
 
 
 def _health_cache_adapters() -> bool:
-    from session_buddy.adapters.lifecycle import health_cache_adapters
+    from session_buddy.stores.lifecycle import health_cache_adapters
 
     return health_cache_adapters()
 
 
 async def _cleanup_cache_adapters() -> None:
-    from session_buddy.adapters.lifecycle import cleanup_cache_adapters
+    from session_buddy.stores.lifecycle import cleanup_cache_adapters
 
     with suppress(Exception):
         await cleanup_cache_adapters()

@@ -26,7 +26,7 @@ import pytest
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 @pytest.fixture
 async def kg_adapter(tmp_path: Path) -> "KnowledgeGraphDatabaseAdapterOneiric":
     """Provide initialized KnowledgeGraphDatabaseAdapterOneiric instance."""
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 
@@ -121,7 +121,7 @@ class TestInitialization:
 
     def test_extension_name_allowlist_accepts_plain_identifiers(self) -> None:
         """Should accept the extension names DuckDB actually publishes."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             _validated_extension_name,
         )
 
@@ -144,7 +144,7 @@ class TestInitialization:
     )
     def test_extension_name_allowlist_refuses_anything_else(self, name: str) -> None:
         """Should refuse a name that is not a plain identifier."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             _validated_extension_name,
         )
 
@@ -153,7 +153,7 @@ class TestInitialization:
 
     def test_extension_sql_helpers_quote_nothing(self) -> None:
         """Should build the statements from an already-validated name."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             _install_extension_sql,
             _load_extension_sql,
         )
@@ -164,7 +164,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_init_with_explicit_db_path(self, tmp_path: Path) -> None:
         """Should initialize with explicit database path."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -178,10 +178,10 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_init_without_path(self, tmp_path: Path) -> None:
         """Should initialize without path (uses settings)."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import KnowledgeGraphAdapterSettings
+        from session_buddy.stores.settings import KnowledgeGraphAdapterSettings
 
         # Create settings with temp path
         settings = KnowledgeGraphAdapterSettings(
@@ -195,7 +195,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_init_with_collection_name(self, tmp_path: Path) -> None:
         """Should initialize with collection name as graph_name."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -209,7 +209,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_async_context_manager_initializes(self, tmp_path: Path) -> None:
         """Should initialize when entering async context manager."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -226,7 +226,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_sync_context_manager_raises(self, tmp_path: Path) -> None:
         """Should raise error when using sync context manager."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1012,7 +1012,7 @@ class TestRelationshipInference:
 
     def test_infer_relationship_type_similarity_high(self) -> None:
         """Should infer 'very_similar_to' for high similarity."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1031,7 +1031,7 @@ class TestRelationshipInference:
 
     def test_infer_relationship_type_similarity_medium(self) -> None:
         """Should infer 'similar_to' for medium similarity."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1050,7 +1050,7 @@ class TestRelationshipInference:
 
     def test_infer_relationship_type_pattern_uses(self) -> None:
         """Should extract 'uses' pattern from observations."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1070,7 +1070,7 @@ class TestRelationshipInference:
 
     def test_infer_relationship_type_type_based(self) -> None:
         """Should infer type-based relationship."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1090,7 +1090,7 @@ class TestRelationshipInference:
 
     def test_infer_relationship_type_default_fallback(self) -> None:
         """Should fallback to 'related_to' for unknown types."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1118,7 +1118,7 @@ class TestPatternExtraction:
 
     def test_extract_pattern_uses(self) -> None:
         """Should extract 'uses' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1135,7 +1135,7 @@ class TestPatternExtraction:
 
     def test_extract_pattern_extends(self) -> None:
         """Should extract 'extends' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1152,7 +1152,7 @@ class TestPatternExtraction:
 
     def test_extract_pattern_depends_on(self) -> None:
         """Should extract 'depends_on' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1169,7 +1169,7 @@ class TestPatternExtraction:
 
     def test_extract_pattern_no_match(self) -> None:
         """Should return None when no pattern matches."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1186,7 +1186,7 @@ class TestPatternExtraction:
 
     def test_extract_relationships_from_observations(self) -> None:
         """Should extract relationships from observation text."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1245,7 +1245,7 @@ class TestTransitiveRelationships:
     @pytest.mark.asyncio
     async def test_infer_transitive_type(self, kg_adapter) -> None:
         """Should infer transitive relationship type."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1306,7 +1306,7 @@ class TestEmbeddingGeneration:
         self, kg_adapter, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An entity with observations must not be inserted without a vector."""
-        from session_buddy.adapters import knowledge_graph_adapter_oneiric as kg_module
+        from session_buddy.stores import knowledge_graph_oneiric as kg_module
 
         async def failing(text: str, width: int | None = None) -> list[float]:
             raise RuntimeError("provider down")
@@ -1332,7 +1332,7 @@ class TestEmbeddingGeneration:
         self, kg_adapter, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A wrong-width vector is rejected before the entity INSERT."""
-        from session_buddy.adapters import knowledge_graph_adapter_oneiric as kg_module
+        from session_buddy.stores import knowledge_graph_oneiric as kg_module
         from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
         async def wrong_width(text: str, width: int | None = None) -> list[float]:
@@ -1423,7 +1423,7 @@ class TestCloseAndCleanup:
     @pytest.mark.asyncio
     async def test_close_when_not_initialized(self) -> None:
         """Should handle close when not initialized."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1442,7 +1442,7 @@ class TestCloseAndCleanup:
     @pytest.mark.asyncio
     async def test_destructor(self, tmp_path: Path) -> None:
         """Should close connection in destructor."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1474,7 +1474,7 @@ class TestErrorHandling:
     @pytest.mark.asyncio
     async def test_get_connection_not_initialized(self) -> None:
         """Should raise error when getting connection before init."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1486,12 +1486,12 @@ class TestErrorHandling:
     @pytest.mark.asyncio
     async def test_initialize_without_duckdb(self) -> None:
         """Should raise ImportError when DuckDB not available."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter_oneiric.DUCKDB_AVAILABLE",
+            "session_buddy.stores.knowledge_graph_oneiric.DUCKDB_AVAILABLE",
             False,
         ):
             adapter = KnowledgeGraphDatabaseAdapterOneiric()
@@ -1510,7 +1510,7 @@ class TestFormatTimestamp:
 
     def test_format_timestamp_none(self) -> None:
         """Should return None for None value."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1526,7 +1526,7 @@ class TestFormatTimestamp:
         """Should format datetime to isoformat."""
         from datetime import datetime
 
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 
@@ -1541,7 +1541,7 @@ class TestFormatTimestamp:
 
     def test_format_timestamp_string(self) -> None:
         """Should convert string to string."""
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
 

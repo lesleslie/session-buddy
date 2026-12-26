@@ -27,7 +27,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 logger = logging.getLogger(__name__)
 

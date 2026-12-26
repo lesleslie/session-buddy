@@ -173,7 +173,7 @@ async def test_extract_and_store_memory_cover_disabled_and_enabled_paths(
     )
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
+        "session_buddy.stores.reflection_oneiric",
         SimpleNamespace(ReflectionDatabaseAdapterOneiric=FakeAdapter),
     )
     monkeypatch.setattr(

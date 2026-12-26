@@ -369,7 +369,7 @@ class TestReflectionDatabasePropertyBased:
             db_path = tmp.name
 
         try:
-            from session_buddy.adapters.reflection_adapter import (
+            from session_buddy.stores.reflection import (
                 ReflectionDatabaseAdapter as ReflectionDatabase,
             )
 
@@ -426,7 +426,7 @@ class TestReflectionDatabasePropertyBased:
             db_path = tmp.name
 
         try:
-            from session_buddy.adapters.reflection_adapter import (
+            from session_buddy.stores.reflection import (
                 ReflectionDatabaseAdapter as ReflectionDatabase,
             )
 
@@ -490,7 +490,7 @@ class TestReflectionDatabasePropertyBased:
             db_path = tmp.name
 
         try:
-            from session_buddy.adapters.reflection_adapter import (
+            from session_buddy.stores.reflection import (
                 ReflectionDatabaseAdapter as ReflectionDatabase,
             )
 

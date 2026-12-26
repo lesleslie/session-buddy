@@ -16,8 +16,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 # Import the module under test
-from session_buddy.adapters import reflection_adapter_oneiric as reflection_module
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores import reflection_oneiric as reflection_module
+from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 # Skip all tests if duckdb is not available

@@ -6,7 +6,7 @@ implementations share.
 
 The concrete backends live with their implementations:
 
-- ``session_buddy.adapters.serverless_storage_adapter.ServerlessStorageAdapter``
+- ``session_buddy.stores.serverless_storage.ServerlessStorageAdapter``
   - the file, memory, s3, azure and gcs backends.
 - Oneiric's own storage for the redis backend.
 """

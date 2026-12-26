@@ -82,8 +82,8 @@ def _patch_kg_backend(
 ) -> MagicMock:
     """Patch the inline-imported adapter + configure() to yield ``adapter``.
 
-    ``_execute_kg_operation`` does ``from session_buddy.adapters.
-    knowledge_graph_adapter_oneiric import KnowledgeGraphDatabaseAdapterOneiric``
+    ``_execute_kg_operation`` does ``from session_buddy.stores.
+    knowledge_graph_oneiric import KnowledgeGraphDatabaseAdapterOneiric``
     inside its body. Re-imports read the symbol from the source module's
     namespace each call, so monkeypatching the source attribute is enough.
     """
@@ -93,7 +93,7 @@ def _patch_kg_backend(
         return _FakeKGAdapter(adapter)
 
     monkeypatch.setattr(
-        "session_buddy.adapters.knowledge_graph_adapter_oneiric."
+        "session_buddy.stores.knowledge_graph_oneiric."
         "KnowledgeGraphDatabaseAdapterOneiric",
         factory,
     )
@@ -533,7 +533,7 @@ class TestExecuteKGOperation:
             raise RuntimeError("duckdb missing")
 
         monkeypatch.setattr(
-            "session_buddy.adapters.knowledge_graph_adapter_oneiric."
+            "session_buddy.stores.knowledge_graph_oneiric."
             "KnowledgeGraphDatabaseAdapterOneiric",
             boom,
         )
@@ -553,7 +553,7 @@ class TestExecuteKGOperation:
             raise OSError("disk gone")
 
         monkeypatch.setattr(
-            "session_buddy.adapters.knowledge_graph_adapter_oneiric."
+            "session_buddy.stores.knowledge_graph_oneiric."
             "KnowledgeGraphDatabaseAdapterOneiric",
             boom,
         )

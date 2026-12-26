@@ -13,7 +13,7 @@ database_max_connections: 10
 # === Storage Settings ===
 # DEAD CONFIG — this block is not read by any Python code.
 # There is no `storage:` group on SessionBuddySettings, and
-# StorageAdapterSettings (session_buddy/adapters/settings.py) takes
+# StorageAdapterSettings (session_buddy/stores/settings.py) takes
 # `default_backend` from a hard-coded dataclass default ("file") rather
 # than from YAML — so "memory" here does not switch the session storage
 # backend to memory.

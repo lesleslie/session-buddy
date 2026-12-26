@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionAdapterSettings,
     ReflectionDatabaseAdapterOneiric,
 )

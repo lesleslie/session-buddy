@@ -23,7 +23,7 @@ from session_buddy.utils.messages import ToolMessages
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 T = TypeVar("T")
 

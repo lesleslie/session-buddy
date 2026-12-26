@@ -21,7 +21,6 @@ from __future__ import annotations
 from contextlib import suppress
 from typing import Any
 
-from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
 from session_buddy.parameter_models import (
     ConceptSearchParams,
     FileSearchParams,
@@ -30,6 +29,7 @@ from session_buddy.parameter_models import (
     validate_mcp_params,
 )
 from session_buddy.reflection_tools import ReflectionDatabase
+from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 from session_buddy.utils.error_management import ValidationError, _get_logger
 from session_buddy.utils.time import utc_now
 

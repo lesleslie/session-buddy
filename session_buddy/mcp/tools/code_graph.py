@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 
 class CodeGraphSearchable(Protocol):

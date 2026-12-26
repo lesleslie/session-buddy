@@ -56,7 +56,7 @@ def test_try401_logger_exception_captures_traceback(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """logger.exception(...) must capture the traceback (no {exc} interpolation)."""
-    caplog.set_level(logging.ERROR, logger="session_buddy.adapters.serverless_storage_adapter")
+    caplog.set_level(logging.ERROR, logger="session_buddy.stores.serverless_storage")
 
     # Simulate the post-fix call pattern: message + exc_info supplied by logger.exception
     with pytest.raises(ValueError):
@@ -65,7 +65,7 @@ def test_try401_logger_exception_captures_traceback(
         except ValueError:
             # The post-fix production pattern is: logger.exception("operation failed")
             # The message carries no interpolated {exc}.
-            logging.getLogger("session_buddy.adapters.serverless_storage_adapter").exception(
+            logging.getLogger("session_buddy.stores.serverless_storage").exception(
                 "operation failed"
             )
             raise
@@ -278,7 +278,7 @@ def test_ble001_narrow_specific_exception(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Narrowed except: TypeError is captured, OSError is not caught."""
-    logger = logging.getLogger("session_buddy.adapters.serverless_storage_adapter")
+    logger = logging.getLogger("session_buddy.stores.serverless_storage")
 
     with pytest.raises(TypeError):
         try:

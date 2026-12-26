@@ -23,13 +23,13 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+from session_buddy.stores.knowledge_graph_oneiric import (
     KnowledgeGraphDatabaseAdapterOneiric,
 )
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
-from session_buddy.adapters.storage_oneiric import FileStorageOneiric, MemoryStorageOneiric
+from session_buddy.stores.storage_oneiric import FileStorageOneiric, MemoryStorageOneiric
 from session_buddy.cli import CLILaunchSettings
 from session_buddy.di.container import ServiceContainer
 from session_buddy.server import mcp
@@ -167,7 +167,7 @@ class TestPhase6MemoryAdapters:
         # Isolate the test from the shared default DuckDB path so a
         # production server (or another test) holding the file lock
         # cannot cause this test to fail with a ConflictingLock error.
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         settings = ReflectionAdapterSettings(
             database_path=tmp_path / "test_phase6_simple.duckdb",
@@ -208,7 +208,7 @@ class TestPhase6MemoryAdapters:
     @pytest.mark.asyncio
     async def test_reflection_adapter_uses_native_duckdb(self, tmp_path):
         """Test success criterion: Reflection adapter uses native DuckDB."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         settings = ReflectionAdapterSettings(
             database_path=tmp_path / "test_phase6_duckdb.duckdb",
@@ -256,7 +256,7 @@ class TestPhase6ServerlessStorage:
     async def test_file_storage_backend(self):
         """Test success criterion: File storage backend works."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            from session_buddy.adapters.settings import StorageAdapterSettings
+            from session_buddy.stores.settings import StorageAdapterSettings
 
             settings = StorageAdapterSettings(
                 default_backend="file",
@@ -277,7 +277,7 @@ class TestPhase6ServerlessStorage:
     @pytest.mark.asyncio
     async def test_memory_storage_backend(self):
         """Test success criterion: Memory storage backend works."""
-        from session_buddy.adapters.settings import StorageAdapterSettings
+        from session_buddy.stores.settings import StorageAdapterSettings
 
         settings = StorageAdapterSettings.from_settings()
         storage = MemoryStorageOneiric(settings=settings)
@@ -296,7 +296,7 @@ class TestPhase6ServerlessStorage:
 
         Direct instantiation instead of using registry function.
         """
-        from session_buddy.adapters.settings import StorageAdapterSettings
+        from session_buddy.stores.settings import StorageAdapterSettings
 
         # Test file storage is Oneiric
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -320,7 +320,7 @@ class TestPhase6Integration:
     @pytest.mark.asyncio
     async def test_reflection_and_storage_integration(self, tmp_path):
         """Test success criterion: Reflection adapter and storage work together."""
-        from session_buddy.adapters.settings import (
+        from session_buddy.stores.settings import (
             ReflectionAdapterSettings,
             StorageAdapterSettings,
         )
@@ -358,7 +358,7 @@ class TestPhase6Integration:
     @pytest.mark.asyncio
     async def test_di_container_integration(self, tmp_path):
         """Test success criterion: DI container integrates services."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         container = ServiceContainer()
 

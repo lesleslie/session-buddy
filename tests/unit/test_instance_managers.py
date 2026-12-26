@@ -26,7 +26,7 @@ def _load_instance_managers_module():
         utils_package.__path__ = [str(repo_root / "session_buddy" / "utils")]
         sys.modules[utils_package_name] = utils_package
 
-    adapters_package_name = "session_buddy.adapters"
+    adapters_package_name = "session_buddy.stores"
     if adapters_package_name not in sys.modules:
         adapters_package = types.ModuleType(adapters_package_name)
         adapters_package.__path__ = [str(repo_root / "session_buddy" / "adapters")]
@@ -389,9 +389,9 @@ async def test_singleton_fallbacks_when_di_returns_wrong_type(
 async def test_get_reflection_database_uses_cached_adapter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
+    module = types.ModuleType("session_buddy.stores.reflection_oneiric")
     module.__spec__ = types.SimpleNamespace(
-        name="session_buddy.adapters.reflection_adapter_oneiric",
+        name="session_buddy.stores.reflection_oneiric",
     )
 
     class DummyAdapter:
@@ -400,7 +400,7 @@ async def test_get_reflection_database_uses_cached_adapter(
     module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
+        "session_buddy.stores.reflection_oneiric",
         module,
     )
     cached = DummyAdapter()
@@ -456,13 +456,13 @@ async def test_get_reflection_database_returns_none_when_import_missing(
 ) -> None:
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
-        types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric"),
+        "session_buddy.stores.reflection_oneiric",
+        types.ModuleType("session_buddy.stores.reflection_oneiric"),
     )
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter",
-        types.ModuleType("session_buddy.adapters.reflection_adapter"),
+        "session_buddy.stores.reflection",
+        types.ModuleType("session_buddy.stores.reflection"),
     )
 
     assert await instance_managers.get_reflection_database() is None
@@ -472,20 +472,20 @@ async def test_get_reflection_database_returns_none_when_import_missing(
 async def test_get_reflection_database_falls_back_to_legacy_adapter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    legacy = types.ModuleType("session_buddy.adapters.reflection_adapter")
+    legacy = types.ModuleType("session_buddy.stores.reflection")
     legacy.__spec__ = types.SimpleNamespace(
-        name="session_buddy.adapters.reflection_adapter",
+        name="session_buddy.stores.reflection",
     )
 
     class DummyLegacyAdapter:
         pass
 
     legacy.ReflectionDatabaseAdapter = DummyLegacyAdapter
-    monkeypatch.setitem(sys.modules, "session_buddy.adapters.reflection_adapter", legacy)
+    monkeypatch.setitem(sys.modules, "session_buddy.stores.reflection", legacy)
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
-        types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric"),
+        "session_buddy.stores.reflection_oneiric",
+        types.ModuleType("session_buddy.stores.reflection_oneiric"),
     )
 
     cached = DummyLegacyAdapter()
@@ -500,9 +500,9 @@ async def test_get_reflection_database_falls_back_to_legacy_adapter(
 async def test_get_reflection_database_falls_back_after_init(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
+    module = types.ModuleType("session_buddy.stores.reflection_oneiric")
     module.__spec__ = types.SimpleNamespace(
-        name="session_buddy.adapters.reflection_adapter_oneiric",
+        name="session_buddy.stores.reflection_oneiric",
     )
 
     class DummyAdapter:
@@ -511,17 +511,17 @@ async def test_get_reflection_database_falls_back_after_init(
     module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
+        "session_buddy.stores.reflection_oneiric",
         module,
     )
 
-    lifecycle = types.ModuleType("session_buddy.adapters.lifecycle")
+    lifecycle = types.ModuleType("session_buddy.stores.lifecycle")
 
     async def init_reflection_adapter() -> None:
         return None
 
     lifecycle.init_reflection_adapter = init_reflection_adapter
-    monkeypatch.setitem(sys.modules, "session_buddy.adapters.lifecycle", lifecycle)
+    monkeypatch.setitem(sys.modules, "session_buddy.stores.lifecycle", lifecycle)
     cached = DummyAdapter()
     calls = {"count": 0}
 
@@ -538,9 +538,9 @@ async def test_get_reflection_database_falls_back_after_init(
 async def test_get_reflection_database_returns_none_after_init(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = types.ModuleType("session_buddy.adapters.reflection_adapter_oneiric")
+    module = types.ModuleType("session_buddy.stores.reflection_oneiric")
     module.__spec__ = types.SimpleNamespace(
-        name="session_buddy.adapters.reflection_adapter_oneiric",
+        name="session_buddy.stores.reflection_oneiric",
     )
 
     class DummyAdapter:
@@ -549,17 +549,17 @@ async def test_get_reflection_database_returns_none_after_init(
     module.ReflectionDatabaseAdapterOneiric = DummyAdapter
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter_oneiric",
+        "session_buddy.stores.reflection_oneiric",
         module,
     )
 
-    lifecycle = types.ModuleType("session_buddy.adapters.lifecycle")
+    lifecycle = types.ModuleType("session_buddy.stores.lifecycle")
 
     async def init_reflection_adapter() -> None:
         return None
 
     lifecycle.init_reflection_adapter = init_reflection_adapter
-    monkeypatch.setitem(sys.modules, "session_buddy.adapters.lifecycle", lifecycle)
+    monkeypatch.setitem(sys.modules, "session_buddy.stores.lifecycle", lifecycle)
     monkeypatch.setattr(instance_managers.depends, "get_sync", lambda _typ: object())
 
     assert await instance_managers.get_reflection_database() is None
@@ -570,7 +570,7 @@ def test_iter_dependencies_collects_available_types(monkeypatch: pytest.MonkeyPa
     llm = types.ModuleType("session_buddy.llm_providers")
     interruption = types.ModuleType("session_buddy.interruption_manager")
     serverless = types.ModuleType("session_buddy.serverless_mode")
-    reflection = types.ModuleType("session_buddy.adapters.reflection_adapter")
+    reflection = types.ModuleType("session_buddy.stores.reflection")
 
     class DummyAppMonitor:
         pass
@@ -599,7 +599,7 @@ def test_iter_dependencies_collects_available_types(monkeypatch: pytest.MonkeyPa
     monkeypatch.setitem(sys.modules, "session_buddy.serverless_mode", serverless)
     monkeypatch.setitem(
         sys.modules,
-        "session_buddy.adapters.reflection_adapter",
+        "session_buddy.stores.reflection",
         reflection,
     )
 
@@ -622,7 +622,7 @@ def test_iter_dependencies_returns_empty_when_all_imports_missing(
         "session_buddy.llm_providers",
         "session_buddy.interruption_manager",
         "session_buddy.serverless_mode",
-        "session_buddy.adapters.reflection_adapter",
+        "session_buddy.stores.reflection",
     ]:
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
 

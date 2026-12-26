@@ -184,10 +184,10 @@ class MemoryHealthAnalyzer:
             # An explicit path means this store, not the live one.
             return None
         try:
-            from session_buddy.adapters.reflection_adapter_oneiric import (
+            from session_buddy.di import depends
+            from session_buddy.stores.reflection_oneiric import (
                 ReflectionDatabaseAdapterOneiric,
             )
-            from session_buddy.di import depends
 
             adapter = depends.get_sync(ReflectionDatabaseAdapterOneiric)
         except Exception:  # pragma: no cover - the adapter is optional  # noqa: BLE001 - an optional adapter must not break the reader
@@ -225,10 +225,10 @@ class MemoryHealthAnalyzer:
             # An explicit path means this store, not the live one.
             return
         try:
-            from session_buddy.adapters.reflection_adapter_oneiric import (
+            from session_buddy.di import depends
+            from session_buddy.stores.reflection_oneiric import (
                 ReflectionDatabaseAdapterOneiric,
             )
-            from session_buddy.di import depends
 
             adapter = depends.get_sync(ReflectionDatabaseAdapterOneiric)
         except Exception:  # pragma: no cover - the adapter is optional  # noqa: BLE001 - an optional adapter must not break the reader

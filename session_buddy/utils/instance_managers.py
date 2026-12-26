@@ -18,14 +18,14 @@ from session_buddy.di.container import depends
 from session_buddy.paths import config_dir, data_dir
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import (
-        ReflectionDatabaseAdapter as ReflectionDatabase,
-    )
     from session_buddy.app_monitor import ApplicationMonitor
     from session_buddy.interruption_manager import InterruptionManager
     from session_buddy.llm_providers import LLMManager
     from session_buddy.rewriting.query_rewriter import QueryRewriter
     from session_buddy.serverless_mode import ServerlessSessionManager
+    from session_buddy.stores.reflection import (
+        ReflectionDatabaseAdapter as ReflectionDatabase,
+    )
 
 
 async def get_app_monitor() -> ApplicationMonitor | None:
@@ -168,12 +168,12 @@ async def get_reflection_database() -> ReflectionDatabase | None:
 
     """
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric as ReflectionDatabaseAdapter,
         )
     except ImportError:
         try:
-            from session_buddy.adapters.reflection_adapter import (
+            from session_buddy.stores.reflection import (
                 ReflectionDatabaseAdapter,
             )
         except ImportError:
@@ -185,7 +185,7 @@ async def get_reflection_database() -> ReflectionDatabase | None:
         if isinstance(db, ReflectionDatabaseAdapter):
             return await _ensure_initialized(db)
 
-    from session_buddy.adapters.lifecycle import init_reflection_adapter
+    from session_buddy.stores.lifecycle import init_reflection_adapter
 
     await init_reflection_adapter()
     with suppress(Exception):
@@ -283,7 +283,7 @@ def _iter_dependencies() -> list[type[Any]]:
 
         deps.append(ServerlessSessionManager)
     with suppress(ImportError):
-        from session_buddy.adapters.reflection_adapter import (
+        from session_buddy.stores.reflection import (
             ReflectionDatabaseAdapter,
         )
 

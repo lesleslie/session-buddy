@@ -13,11 +13,11 @@ import numpy as np
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
     ReflectionAdapterSettings,
 )
-from session_buddy.adapters.settings import _resolve_data_dir
+from session_buddy.stores.settings import _resolve_data_dir
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 

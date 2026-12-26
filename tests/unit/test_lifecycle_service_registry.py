@@ -46,12 +46,12 @@ def _stub_adapter_lifecycle(
     health: Any = None,
     cleanup: Any = None,
 ) -> types.ModuleType:
-    """Replace session_buddy.adapters.lifecycle with controlled async/sync stubs.
+    """Replace session_buddy.stores.lifecycle with controlled async/sync stubs.
 
     Returns the stub module so tests can override the individual functions
     if they need more specific behavior.
     """
-    stub = _make_stub_module("session_buddy.adapters.lifecycle")
+    stub = _make_stub_module("session_buddy.stores.lifecycle")
     stub.init_reflection_adapter = AsyncMock(return_value=None)
     stub.health_reflection_adapter = MagicMock(return_value=True)
     stub.cleanup_reflection_adapter = AsyncMock(return_value=None)
@@ -575,7 +575,7 @@ class TestDefaultHookBehavior:
     """Run init/health/cleanup of default services against stubbed modules.
 
     These tests exercise the private functions in service_registry that
-    delegate to session_buddy.adapters.lifecycle and other dependencies.
+    delegate to session_buddy.stores.lifecycle and other dependencies.
     """
 
     def test_health_tools_registry_returns_true(self) -> None:

@@ -45,7 +45,7 @@ async def extract_and_store_memory(
     # wrong-width vector is a failure: do not persist an embedding-less row.
     embedding: list[float] | None = None
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 

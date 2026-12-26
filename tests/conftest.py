@@ -80,7 +80,7 @@ except Exception:  # pragma: no cover - import fallback for broken wheels
 
 def _get_reflection_database_class() -> type[Any]:
     """Import the reflection database adapter lazily for test fixtures."""
-    from session_buddy.adapters.reflection_adapter import (
+    from session_buddy.stores.reflection import (
         ReflectionDatabaseAdapter as ReflectionDatabase,
     )
 
@@ -291,7 +291,7 @@ async def fast_temp_db(tmp_path) -> AsyncGenerator[ReflectionDatabase]:
     # For tests, we'll create a custom settings object with a temporary file
     from pathlib import Path
 
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     # Use a temporary file instead of in-memory for compatibility with the new adapter
     temp_db_path = tmp_path / "test.duckdb"
@@ -437,7 +437,7 @@ def isolated_test_db_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     isolation, every test would race on the shared
     ``~/.claude/data/reflection.duckdb`` and the first DuckDB single-writer
     file lock would cascade ``IO Error: Could not set lock on file`` through
-    the rest of the batch (27+ tests fail in ``test_reflection_adapter.py``
+    the rest of the batch (27+ tests fail in ``test_reflection.py``
     when run alongside other test files).
 
     This fixture redirects the chokepoint at
@@ -682,7 +682,7 @@ async def reflection_db(temp_db_path: str) -> AsyncGenerator[ReflectionDatabase]
     """Provide initialized ReflectionDatabase instance."""
     from pathlib import Path
 
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     # Create settings with database path
     settings = ReflectionAdapterSettings(
@@ -758,7 +758,7 @@ async def shared_reflection_db() -> AsyncGenerator[ReflectionDatabase]:
     import tempfile
     from pathlib import Path
 
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     with tempfile.NamedTemporaryFile(suffix=".duckdb", delete=False) as tmp:
         db_path = tmp.name
@@ -1183,7 +1183,7 @@ def _reset_session_buddy_module_state() -> None:
     _REIMPORT_TARGETS = (
         "session_buddy",
         "session_buddy.core",
-        "session_buddy.adapters",
+        "session_buddy.stores",
         "session_buddy.reflection",
         "session_buddy.utils",
         "session_buddy.mcp",
@@ -1406,7 +1406,7 @@ async def kg_adapter(tmp_path: Path) -> AsyncGenerator:
     - Ready for entity/relationship operations
     """
     from pathlib import Path
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 

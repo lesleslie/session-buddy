@@ -43,7 +43,7 @@ from session_buddy.utils.error_management import (
 from session_buddy.utils.messages import ToolMessages
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 _logger = _get_logger()
 

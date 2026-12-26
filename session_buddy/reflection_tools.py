@@ -27,7 +27,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 
@@ -38,7 +38,7 @@ _reflection_db: ReflectionDatabaseAdapterOneiric | None = None
 # Use conditional import to handle the case where the adapter might not be available
 # during early initialization phases.
 try:
-    from session_buddy.adapters.reflection_adapter import (
+    from session_buddy.stores.reflection import (
         ReflectionDatabaseAdapter,
     )
 except ImportError:
@@ -47,7 +47,7 @@ except ImportError:
 # Import the new modular implementation
 from pathlib import Path
 
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.reflection.database import (
     ReflectionDatabase as _ReflectionDatabase,
 )

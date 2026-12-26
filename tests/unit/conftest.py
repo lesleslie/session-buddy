@@ -150,7 +150,7 @@ async def adapter_with_vss(tmp_path):
     Used by `TestProjectScopedSearch.test_vector_search_filters_by_project`
     to exercise the vector-search SQL branch in `search_conversations`.
     """
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
     from tests.conftest import _cleanup_db, _get_reflection_database_class
 
     settings = ReflectionAdapterSettings(

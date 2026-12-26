@@ -264,10 +264,10 @@ async def _execute_kg_operation(
 ) -> str:
     """Execute a knowledge graph operation with error handling."""
     try:
-        from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+        from session_buddy.di import configure
+        from session_buddy.stores.knowledge_graph_oneiric import (
             KnowledgeGraphDatabaseAdapterOneiric,
         )
-        from session_buddy.di import configure
 
         configure()
         async with KnowledgeGraphDatabaseAdapterOneiric() as kg:

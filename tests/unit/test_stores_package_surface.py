@@ -3,8 +3,8 @@ from __future__ import annotations
 import importlib
 
 
-def test_adapters_package_does_not_reexport_storage_facades():
-    package = importlib.import_module("session_buddy.adapters")
+def test_stores_package_does_not_reexport_storage_facades():
+    package = importlib.import_module("session_buddy.stores")
 
     assert not hasattr(package, "SessionStorageAdapter")
     assert not hasattr(package, "get_default_storage_adapter")

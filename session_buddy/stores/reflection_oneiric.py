@@ -40,7 +40,6 @@ ONNX_AVAILABLE = False  # Always False — using HTTP providers
 ort = None
 AutoTokenizer: type | None = None  # Not needed for HTTP
 
-from session_buddy.adapters.settings import ReflectionAdapterSettings
 from session_buddy.cache.query_cache import (
     MemoryCacheSettings,
     TrackedCacheAdapter,
@@ -56,6 +55,7 @@ from session_buddy.memory.category_evolution import CategoryEvolutionEngine
 from session_buddy.security.memory_guard_adapter import (
     MAX_METADATA_BYTES as _MAX_METADATA_BYTES,
 )
+from session_buddy.stores.settings import ReflectionAdapterSettings
 
 _SAFE_COLLECTION_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]+$")
 _SQL_KEYWORDS = frozenset(

@@ -243,7 +243,7 @@ task_metadata:
 # === Storage backend ===
 # DEAD CONFIG — read by nothing. There is no `storage:` key here and no
 # `storage:` group on SessionBuddySettings. The session-storage backend
-# is chosen by StorageAdapterSettings (session_buddy/adapters/settings.py),
+# is chosen by StorageAdapterSettings (session_buddy/stores/settings.py),
 # whose `default_backend` is a hard-coded dataclass default ("file"); it
 # is NOT read from YAML.
 #

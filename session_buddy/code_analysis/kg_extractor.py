@@ -158,7 +158,7 @@ class KGExtractor:
 
         # Store in knowledge graph
         try:
-            from session_buddy.adapters.knowledge_graph_adapter import (
+            from session_buddy.stores.knowledge_graph import (
                 KnowledgeGraphDatabaseAdapter,
             )
 
@@ -370,7 +370,7 @@ class KGExtractor:
             return None
 
         try:
-            from session_buddy.adapters.knowledge_graph_adapter import (
+            from session_buddy.stores.knowledge_graph import (
                 KnowledgeGraphDatabaseAdapter,
             )
         except ImportError:

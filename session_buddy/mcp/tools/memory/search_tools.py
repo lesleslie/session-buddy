@@ -30,7 +30,7 @@ from session_buddy.utils.tool_wrapper import (
 )
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import (
+    from session_buddy.stores.reflection import (
         ReflectionDatabaseAdapter as ReflectionDatabase,
     )
 

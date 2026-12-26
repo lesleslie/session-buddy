@@ -12,7 +12,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from session_buddy.adapters.serverless_storage_adapter import ServerlessStorageAdapter
+from session_buddy.stores.serverless_storage import ServerlessStorageAdapter
 from session_buddy.backends import SessionState, SessionStorage
 from session_buddy.paths import data_dir
 from session_buddy.utils.time import utc_now

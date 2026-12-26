@@ -12,7 +12,7 @@ from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from session_buddy.adapters.serverless_storage_adapter import (
+from session_buddy.stores.serverless_storage import (
     ServerlessStorageAdapter,
     create_serverless_storage,
 )

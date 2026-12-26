@@ -28,7 +28,7 @@ from session_buddy.utils.time import utc_now
 from session_buddy.utils.tool_wrapper import format_reflection_result
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+    from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 
 _reflection_tools_available: bool | None = None

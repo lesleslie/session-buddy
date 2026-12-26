@@ -170,7 +170,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_threshold_0_85(self):
         """Test find_duplicates with threshold=0.85."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -193,7 +193,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_threshold_0_95(self):
         """Test find_duplicates with threshold=0.95 (near-identical)."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = [
@@ -218,7 +218,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_no_duplicates(self):
         """Test find_duplicates when no duplicates found."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -238,7 +238,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_respects_limit(self):
         """Test that find_duplicates respects the limit parameter."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             # Return more than limit items
@@ -262,7 +262,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_error_handling(self):
         """Test find_duplicates error handling."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
@@ -279,7 +279,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_conversation_type(self):
         """Test find_duplicates with conversation content type."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -299,7 +299,7 @@ class TestFindDuplicates:
     async def test_find_duplicates_reflection_type(self):
         """Test find_duplicates with reflection content type."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -340,7 +340,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_threshold_0_70(self):
         """Test fingerprint_search with default threshold."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -360,7 +360,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_high_threshold(self):
         """Test fingerprint_search with high threshold (0.95)."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -378,7 +378,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_conversation_filter(self):
         """Test fingerprint_search with conversation filter."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -397,7 +397,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_reflection_filter(self):
         """Test fingerprint_search with reflection filter."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -415,7 +415,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_no_results(self):
         """Test fingerprint_search when no results found."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -435,7 +435,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_with_results(self):
         """Test fingerprint_search returning results."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = [
@@ -456,7 +456,7 @@ class TestFingerprintSearch:
     async def test_fingerprint_search_error_handling(self):
         """Test fingerprint_search error handling."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
@@ -481,7 +481,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_dry_run_true(self):
         """Test deduplicate_content with dry_run=True."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -502,7 +502,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_dry_run_false(self):
         """Test deduplicate_content with dry_run=False (actual deletion)."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -523,7 +523,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_conversation_only(self):
         """Test deduplicate_content with conversation type only."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -542,7 +542,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_reflection_only(self):
         """Test deduplicate_content with reflection type only."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -561,7 +561,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_threshold_0_85(self):
         """Test deduplicate_content with threshold=0.85."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -579,7 +579,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_threshold_0_95(self):
         """Test deduplicate_content with threshold=0.95."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance.conn.execute.return_value.fetchall.return_value = []
@@ -597,7 +597,7 @@ class TestDeduplicateContent:
     async def test_deduplicate_content_error_handling(self):
         """Test deduplicate_content error handling."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
@@ -622,7 +622,7 @@ class TestDeduplicationStats:
     async def test_deduplication_stats_empty_database(self):
         """Test deduplication_stats with empty database."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             # Empty tables
@@ -642,7 +642,7 @@ class TestDeduplicationStats:
     async def test_deduplication_stats_with_data(self):
         """Test deduplication_stats with data in database."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
 
@@ -671,7 +671,7 @@ class TestDeduplicationStats:
     async def test_deduplication_stats_error_handling(self):
         """Test deduplication_stats error handling."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             MockDB.return_value.__aenter__.side_effect = Exception("Database error")
 
@@ -875,7 +875,7 @@ class TestEdgeCases:
         long_content = "Python async programming. " * 1000
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -893,7 +893,7 @@ class TestEdgeCases:
     async def test_fingerprint_search_special_characters_query(self):
         """Test fingerprint_search with special characters in query."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []
@@ -933,7 +933,7 @@ class TestFingerprintToolsIntegration:
     async def test_find_duplicates_then_deduplicate_flow(self):
         """Test the flow of finding duplicates then deduplicating."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = [
@@ -964,7 +964,7 @@ class TestFingerprintToolsIntegration:
     async def test_search_then_stats_flow(self):
         """Test the flow of searching then getting stats."""
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric"
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric"
         ) as MockDB:
             mock_instance = MagicMock()
             mock_instance._check_for_duplicates.return_value = []

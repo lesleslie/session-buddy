@@ -7,7 +7,7 @@ This example shows how to properly:
 3. Use adapters for session persistence
 4. Switch between backends dynamically
 
-The registry lives in ``session_buddy/adapters/storage_oneiric.py``, which
+The registry lives in ``session_buddy/stores/storage_oneiric.py``, which
 replaced the former ACB storage registry. Its interface differs in two
 places worth knowing about:
 
@@ -21,7 +21,7 @@ Run:
 
 import asyncio
 
-from session_buddy.adapters.storage_oneiric import (
+from session_buddy.stores.storage_oneiric import (
     configure_storage_buckets,
     get_default_session_buckets,
     get_storage_adapter,
@@ -219,7 +219,7 @@ async def main():
     print("4. File backend persists data, memory backend is ephemeral")
     print("5. Multiple backends can coexist for different use cases")
     print(
-        "\nSee session_buddy/adapters/storage_oneiric.py for the adapter "
+        "\nSee session_buddy/stores/storage_oneiric.py for the adapter "
         "implementations, and docs/migrations/ONEIRIC_MIGRATION_PLAN.md for "
         "how the registry replaced the former ACB one."
     )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for knowledge_graph_adapter with Oneiric settings.
+"""Tests for knowledge_graph with Oneiric settings.
 
 Tests the KnowledgeGraphDatabaseAdapter which uses Oneiric settings for configuration
 and DuckDB PGQ extension for property graph queries.
@@ -19,12 +19,12 @@ if TYPE_CHECKING:
 class TestKnowledgeGraphAdapterInit:
     """Test KnowledgeGraphDatabaseAdapter initialization.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     def test_adapter_init_with_explicit_path(self) -> None:
         """Should initialize with explicit database path."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -42,7 +42,7 @@ class TestKnowledgeGraphAdapterInit:
         when neither a path nor settings are provided, distinct from
         ``None`` which only occurs when a non-empty path is later assigned.
         """
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -54,7 +54,7 @@ class TestKnowledgeGraphAdapterInit:
 
     def test_adapter_init_with_path_object(self, tmp_path: Path) -> None:
         """Should accept Path object as database path."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -67,12 +67,12 @@ class TestKnowledgeGraphAdapterInit:
 class TestContextManagers:
     """Test context manager protocols.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     def test_sync_context_manager_raises_error(self, tmp_path: Path) -> None:
         """Should raise error when using sync context manager."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -89,7 +89,7 @@ class TestContextManagers:
     @pytest.mark.asyncio
     async def test_async_context_manager_initializes(self, tmp_path: Path) -> None:
         """Should initialize when entering async context manager."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -109,7 +109,7 @@ class TestContextManagers:
         self, tmp_path: Path
     ) -> None:
         """Should cleanup connection even if exception occurs."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -130,10 +130,10 @@ class TestDatabasePathResolution:
 
     def test_get_db_path_uses_settings_path(self, tmp_path: Path) -> None:
         """Should use settings path when no instance path provided."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
-        from session_buddy.adapters.settings import KnowledgeGraphAdapterSettings
+        from session_buddy.stores.settings import KnowledgeGraphAdapterSettings
 
         settings = KnowledgeGraphAdapterSettings(
             database_path=tmp_path / "settings.duckdb",
@@ -146,7 +146,7 @@ class TestDatabasePathResolution:
 
     def test_get_db_path_uses_instance_path(self, tmp_path: Path) -> None:
         """Should prefer instance path when provided."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -161,13 +161,13 @@ class TestDatabasePathResolution:
 class TestInitialization:
     """Test initialize method.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     @pytest.mark.asyncio
     async def test_initialize_creates_connection(self, tmp_path: Path) -> None:
         """Should create DuckDB connection."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -184,7 +184,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_initialize_creates_schema(self, tmp_path: Path) -> None:
         """Should create knowledge graph schema."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -207,7 +207,7 @@ class TestInitialization:
     @pytest.mark.asyncio
     async def test_initialize_idempotent(self, tmp_path: Path) -> None:
         """Should be safe to call initialize multiple times."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -228,13 +228,13 @@ class TestInitialization:
 class TestCloseAndCleanup:
     """Test close and cleanup methods.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     @pytest.mark.asyncio
     async def test_close_closes_connection(self, tmp_path: Path) -> None:
         """Should close DuckDB connection."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -249,7 +249,7 @@ class TestCloseAndCleanup:
 
     def test_close_when_not_initialized(self) -> None:
         """Should handle close when connection is None."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -261,7 +261,7 @@ class TestCloseAndCleanup:
     @pytest.mark.asyncio
     async def test_destructor_closes_connection(self, tmp_path: Path) -> None:
         """Should close connection in destructor."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -280,7 +280,7 @@ class TestCloseAndCleanup:
 class TestEntityOperations:
     """Test entity CRUD operations.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     @pytest.mark.asyncio
@@ -288,7 +288,7 @@ class TestEntityOperations:
         """Should create entity with observations."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -312,7 +312,7 @@ class TestEntityOperations:
         """Should create entity with properties."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -337,7 +337,7 @@ class TestEntityOperations:
         """Should find entity by name."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -360,7 +360,7 @@ class TestEntityOperations:
     @pytest.mark.asyncio
     async def test_find_entity_not_found(self, tmp_path: Path) -> None:
         """Should return None when entity not found."""
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -376,7 +376,7 @@ class TestEntityOperations:
         """Should add observation to existing entity."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -406,7 +406,7 @@ class TestEntityOperations:
         """Should search entities by query."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -440,7 +440,7 @@ class TestEntityOperations:
 class TestRelationshipOperations:
     """Test relationship CRUD operations.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     @pytest.mark.asyncio
@@ -448,7 +448,7 @@ class TestRelationshipOperations:
         """Should create relationship between entities."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -483,7 +483,7 @@ class TestRelationshipOperations:
         """Should create relationship with properties."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -521,7 +521,7 @@ class TestRelationshipOperations:
         """Should get all relationships for an entity."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -554,7 +554,7 @@ class TestRelationshipOperations:
         """Should find paths between entities."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -581,7 +581,7 @@ class TestRelationshipOperations:
 class TestStatistics:
     """Test graph statistics methods.
 
-    Phase 2: Core Coverage - knowledge_graph_adapter.py (0% → 60%)
+    Phase 2: Core Coverage - knowledge_graph.py (0% → 60%)
     """
 
     @pytest.mark.asyncio
@@ -589,7 +589,7 @@ class TestStatistics:
         """Should get statistics for empty graph."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -610,7 +610,7 @@ class TestStatistics:
         """Should get accurate statistics."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -644,7 +644,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_similarity_based_high(self) -> None:
         """Should infer high confidence for very similar entities (similarity >= 0.85)."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -662,7 +662,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_similarity_based_medium(self) -> None:
         """Should infer medium confidence for similar entities (similarity >= 0.75)."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -680,7 +680,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_type_based_uses(self) -> None:
         """Should infer 'uses' for project->library relationship."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -698,7 +698,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_type_based_used_by(self) -> None:
         """Should infer 'used_by' for library->project relationship."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -716,7 +716,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_type_based_serves(self) -> None:
         """Should infer 'serves' for service->project relationship."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -734,7 +734,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_type_based_connects_to(self) -> None:
         """Should infer 'connects_to' for project->service relationship."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -752,7 +752,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_default_related_to(self) -> None:
         """Should default to 'related_to' with low confidence."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -770,7 +770,7 @@ class TestPhase3RelationshipMixin:
 
     def test_infer_relationship_type_pattern_from_observations(self) -> None:
         """Should use pattern extraction from observations for higher confidence."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -796,7 +796,7 @@ class TestPatternExtraction:
 
     def test_extract_uses_pattern(self) -> None:
         """Should extract 'uses' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -809,7 +809,7 @@ class TestPatternExtraction:
 
     def test_extract_extends_pattern(self) -> None:
         """Should extract 'extends' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -822,7 +822,7 @@ class TestPatternExtraction:
 
     def test_extract_depends_on_pattern(self) -> None:
         """Should extract 'depends_on' pattern."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -835,7 +835,7 @@ class TestPatternExtraction:
 
     def test_extract_no_match_returns_none(self) -> None:
         """Should return None when no pattern matches."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -848,7 +848,7 @@ class TestPatternExtraction:
 
     def test_extract_case_insensitive(self) -> None:
         """Should match patterns case-insensitively."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -865,7 +865,7 @@ class TestExtractRelationshipsFromObservations:
 
     def test_extract_single_relationship(self) -> None:
         """Should extract single relationship from observation."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -886,7 +886,7 @@ class TestExtractRelationshipsFromObservations:
 
     def test_extract_multiple_relationships_different_targets(self) -> None:
         """Should extract multiple relationships to different targets."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -910,7 +910,7 @@ class TestExtractRelationshipsFromObservations:
 
     def test_skip_self_references(self) -> None:
         """Should skip observations that reference the entity itself."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -934,7 +934,7 @@ class TestInferTransitiveType:
 
     def test_returns_highest_priority_type(self) -> None:
         """Should return highest priority type from chain."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -946,7 +946,7 @@ class TestInferTransitiveType:
 
     def test_returns_first_if_no_priority_match(self) -> None:
         """Should return first type if none match priority list."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -958,7 +958,7 @@ class TestInferTransitiveType:
 
     def test_returns_related_to_for_empty_list(self) -> None:
         """Should return 'related_to' for empty list."""
-        from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+        from session_buddy.stores.knowledge_graph_phase3 import (
             Phase3RelationshipMixin,
         )
 
@@ -977,7 +977,7 @@ class TestCreateEntityWithPatterns:
         """Should create entity with pattern extraction enabled."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -1005,7 +1005,7 @@ class TestCreateEntityWithPatterns:
         """Should create entity with both pattern extraction and auto-discover."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -1035,7 +1035,7 @@ class TestDiscoverTransitiveRelationships:
         """Should handle empty graph gracefully."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -1054,7 +1054,7 @@ class TestDiscoverTransitiveRelationships:
         """Should discover transitive relationships in a chain."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 
@@ -1081,7 +1081,7 @@ class TestDiscoverTransitiveRelationships:
         """Should respect limit parameter."""
         import time
 
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
 

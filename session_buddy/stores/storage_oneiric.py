@@ -22,7 +22,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from session_buddy.adapters.settings import StorageAdapterSettings
+from session_buddy.stores.settings import StorageAdapterSettings
 from session_buddy.utils.time import utc_now
 
 

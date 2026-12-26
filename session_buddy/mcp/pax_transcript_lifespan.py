@@ -29,7 +29,7 @@ from session_buddy.ingesters.pax_transcript_ingester import (
 )
 
 if TYPE_CHECKING:
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 
@@ -41,10 +41,10 @@ AdapterFactory = Callable[[], "ReflectionDatabaseAdapterOneiric"]
 
 
 def _default_adapter_factory() -> ReflectionDatabaseAdapterOneiric:
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     return ReflectionDatabaseAdapterOneiric(
         settings=ReflectionAdapterSettings.from_settings()

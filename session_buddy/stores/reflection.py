@@ -6,7 +6,7 @@ Oneiric-native implementation.
 
 from __future__ import annotations
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric as ReflectionDatabaseAdapter,
 )
 

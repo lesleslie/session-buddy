@@ -82,7 +82,7 @@ async def session_buddy_find_duplicates(
     """
     try:
         # Import here to avoid circular imports
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -160,7 +160,7 @@ async def session_buddy_fingerprint_search(
         }
     """
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -384,7 +384,7 @@ async def session_buddy_deduplication_stats(
 
     """
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -599,7 +599,7 @@ async def session_buddy_deduplicate_content(
 
     """
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 

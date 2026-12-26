@@ -145,7 +145,7 @@ class TrackedCacheAdapter:
         cleaned`` semantic);
       * a :meth:`invalidate` alias for ``clear`` preserved from the
         pre-substrate ``QueryCacheManager.invalidate`` method, so the
-        shutdown path in ``reflection_adapter_oneiric.py`` keeps
+        shutdown path in ``reflection_oneiric.py`` keeps
         working unchanged.
 
     Everything else is delegation. The shim is a metrics surface, not

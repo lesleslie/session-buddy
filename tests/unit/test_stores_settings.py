@@ -3,9 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from session_buddy import adapters as _adapters_pkg
-from session_buddy.adapters import settings as _adapter_settings
-from session_buddy.adapters.settings import (
+from session_buddy import stores as _stores_pkg
+from session_buddy.stores import settings as _stores_settings
+from session_buddy.stores.settings import (
     KnowledgeGraphAdapterSettings,
     ReflectionAdapterSettings,
     StorageAdapterSettings,
@@ -22,7 +22,7 @@ def test_resolve_data_dir_with_absolute_path(monkeypatch) -> None:
     # dotted-string resolver (which can fail when other tests in the batch
     # have left module-level state that confuses the path walker).
     monkeypatch.setattr(
-        _adapter_settings, "get_settings", lambda: fake_settings
+        _stores_settings, "get_settings", lambda: fake_settings
     )
 
     assert _resolve_data_dir() == Path("/var/tmp/session-buddy")
@@ -31,7 +31,7 @@ def test_resolve_data_dir_with_absolute_path(monkeypatch) -> None:
 def test_resolve_data_dir_with_relative_path(monkeypatch) -> None:
     fake_settings = SimpleNamespace(paths=SimpleNamespace(data_dir=Path("relative/data")))
     monkeypatch.setattr(
-        _adapter_settings, "get_settings", lambda: fake_settings
+        _stores_settings, "get_settings", lambda: fake_settings
     )
     monkeypatch.setattr(Path, "home", lambda: Path("/Users/test"))
 
@@ -52,7 +52,7 @@ def test_default_session_buckets() -> None:
 def test_from_settings_builds_adapter_configs(monkeypatch) -> None:
     fake_settings = SimpleNamespace(paths=SimpleNamespace(data_dir=Path("/tmp/session-buddy")))
     monkeypatch.setattr(
-        _adapter_settings, "get_settings", lambda: fake_settings
+        _stores_settings, "get_settings", lambda: fake_settings
     )
 
     reflection = ReflectionAdapterSettings.from_settings()

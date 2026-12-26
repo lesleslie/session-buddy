@@ -7,7 +7,7 @@ bucket-based API of the storage adapters and provides a session-centric interfac
 The adapter supports the Oneiric storage backends registered in the storage registry.
 
 Example:
-    >>> from session_buddy.adapters.session_storage_adapter import SessionStorageAdapter
+    >>> from session_buddy.stores.session_storage import SessionStorageAdapter
     >>> storage = SessionStorageAdapter(backend="file")
     >>> await storage.store_session("session_123", {"status": "active"})
     >>> state = await storage.load_session("session_123")
@@ -26,7 +26,7 @@ from contextlib import suppress
 from session_buddy.utils.time import utc_now
 
 if t.TYPE_CHECKING:
-    from session_buddy.adapters.storage_oneiric import (
+    from session_buddy.stores.storage_oneiric import (
         GCSStorageOneiric,
         StorageBaseOneiric,
     )
@@ -97,7 +97,7 @@ class SessionStorageAdapter:
         # store; the local is just for the type checker's benefit.
         adapter = self._adapter
         if adapter is None:
-            from session_buddy.adapters.storage_oneiric import (
+            from session_buddy.stores.storage_oneiric import (
                 get_storage_adapter,
                 register_storage_adapter,
             )
@@ -388,7 +388,7 @@ def get_default_storage_adapter() -> SessionStorageAdapter:
         >>> await storage.store_session("abc123", {"status": "active"})
 
     """
-    from session_buddy.adapters.settings import StorageAdapterSettings
+    from session_buddy.stores.settings import StorageAdapterSettings
 
     settings = StorageAdapterSettings.from_settings()
     backend = settings.default_backend or "file"

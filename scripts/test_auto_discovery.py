@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 def test_adapter_methods():
     """Test that all required methods exist on the adapter."""
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 
@@ -69,7 +69,7 @@ def test_mcp_tools():
 
 def test_embedding_integration():
     """Test that embedding system integration works."""
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         EMBEDDING_AVAILABLE,
         KnowledgeGraphDatabaseAdapterOneiric,
     )
@@ -90,7 +90,7 @@ def test_embedding_integration():
 def test_method_signatures():
     """Test that method signatures are correct."""
     import inspect
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 
@@ -123,7 +123,7 @@ def test_method_signatures():
 def test_stats_return_values():
     """Test that get_stats returns the new connectivity metrics."""
     from typing import get_type_hints
-    from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+    from session_buddy.stores.knowledge_graph_oneiric import (
         KnowledgeGraphDatabaseAdapterOneiric,
     )
 

@@ -20,7 +20,7 @@ from session_buddy.utils.messages import ToolMessages
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from session_buddy.adapters.knowledge_graph_adapter import (
+    from session_buddy.stores.knowledge_graph import (
         KnowledgeGraphDatabaseAdapter as KnowledgeGraphDatabase,
     )
 
@@ -43,10 +43,10 @@ def _check_knowledge_graph_available() -> bool:
 async def _require_knowledge_graph() -> KnowledgeGraphDatabase:
     """Get knowledge graph database instance or raise error."""
     try:
-        from session_buddy.adapters.knowledge_graph_adapter import (
+        from session_buddy.di import configure
+        from session_buddy.stores.knowledge_graph import (
             KnowledgeGraphDatabaseAdapter,
         )
-        from session_buddy.di import configure
 
         configure()
         kg = KnowledgeGraphDatabaseAdapter()

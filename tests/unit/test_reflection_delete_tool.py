@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter import (
+from session_buddy.stores.reflection import (
     ReflectionDatabaseAdapter,
 )
 from session_buddy.mcp.tools import tasks_storage

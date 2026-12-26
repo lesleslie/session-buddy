@@ -25,7 +25,7 @@ from session_buddy.mcp.tools.memory.memory_tools import (
     _format_stats_new,
     _format_stats_old,
 )
-from session_buddy.adapters.reflection_adapter import ReflectionDatabaseAdapter
+from session_buddy.stores.reflection import ReflectionDatabaseAdapter
 
 
 class TestReflectionStorageTools:

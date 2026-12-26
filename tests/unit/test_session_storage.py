@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from session_buddy.adapters.session_storage_adapter import (
+from session_buddy.stores.session_storage import (
     DEFAULT_SESSION_BUCKET,
     SessionStorageAdapter,
     get_default_storage_adapter,
@@ -301,7 +301,7 @@ class TestAdapterInitialization:
     def mock_get_storage_adapter(self):
         """Mock get_storage_adapter function."""
         with patch(
-            "session_buddy.adapters.storage_oneiric.get_storage_adapter"
+            "session_buddy.stores.storage_oneiric.get_storage_adapter"
         ) as mock:
             mock_adapter = AsyncMock()
             mock_adapter.init = AsyncMock()

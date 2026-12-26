@@ -37,12 +37,12 @@ def _resolve_db() -> Any:
     initialised" error.
     """
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric as ReflectionDatabaseAdapter,
         )
     except ImportError:
         try:
-            from session_buddy.adapters.reflection_adapter import (
+            from session_buddy.stores.reflection import (
                 ReflectionDatabaseAdapter,
             )
         except ImportError:

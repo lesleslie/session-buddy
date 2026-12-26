@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.mcp.tools.memory.otel_trace_tools import query_local_traces
 
 

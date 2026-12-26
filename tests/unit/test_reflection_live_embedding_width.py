@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters import reflection_adapter_oneiric as reflection_module
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores import reflection_oneiric as reflection_module
+from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 from session_buddy.memory.schema_v2 import schema_v2_sql
 

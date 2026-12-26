@@ -156,7 +156,7 @@ class TestRequireKnowledgeGraph:
             MagicMock(),
         ):
             with patch(
-                "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+                "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
                 return_value=mock_kg,
             ):
                 result = await kgmod._require_knowledge_graph()
@@ -166,7 +166,7 @@ class TestRequireKnowledgeGraph:
     async def test_raises_runtime_error_on_failure(self):
         """Should raise RuntimeError when knowledge graph is not available."""
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             side_effect=Exception("DB init failed"),
         ):
             with pytest.raises(RuntimeError, match="Knowledge graph not available"):
@@ -178,7 +178,7 @@ class TestRequireKnowledgeGraph:
         configure_mock = MagicMock()
         with patch("session_buddy.di.configure", configure_mock):
             with patch(
-                "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+                "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
                 return_value=mock_kg,
             ):
                 await kgmod._require_knowledge_graph()

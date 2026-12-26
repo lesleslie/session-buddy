@@ -69,7 +69,7 @@ async def test_init_reflection_adapter_registers_under_class_key(
     # If neither is wired, this test still verifies the registration
     # contract with whatever default settings ``from_settings()``
     # produces.
-    from session_buddy.adapters.lifecycle import init_reflection_adapter
+    from session_buddy.stores.lifecycle import init_reflection_adapter
 
     await init_reflection_adapter()
 
@@ -93,7 +93,7 @@ async def test_init_reflection_adapter_is_idempotent(clean_di, tmp_path: Path) -
     return``) that skips re-registration; this test verifies the
     guard works.
     """
-    from session_buddy.adapters.lifecycle import init_reflection_adapter
+    from session_buddy.stores.lifecycle import init_reflection_adapter
 
     await init_reflection_adapter()
     first = await _resolve_registered_adapter()
@@ -109,7 +109,7 @@ async def test_init_reflection_adapter_is_idempotent(clean_di, tmp_path: Path) -
 
 async def _resolve_registered_adapter() -> object:
     """Resolve the registered adapter via the canonical DI key."""
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 

@@ -327,12 +327,12 @@ def _register_reflection_database_adapter(force: bool) -> None:
 
         Fix for: ``session-buddy MCP crashes on every tool call`` (audit 2026-08-24).
         The crash surfaced as ``ToolError: 'Service not registered:
-        session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric'``
+        session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric'``
         from any tool whose engine (IntelligenceEngine, CausalChainTracker)
         depended on the adapter via DI lookup.
 
     """
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
 

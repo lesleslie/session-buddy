@@ -1,4 +1,4 @@
-"""Tests for the compatibility-shim ``session_buddy.adapters.knowledge_graph_adapter``.
+"""Tests for the compatibility-shim ``session_buddy.stores.knowledge_graph``.
 
 The module is a thin re-export shim that aliases
 ``KnowledgeGraphDatabaseAdapterOneiric`` to the historical name
@@ -11,7 +11,7 @@ the executed lines:
 
 * module docstring (executed at import)
 * ``from __future__ import annotations``
-* ``from session_buddy.adapters.knowledge_graph_adapter_oneiric import ...``
+* ``from session_buddy.stores.knowledge_graph_oneiric import ...``
 * ``__all__ = ["KnowledgeGraphDatabaseAdapter"]``
 
 The test below verifies that:
@@ -32,11 +32,11 @@ from pathlib import Path
 
 import pytest
 
-import session_buddy.adapters.knowledge_graph_adapter as kg_shim
-from session_buddy.adapters.knowledge_graph_adapter import (
+import session_buddy.stores.knowledge_graph as kg_shim
+from session_buddy.stores.knowledge_graph import (
     KnowledgeGraphDatabaseAdapter,
 )
-from session_buddy.adapters.knowledge_graph_adapter_oneiric import (
+from session_buddy.stores.knowledge_graph_oneiric import (
     KnowledgeGraphDatabaseAdapterOneiric,
 )
 
@@ -64,9 +64,9 @@ class TestShimPublicSurface:
 
     def test_module_resolves_via_sys_modules(self) -> None:
         """After import, the module is registered in ``sys.modules``."""
-        assert "session_buddy.adapters.knowledge_graph_adapter" in sys.modules
+        assert "session_buddy.stores.knowledge_graph" in sys.modules
         assert (
-            sys.modules["session_buddy.adapters.knowledge_graph_adapter"]
+            sys.modules["session_buddy.stores.knowledge_graph"]
             is kg_shim
         )
 
@@ -139,7 +139,7 @@ class TestAdapterAliasFunctionality:
 
     def test_alias_mro_includes_phase3_mixin(self) -> None:
         """The alias class's MRO must include ``Phase3RelationshipMixin``."""
-        import session_buddy.adapters.knowledge_graph_adapter_phase3 as phase3_mod
+        import session_buddy.stores.knowledge_graph_phase3 as phase3_mod
 
         assert phase3_mod.Phase3RelationshipMixin in KnowledgeGraphDatabaseAdapter.__mro__
 
@@ -159,12 +159,12 @@ class TestShimImportResolution:
         )
 
     def test_module_path_under_adapters(self) -> None:
-        """The shim lives at ``session_buddy/adapters/knowledge_graph_adapter.py``."""
-        assert kg_shim.__name__ == "session_buddy.adapters.knowledge_graph_adapter"
+        """The shim lives at ``session_buddy/stores/knowledge_graph.py``."""
+        assert kg_shim.__name__ == "session_buddy.stores.knowledge_graph"
 
     def test_importing_alias_twice_returns_same_object(self) -> None:
         """A re-import produces the same class object (no duplicate registration)."""
-        import session_buddy.adapters.knowledge_graph_adapter as kg_shim_2
+        import session_buddy.stores.knowledge_graph as kg_shim_2
 
         assert (
             kg_shim.KnowledgeGraphDatabaseAdapter

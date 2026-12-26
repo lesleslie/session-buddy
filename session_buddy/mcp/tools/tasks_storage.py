@@ -9,7 +9,7 @@ Architecture
 The task system needs to attach a ``metadata`` JSON blob to a stored
 reflection so downstream ``tasks_list`` (T5) can filter by discriminator
 fields like ``kind=task`` or ``owner=user:les``. The existing
-``reflection_adapter_oneiric.store_reflection`` does not accept a
+``reflection_oneiric.store_reflection`` does not accept a
 ``metadata=`` kwarg, and the ``reflections`` table already has a
 ``metadata`` JSON column that the adapter never writes.
 

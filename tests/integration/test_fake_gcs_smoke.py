@@ -158,7 +158,7 @@ async def test_store_reflection_lands_in_gcs_bucket(monkeypatch, fake_gcs_server
     monkeypatch.setenv("GCS_PROJECT", "local-test")
     monkeypatch.setenv("SESSION_STORAGE_BACKEND", "gcs")
 
-    from session_buddy.adapters.serverless_storage_adapter import (
+    from session_buddy.stores.serverless_storage import (
         ServerlessStorageAdapter,
     )
 
@@ -168,7 +168,7 @@ async def test_store_reflection_lands_in_gcs_bucket(monkeypatch, fake_gcs_server
     # suite stays green while that work lands. ``SessionStorageAdapter``
     # defers backend validation until first use, so probe the registry
     # directly.
-    from session_buddy.adapters.storage_oneiric import get_storage_adapter
+    from session_buddy.stores.storage_oneiric import get_storage_adapter
 
     try:
         get_storage_adapter("gcs")

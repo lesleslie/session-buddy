@@ -33,10 +33,10 @@ class TestListSkillsTool:
     @pytest.mark.asyncio
     async def test_list_skills_returns_skills(self, temp_db_path: Path) -> None:
         """Test list_skills returns available skills."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -83,10 +83,10 @@ class TestListSkillsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test list_skills filters by minimum success rate."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -143,10 +143,10 @@ class TestListSkillsTool:
     @pytest.mark.asyncio
     async def test_list_skills_respects_limit(self, temp_db_path: Path) -> None:
         """Test list_skills respects the limit parameter."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -199,10 +199,10 @@ class TestGetSkillDetailsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test get_skill_details returns full skill information."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -253,10 +253,10 @@ class TestGetSkillDetailsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test get_skill_details returns error for non-existent skill."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -291,10 +291,10 @@ class TestInvokeSkillTool:
     @pytest.mark.asyncio
     async def test_invoke_skill_success(self, temp_db_path: Path) -> None:
         """Test invoking an existing skill returns guidance."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -343,10 +343,10 @@ class TestInvokeSkillTool:
         self, temp_db_path: Path
     ) -> None:
         """Test invoking skill increments invocation count."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -388,10 +388,10 @@ class TestInvokeSkillTool:
         self, temp_db_path: Path
     ) -> None:
         """Test invoking non-existent skill returns error."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -429,10 +429,10 @@ class TestSuggestImprovementsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test suggestions when context matches skills."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -479,10 +479,10 @@ class TestSuggestImprovementsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test suggestions returns empty when no skills learned."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -519,10 +519,10 @@ class TestTriggerLearningTool:
         self, temp_db_path: Path
     ) -> None:
         """Test learning not triggered for low quality checkpoints."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -554,10 +554,10 @@ class TestTriggerLearningTool:
         self, temp_db_path: Path
     ) -> None:
         """Test learning triggered for high quality checkpoint."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -605,10 +605,10 @@ class TestGetIntelligenceStatsTool:
     @pytest.mark.asyncio
     async def test_get_intelligence_stats_empty(self, temp_db_path: Path) -> None:
         """Test stats when no skills learned."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -634,10 +634,10 @@ class TestGetIntelligenceStatsTool:
     @pytest.mark.asyncio
     async def test_get_intelligence_stats_with_skills(self, temp_db_path: Path) -> None:
         """Test stats calculation with skills present."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -704,10 +704,10 @@ class TestCaptureSuccessfulPatternTool:
         self, temp_db_path: Path
     ) -> None:
         """Test capturing a successful pattern stores it."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -743,10 +743,10 @@ class TestCaptureSuccessfulPatternTool:
         self, temp_db_path: Path
     ) -> None:
         """Test that outcome_score must be between 0.0 and 1.0."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -787,10 +787,10 @@ class TestSearchSimilarPatternsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test searching finds similar patterns."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -836,10 +836,10 @@ class TestSearchSimilarPatternsTool:
         self, temp_db_path: Path
     ) -> None:
         """Test threshold must be between 0.0 and 1.0."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -869,10 +869,10 @@ class TestSearchSimilarPatternsTool:
     @pytest.mark.asyncio
     async def test_search_patterns_validates_limit(self, temp_db_path: Path) -> None:
         """Test limit must be between 1 and 50."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -917,10 +917,10 @@ class TestApplyPatternTool:
         self, temp_db_path: Path
     ) -> None:
         """Test applying a pattern records the application."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -963,10 +963,10 @@ class TestApplyPatternTool:
         self, temp_db_path: Path
     ) -> None:
         """Test applying non-existent pattern returns error."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1007,10 +1007,10 @@ class TestRatePatternOutcomeTool:
     @pytest.mark.asyncio
     async def test_rate_pattern_outcome_success(self, temp_db_path: Path) -> None:
         """Test rating a pattern outcome."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1065,10 +1065,10 @@ class TestRatePatternOutcomeTool:
         self, temp_db_path: Path
     ) -> None:
         """Test outcome must be one of valid values."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1144,10 +1144,10 @@ class TestIntelligenceToolsEdgeCases:
     @pytest.mark.asyncio
     async def test_list_skills_with_no_skills(self, temp_db_path: Path) -> None:
         """Test list_skills handles empty skill library."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1176,10 +1176,10 @@ class TestIntelligenceToolsEdgeCases:
         self, temp_db_path: Path
     ) -> None:
         """Test suggestions when no context matches."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1226,10 +1226,10 @@ class TestIntelligenceToolsEdgeCases:
         self, temp_db_path: Path
     ) -> None:
         """Test invoking skill updates last_used timestamp."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )
@@ -1271,10 +1271,10 @@ class TestIntelligenceToolsEdgeCases:
         self, temp_db_path: Path
     ) -> None:
         """Test search returns empty list when no patterns match."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
         from session_buddy.mcp.tools.intelligence.intelligence_tools import (
             get_intelligence_engine,
         )

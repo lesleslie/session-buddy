@@ -100,7 +100,7 @@ async def check_code_graph_adapter() -> ComponentHealth:
     """
     name = "code_graph_adapter"
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
     except ImportError as exc:
@@ -202,10 +202,10 @@ async def check_auto_capture_recent(db_path: Path | None = None) -> ComponentHea
     """
     name = "auto_capture_recent"
     try:
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
     except ImportError as exc:
         return ComponentHealth(
             name=name,

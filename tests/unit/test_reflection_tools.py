@@ -3,7 +3,7 @@
 
 Tests the thin compatibility wrapper that exposes:
 - ReflectionDatabase (from reflection.database)
-- ReflectionDatabaseAdapter (from adapters.reflection_adapter)
+- ReflectionDatabaseAdapter (from stores.reflection)
 - get_reflection_database() async factory function
 
 All external dependencies (DuckDB, adapters) are fully mocked.
@@ -80,7 +80,7 @@ class TestReflectionDatabaseAdapterType:
 
     def test_adapter_is_oneiric_implementation(self):
         """Test adapter routes to Oneiric implementation."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -831,13 +831,13 @@ class TestReflectionToolsAdapterSettingsIntegration:
 
     def test_adapter_settings_import(self):
         """Test ReflectionAdapterSettings is importable."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         assert ReflectionAdapterSettings is not None
 
     def test_adapter_settings_from_settings(self):
         """Test ReflectionAdapterSettings.from_settings() class method."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         # Should be able to call from_settings
         settings = ReflectionAdapterSettings.from_settings()
@@ -847,7 +847,7 @@ class TestReflectionToolsAdapterSettingsIntegration:
 
     def test_adapter_settings_with_custom_path(self):
         """Test creating settings with custom database path."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         custom_path = Path("/custom/path.duckdb")
         settings = ReflectionAdapterSettings(database_path=custom_path)
@@ -958,7 +958,7 @@ class TestReflectionToolsSettingsPathHandling:
 
     def test_reflection_adapter_settings_has_database_path(self):
         """Test ReflectionAdapterSettings requires database_path."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         # Should have database_path
         assert "database_path" in [
@@ -967,7 +967,7 @@ class TestReflectionToolsSettingsPathHandling:
 
     def test_reflection_adapter_settings_has_collection_name(self):
         """Test ReflectionAdapterSettings has collection_name with default."""
-        from session_buddy.adapters.settings import ReflectionAdapterSettings
+        from session_buddy.stores.settings import ReflectionAdapterSettings
 
         settings = ReflectionAdapterSettings(database_path=Path("/test.duckdb"))
         assert settings.collection_name == "default"
@@ -987,7 +987,7 @@ class TestReflectionToolsBackwardCompatibility:
 
     def test_adapter_from_reflection_tools_same_as_adapter_module(self):
         """Test adapter from reflection_tools matches adapter module."""
-        from session_buddy.adapters.reflection_adapter import (
+        from session_buddy.stores.reflection import (
             ReflectionDatabaseAdapter as AdapterFromModule,
         )
 
@@ -1051,8 +1051,8 @@ class TestReflectionDatabaseAdapterOneiricImport:
     """Tests for the Oneiric adapter import."""
 
     def test_reflection_adapter_oneiric_import(self):
-        """Test that reflection_adapter_oneiric can be imported."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        """Test that reflection_oneiric can be imported."""
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -1060,7 +1060,7 @@ class TestReflectionDatabaseAdapterOneiricImport:
 
     def test_adapter_is_reflection_database_adapter_oneiric(self):
         """Test ReflectionDatabaseAdapter is ReflectionDatabaseAdapterOneiric."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 

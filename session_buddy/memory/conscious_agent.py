@@ -59,7 +59,7 @@ def _start_conscious_agent_with_lock(settings: Any) -> bool:
     1. If ``settings.enable_conscious_agent`` is False, return False
        immediately. The background loop is off — the write path is
        still active (it is unconditional; see
-       ``_log_access`` in ``reflection_adapter_oneiric.py``) so the
+       ``_log_access`` in ``reflection_oneiric.py``) so the
        analysis loop has data to chew on the day it is enabled.
     2. Acquire an exclusive, non-blocking ``fcntl`` lock on
        ``session-buddy-conscious-agent.lock`` in the temp directory.
@@ -423,7 +423,7 @@ class ConsciousAgent:
         conn = duckdb.connect(db_path, config={"allow_unsigned_extensions": True})
         try:
             # Same SQL as ``prune_provenance_older_than`` in
-            # ``reflection_adapter_oneiric.py``. Re-implementing
+            # ``reflection_oneiric.py``. Re-implementing
             # here is intentional — the agent does its own
             # connection management to avoid coupling.
             before = conn.execute("SELECT COUNT(*) FROM memory_provenance").fetchone()

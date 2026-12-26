@@ -134,7 +134,7 @@ def test_resolve_db_returns_none_when_no_adapter(monkeypatch: pytest.MonkeyPatch
     real_import = builtins.__import__
 
     def _import_block(name, *a, **kw):
-        if name.startswith("session_buddy.adapters.reflection_adapter"):
+        if name.startswith("session_buddy.stores.reflection"):
             raise ImportError("blocked")
         return real_import(name, *a, **kw)
 

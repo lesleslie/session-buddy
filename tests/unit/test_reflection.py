@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for reflection_adapter shim.
+"""Tests for reflection shim.
 
 This module is a compatibility shim that routes to the Oneiric implementation.
 These tests verify the shim correctly exposes the ReflectionDatabaseAdapter.
@@ -12,17 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters.reflection_adapter import (
+from session_buddy.stores.reflection import (
     ReflectionDatabaseAdapter,
 )
 
 
 class TestReflectionAdapterShim:
-    """Test the reflection_adapter shim correctly exposes the Oneiric adapter."""
+    """Test the reflection shim correctly exposes the Oneiric adapter."""
 
     def test_reflection_database_adapter_is_exposed(self) -> None:
         """Should expose ReflectionDatabaseAdapter from oneiric implementation."""
-        from session_buddy.adapters.reflection_adapter_oneiric import (
+        from session_buddy.stores.reflection_oneiric import (
             ReflectionDatabaseAdapterOneiric,
         )
 
@@ -49,11 +49,11 @@ class TestReflectionAdapterShim:
 
     def test_adapter_exports_all(self) -> None:
         """Should export ReflectionDatabaseAdapter and ReflectionDatabase."""
-        from session_buddy.adapters import reflection_adapter
+        from session_buddy.stores import reflection
 
-        assert hasattr(reflection_adapter, "ReflectionDatabaseAdapter")
-        assert hasattr(reflection_adapter, "__all__")
-        assert "ReflectionDatabaseAdapter" in reflection_adapter.__all__
+        assert hasattr(reflection, "ReflectionDatabaseAdapter")
+        assert hasattr(reflection, "__all__")
+        assert "ReflectionDatabaseAdapter" in reflection.__all__
 
 
 class TestReflectionDatabaseAdapterAPI:

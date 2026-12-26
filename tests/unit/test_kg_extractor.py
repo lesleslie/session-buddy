@@ -299,7 +299,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             result = await ext.extract_and_store(sample_python_file)
@@ -321,7 +321,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             result = await ext.extract_and_store(sample_python_file)
@@ -343,7 +343,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             result = await ext.extract_and_store(sample_python_file)
@@ -364,7 +364,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             side_effect=RuntimeError("store down"),
         ):
             result = await ext.extract_and_store(sample_python_file)
@@ -402,7 +402,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             result = await ext.extract_and_store(sample_python_file)
@@ -424,7 +424,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             await ext.extract_and_store(sample_python_file, project="my-proj")
@@ -456,7 +456,7 @@ class TestKGExtractorExtractAndStore:
         ext = KGExtractor(parser=parser)
         kg = _make_mock_kg()
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             result = await ext.extract_and_store(sample_python_file, language="go")
@@ -484,7 +484,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             # "klingon" is not in SupportedLanguage; should fall back.
@@ -515,7 +515,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             await ext.extract_and_store(sample_python_file)
@@ -550,7 +550,7 @@ class TestKGExtractorExtractAndStore:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             await ext.extract_and_store(sample_python_file)
@@ -720,7 +720,7 @@ class TestKGExtractorExtractDirectory:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             out = await ext.extract_directory(multi_file_directory, pattern="*.py")
@@ -743,7 +743,7 @@ class TestKGExtractorExtractDirectory:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             out = await ext.extract_directory(
@@ -788,7 +788,7 @@ class TestKGExtractorExtractDirectory:
         ext = KGExtractor(parser=make_parser())
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg,
         ):
             out = await ext.extract_directory(src, pattern="*.py")
@@ -853,7 +853,7 @@ class TestKGExtractorLogging:
         with (
             caplog.at_level(logging.WARNING),
             patch(
-                "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+                "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
                 return_value=kg,
             ),
         ):
@@ -878,7 +878,7 @@ class TestKGExtractorLogging:
         with (
             caplog.at_level(logging.ERROR),
             patch(
-                "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+                "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
                 side_effect=RuntimeError("kg-dead"),
             ),
         ):
@@ -913,12 +913,12 @@ class TestKGExtractorStability:
 
         ext = KGExtractor(parser=parser)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg1,
         ):
             r1 = await ext.extract_and_store(sample_python_file)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=kg2,
         ):
             r2 = await ext.extract_and_store(sample_python_file)
@@ -965,12 +965,12 @@ class TestContentKeyedParseCache:
         ext = KGExtractor(parser=parser)
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             first = await ext.extract_and_store(sample_python_file)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             second = await ext.extract_and_store(sample_python_file)
@@ -986,7 +986,7 @@ class TestContentKeyedParseCache:
         ext = KGExtractor(parser=parser)
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(sample_python_file)
@@ -998,7 +998,7 @@ class TestContentKeyedParseCache:
         )
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(sample_python_file)
@@ -1022,12 +1022,12 @@ class TestContentKeyedParseCache:
         second_kg = _make_mock_kg()
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=first_kg,
         ):
             await ext.extract_and_store(sample_python_file)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=second_kg,
         ):
             await ext.extract_and_store(sample_python_file)
@@ -1056,12 +1056,12 @@ class TestContentKeyedParseCache:
         ext = KGExtractor(parser=parser)
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(first_path)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(second_path)
@@ -1083,12 +1083,12 @@ class TestContentKeyedParseCache:
         ext = KGExtractor(parser=parser)
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             first = await ext.extract_directory(multi_file_directory)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             second = await ext.extract_directory(multi_file_directory)
@@ -1115,12 +1115,12 @@ class TestContentKeyedParseCache:
         ext = KGExtractor(parser=parser)
 
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(sample_python_file)
         with patch(
-            "session_buddy.adapters.knowledge_graph_adapter.KnowledgeGraphDatabaseAdapter",
+            "session_buddy.stores.knowledge_graph.KnowledgeGraphDatabaseAdapter",
             return_value=_make_mock_kg(),
         ):
             await ext.extract_and_store(

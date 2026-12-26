@@ -236,9 +236,9 @@ ______________________________________________________________________
 ### Option 1: Mixin Integration (Recommended)
 
 ```python
-# File: session_buddy/adapters/knowledge_graph_adapter_oneiric.py
+# File: session_buddy/stores/knowledge_graph_oneiric.py
 
-from session_buddy.adapters.knowledge_graph_adapter_phase3 import (
+from session_buddy.stores.knowledge_graph_phase3 import (
     Phase3RelationshipMixin,
 )
 
@@ -284,8 +284,8 @@ ______________________________________________________________________
 
 | File | Type | Lines |
 |------|------|-------|
-| `session_buddy/adapters/knowledge_graph_adapter_phase3.py` | Mixin class | 450 |
-| `session_buddy/adapters/knowledge_graph_phase3_patch.py` | Standalone functions | 280 |
+| `session_buddy/stores/knowledge_graph_phase3.py` | Mixin class | 450 |
+| `session_buddy/stores/knowledge_graph_phase3_patch.py` | Standalone functions | 280 |
 | `session_buddy/mcp/tools/collaboration/knowledge_graph_phase3_tools.py` | MCP tools | 280 |
 | `tests/unit/test_phase3_relationships.py` | Test suite | 380 |
 | `scripts/integrate_phase3.py` | Integration helper | 240 |
@@ -303,7 +303,7 @@ ______________________________________________________________________
 pytest tests/unit/test_phase3_relationships.py -v
 
 # Run with coverage
-pytest tests/unit/test_phase3_relationships.py --cov=session_buddy.adapters.knowledge_graph_adapter_oneiric --cov-report=html
+pytest tests/unit/test_phase3_relationships.py --cov=session_buddy.stores.knowledge_graph_oneiric --cov-report=html
 ```
 
 ### Test Coverage
@@ -343,7 +343,7 @@ Total: 6 test classes, 12 tests
 python scripts/integrate_phase3.py --validate
 
 # Run all knowledge graph tests
-pytest tests/unit/test_knowledge_graph_adapter.py -v
+pytest tests/unit/test_knowledge_graph.py -v
 ```
 
 ______________________________________________________________________
@@ -456,8 +456,8 @@ ______________________________________________________________________
 ### Implementation Files
 
 ```
-session_buddy/adapters/
-├── knowledge_graph_adapter_phase3.py      # Main mixin class (450 lines)
+session_buddy/stores/
+├── knowledge_graph_phase3.py              # Main mixin class (450 lines)
 └── knowledge_graph_phase3_patch.py        # Standalone functions (280 lines)
 
 session_buddy/mcp/tools/collaboration/

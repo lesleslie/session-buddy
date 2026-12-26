@@ -101,7 +101,7 @@ class TestCheckCodeGraphAdapter:
         )
         with patch.dict(
             sys.modules,
-            {"session_buddy.adapters.reflection_adapter_oneiric": fake_module},
+            {"session_buddy.stores.reflection_oneiric": fake_module},
         ):
             result = await doctor.check_code_graph_adapter()
         assert result.status is HealthStatus.HEALTHY
@@ -115,7 +115,7 @@ class TestCheckCodeGraphAdapter:
         )
         with patch.dict(
             sys.modules,
-            {"session_buddy.adapters.reflection_adapter_oneiric": fake_module},
+            {"session_buddy.stores.reflection_oneiric": fake_module},
         ):
             result = await doctor.check_code_graph_adapter()
         assert result.status is HealthStatus.UNHEALTHY
@@ -128,7 +128,7 @@ class TestCheckCodeGraphAdapter:
         original_import = builtins.__import__
 
         def fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
-            if name == "session_buddy.adapters.reflection_adapter_oneiric":
+            if name == "session_buddy.stores.reflection_oneiric":
                 raise ImportError("boom")
             return original_import(name, *args, **kwargs)
 
@@ -140,11 +140,11 @@ class TestCheckCodeGraphAdapter:
             try:
                 # Easiest way: simulate by removing the module from sys.modules
                 sys.modules.pop(
-                    "session_buddy.adapters.reflection_adapter_oneiric",
+                    "session_buddy.stores.reflection_oneiric",
                     None,
                 )
                 with patch(
-                    "session_buddy.adapters.reflection_adapter_oneiric",
+                    "session_buddy.stores.reflection_oneiric",
                     side_effect=ImportError("forced"),
                 ):
                     result = await doctor.check_code_graph_adapter()
@@ -269,10 +269,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -298,10 +298,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -323,10 +323,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -345,10 +345,10 @@ class TestCheckAutoCaptureRecent:
 
     async def test_degraded_when_adapter_init_fails(self) -> None:
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             side_effect=RuntimeError("cannot open db"),
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -365,10 +365,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -404,10 +404,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",
@@ -424,9 +424,9 @@ class TestCheckAutoCaptureRecent:
         """
         # Remove the modules so a fresh import is attempted
         sys.modules.pop(
-            "session_buddy.adapters.reflection_adapter_oneiric", None
+            "session_buddy.stores.reflection_oneiric", None
         )
-        sys.modules.pop("session_buddy.adapters.settings", None)
+        sys.modules.pop("session_buddy.stores.settings", None)
         # Patch builtins.__import__ to raise for the adapter modules only
         import builtins
 
@@ -434,8 +434,8 @@ class TestCheckAutoCaptureRecent:
 
         def fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
             if name in (
-                "session_buddy.adapters.reflection_adapter_oneiric",
-                "session_buddy.adapters.settings",
+                "session_buddy.stores.reflection_oneiric",
+                "session_buddy.stores.settings",
             ):
                 raise ImportError("blocked for test")
             return real_import(name, *args, **kwargs)
@@ -463,10 +463,10 @@ class TestCheckAutoCaptureRecent:
         db.initialize = AsyncMock()
 
         with patch(
-            "session_buddy.adapters.reflection_adapter_oneiric.ReflectionDatabaseAdapterOneiric",
+            "session_buddy.stores.reflection_oneiric.ReflectionDatabaseAdapterOneiric",
             return_value=db,
         ), patch(
-            "session_buddy.adapters.settings.ReflectionAdapterSettings.from_settings",
+            "session_buddy.stores.settings.ReflectionAdapterSettings.from_settings",
             return_value=MagicMock(),
         ), patch(
             "session_buddy.settings.get_database_path",

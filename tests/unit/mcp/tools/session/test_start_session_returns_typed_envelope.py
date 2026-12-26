@@ -23,10 +23,10 @@ The resolution chain is:
 
   ``require_reflection_database()``
     -> :func:`get_reflection_database` (``session_buddy.utils.instance_managers``)
-    -> :func:`init_reflection_adapter` (``session_buddy.adapters.lifecycle``)
+    -> :func:`init_reflection_adapter` (``session_buddy.stores.lifecycle``)
     -> :func:`get_reflection_settings`
     -> :func:`ReflectionAdapterSettings.from_settings`
-       (``session_buddy.adapters.settings``)
+       (``session_buddy.stores.settings``)
     -> :func:`get_settings().data_dir` (``session_buddy.settings``)
 
 ``SessionMgmtSettings`` extends Oneiric's ``OneiricMCPConfig`` which sets
@@ -107,8 +107,8 @@ async def session_windows_setup(tmp_path):
     # already registered with DI, so fetch the singleton and explicitly
     # call ``initialize`` (idempotent) to guarantee the DuckDB connection
     # is open before ``_start_impl`` runs.
-    from session_buddy.adapters.lifecycle import init_reflection_adapter
-    from session_buddy.adapters.reflection_adapter_oneiric import (
+    from session_buddy.stores.lifecycle import init_reflection_adapter
+    from session_buddy.stores.reflection_oneiric import (
         ReflectionDatabaseAdapterOneiric,
     )
     from session_buddy.di.container import depends

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from session_buddy.adapters import reflection_adapter_oneiric as reflection_module
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores import reflection_oneiric as reflection_module
+from session_buddy.stores.settings import ReflectionAdapterSettings
 
 pytest.importorskip("duckdb")
 

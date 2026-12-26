@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from session_buddy.adapters.knowledge_graph_adapter_phase3 import Phase3RelationshipMixin
+from session_buddy.stores.knowledge_graph_phase3 import Phase3RelationshipMixin
 
 
 class TestInferRelationshipType:

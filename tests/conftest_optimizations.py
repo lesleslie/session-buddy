@@ -24,7 +24,7 @@ from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 def _get_reflection_database_class() -> type[Any]:
     """Import the reflection database adapter lazily for test fixtures."""
-    from session_buddy.adapters.reflection_adapter import (
+    from session_buddy.stores.reflection import (
         ReflectionDatabaseAdapter as ReflectionDatabase,
     )
 
@@ -108,7 +108,7 @@ async def fast_temp_db(temp_test_dir: Path) -> AsyncGenerator[ReflectionDatabase
 
     Uses a temporary file database for compatibility with the new adapter.
     """
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
 
     # Use a temporary file instead of in-memory for compatibility with the new adapter
     temp_db_path = temp_test_dir / "fast_test.duckdb"

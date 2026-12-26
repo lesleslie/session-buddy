@@ -29,21 +29,21 @@ def check_integration_status() -> dict[str, bool]:
         Dictionary with integration status for each component
     """
     project_root = Path(__file__).parent.parent
-    adapters_dir = project_root / "session_buddy" / "adapters"
+    stores_dir = project_root / "session_buddy" / "stores"
     tools_dir = project_root / "session_buddy" / "mcp" / "tools" / "collaboration"
     tests_dir = project_root / "tests" / "unit"
 
     status = {
         "phase3_mixin_exists": (
-            adapters_dir / "knowledge_graph_adapter_phase3.py"
+            stores_dir / "knowledge_graph_phase3.py"
         ).exists(),
         "phase3_patch_exists": (
-            adapters_dir / "knowledge_graph_phase3_patch.py"
+            stores_dir / "knowledge_graph_phase3_patch.py"
         ).exists(),
         "phase3_tools_exist": (tools_dir / "knowledge_graph_phase3_tools.py").exists(),
         "phase3_tests_exist": (tests_dir / "test_phase3_relationships.py").exists(),
         "main_adapter_exists": (
-            adapters_dir / "knowledge_graph_adapter_oneiric.py"
+            stores_dir / "knowledge_graph_oneiric.py"
         ).exists(),
         "base_tools_exist": (tools_dir / "knowledge_graph_tools.py").exists(),
     }
@@ -97,7 +97,7 @@ def apply_integration_patch() -> bool:
         return False
 
     # Patch 1: Update settings to make DuckPGQ optional
-    settings_file = project_root / "session_buddy" / "adapters" / "settings.py"
+    settings_file = project_root / "session_buddy" / "stores" / "settings.py"
     print(f"📝 Patching {settings_file.relative_to(project_root)}...")
 
     try:
@@ -126,7 +126,7 @@ def apply_integration_patch() -> bool:
     print("⚠️ Manual integration steps required:")
     print()
     print("1. Add Phase3RelationshipMixin to KnowledgeGraphDatabaseAdapterOneiric:")
-    print("   from session_buddy.adapters.knowledge_graph_adapter_phase3 import (")
+    print("   from session_buddy.stores.knowledge_graph_phase3 import (")
     print("       Phase3RelationshipMixin,")
     print("   )")
     print()
@@ -157,8 +157,8 @@ def validate_integration() -> bool:
     adapter_file = (
         project_root
         / "session_buddy"
-        / "adapters"
-        / "knowledge_graph_adapter_oneiric.py"
+        / "stores"
+        / "knowledge_graph_oneiric.py"
     )
 
     try:

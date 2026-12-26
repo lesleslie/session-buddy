@@ -7,7 +7,7 @@ from pathlib import Path
 from time import perf_counter
 
 import pytest
-from session_buddy.adapters.reflection_adapter import (
+from session_buddy.stores.reflection import (
     ReflectionDatabaseAdapter as ReflectionDatabase,
 )
 

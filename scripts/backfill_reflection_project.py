@@ -23,10 +23,10 @@ import asyncio
 import sys
 from pathlib import Path
 
-from session_buddy.adapters.reflection_adapter_oneiric import (
+from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
-from session_buddy.adapters.settings import ReflectionAdapterSettings
+from session_buddy.stores.settings import ReflectionAdapterSettings
 
 DEFAULT_PROJECT = "legacy"
 

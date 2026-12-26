@@ -87,7 +87,7 @@ class KnowledgeGraphDatabase:
         """
         if db_path is None:
             # Lazy import to avoid circular dependency with session_buddy.settings
-            from session_buddy.adapters.settings import (
+            from session_buddy.stores.settings import (
                 KnowledgeGraphAdapterSettings,
             )
 

@@ -31,7 +31,7 @@ def _new_memory_id(prefix: str) -> str:
 @pytest.fixture
 async def v2_db(tmp_path) -> AsyncGenerator[Any]:
     """Adapter instance with the v2 schema (conversations_v2, memory_access_log)."""
-    from session_buddy.adapters.settings import ReflectionAdapterSettings
+    from session_buddy.stores.settings import ReflectionAdapterSettings
     from tests.conftest import _get_reflection_database_class
 
     db_path = tmp_path / "differential.duckdb"
