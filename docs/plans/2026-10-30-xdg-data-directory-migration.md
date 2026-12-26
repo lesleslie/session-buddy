@@ -202,7 +202,7 @@ So the resolution splits by ownership:
 
 All three consumer repos already import oneiric directly
 (`oneiric>=0.33.2` in mahavishnu, a sentinel pin in crackerjack, and
-direct imports in session-buddy's `di/container.py` and `shell/adapter.py`),
+direct imports in session-buddy's `di/container.py` and `shell/component.py`),
 so this adds no new dependency edge — it only requires oneiric to ship
 the primitives before the consumers import them.
 

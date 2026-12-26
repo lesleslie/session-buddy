@@ -11,6 +11,6 @@ Example:
     >>> shell.start()
 """
 
-from .adapter import SessionBuddyShell
+from .component import SessionBuddyShell
 
 __all__ = ["SessionBuddyShell"]

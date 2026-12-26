@@ -733,7 +733,7 @@
 
 - pct: 91.0, lines: 258, tier: good
 
-### `session_buddy/shell/adapter.py`
+### `session_buddy/shell/component.py`
 
 - pct: 98.4, lines: 58, tier: good
 

@@ -1,4 +1,4 @@
-"""Unit tests for ``session_buddy.shell.adapter``.
+"""Unit tests for ``session_buddy.shell.component``.
 
 Covers ``SessionBuddyShell`` — the Session-Buddy-specific ``AdminShell``
 subclass. The oneiric ``SessionEventEmitter`` is stubbed with
@@ -16,7 +16,7 @@ import pytest
 from oneiric.shell import ShellConfig
 
 from session_buddy.core.session_manager import SessionLifecycleManager
-from session_buddy.shell.adapter import SessionBuddyShell
+from session_buddy.shell.component import SessionBuddyShell
 
 pytestmark = pytest.mark.unit
 
@@ -62,7 +62,7 @@ class TestInit:
         assert instance._session_id is None
 
     def test_session_tracker_uses_session_buddy_component_name(self) -> None:
-        with patch("session_buddy.shell.adapter.SessionEventEmitter") as emitter_cls:
+        with patch("session_buddy.shell.component.SessionEventEmitter") as emitter_cls:
             instance = SessionBuddyShell(MagicMock())
 
         emitter_cls.assert_called_once_with(component_name="session-buddy")
@@ -262,7 +262,7 @@ class TestEmitSessionStart:
     async def test_logs_info_when_tracking_succeeds(
         self, shell: SessionBuddyShell, caplog: pytest.LogCaptureFixture
     ) -> None:
-        with caplog.at_level(logging.INFO, logger="session_buddy.shell.adapter"):
+        with caplog.at_level(logging.INFO, logger="session_buddy.shell.component"):
             await shell._emit_session_start()
 
         assert "sess-123" in caplog.text
@@ -272,7 +272,7 @@ class TestEmitSessionStart:
     ) -> None:
         shell.session_tracker.emit_session_start = AsyncMock(return_value=None)
 
-        with caplog.at_level(logging.DEBUG, logger="session_buddy.shell.adapter"):
+        with caplog.at_level(logging.DEBUG, logger="session_buddy.shell.component"):
             await shell._emit_session_start()
 
         assert shell._session_id is None
@@ -285,7 +285,7 @@ class TestEmitSessionStart:
             side_effect=RuntimeError("mcp down")
         )
 
-        with caplog.at_level(logging.ERROR, logger="session_buddy.shell.adapter"):
+        with caplog.at_level(logging.ERROR, logger="session_buddy.shell.component"):
             await shell._emit_session_start()
 
         assert shell._session_id is None
@@ -318,7 +318,7 @@ class TestEmitSessionEnd:
     ) -> None:
         shell._session_id = "sess-abc"
 
-        with caplog.at_level(logging.INFO, logger="session_buddy.shell.adapter"):
+        with caplog.at_level(logging.INFO, logger="session_buddy.shell.component"):
             await shell._emit_session_end()
 
         assert "sess-abc" in caplog.text
@@ -331,7 +331,7 @@ class TestEmitSessionEnd:
             side_effect=RuntimeError("mcp down")
         )
 
-        with caplog.at_level(logging.ERROR, logger="session_buddy.shell.adapter"):
+        with caplog.at_level(logging.ERROR, logger="session_buddy.shell.component"):
             await shell._emit_session_end()
 
         assert "Failed to emit session end" in caplog.text
@@ -395,9 +395,9 @@ class TestModuleSurface:
         assert issubclass(SessionBuddyShell, AdminShell)
 
     def test_logger_name(self) -> None:
-        from session_buddy.shell import adapter
+        from session_buddy.shell import component
 
-        assert adapter.logger.name == "session_buddy.shell.adapter"
+        assert component.logger.name == "session_buddy.shell.component"
 
     def test_overrides_are_not_inherited_verbatim(self) -> None:
         from oneiric.shell import AdminShell

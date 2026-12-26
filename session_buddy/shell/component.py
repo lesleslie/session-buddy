@@ -1,4 +1,4 @@
-"""Session-Buddy admin shell adapter."""
+"""Session-Buddy admin shell component."""
 
 import asyncio
 import logging

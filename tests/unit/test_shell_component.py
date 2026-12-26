@@ -1,4 +1,4 @@
-"""Unit tests for session_buddy/shell/adapter.py.
+"""Unit tests for session_buddy/shell/component.py.
 
 Covers:
 - SessionBuddyShell initialization (component name, version, banner,
