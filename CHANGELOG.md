@@ -15,6 +15,20 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.42.0] - 2026-12-26
+
+### Added
+
+- Accept workflow identity on conversation checkpoints
+
+### Changed
+
+- Use dict union for checkpoint metadata
+
+### Fixed
+
+- Expanduser the secrets.env path passed to the MCP launcher
+
 ## [0.41.0] - 2026-12-25
 
 ### Changed
