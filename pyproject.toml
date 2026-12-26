@@ -94,12 +94,9 @@ dependencies = [
     # the OTLP exporters into its own runtime dependencies, so they now
     # arrive transitively and this project does not repeat them: this one
     # calls mcp-common's producer API, which is what needs them.
-    # The two below are different. Session-buddy imports them by name --
-    # mcp/telemetry.py imports the API at runtime and the SDK for typing --
-    # and a direct import is a direct dependency. They sat in the
-    # `telemetry` dependency group until now, and a dependency group is
-    # never installed for a consumer, so a published session-buddy wheel
-    # imported both without declaring either.
+    # The API is imported directly at runtime by `mcp/telemetry.py`; the
+    # SDK is pinned here for the producer-telemetry contract and test
+    # usage, and is excluded from creosote's direct-import scan below.
     "opentelemetry-api>=1.45.1",
     "opentelemetry-sdk>=1.45.1",
 ]
@@ -327,6 +324,15 @@ exclude-deps = [
     # it as an unused direct dependency because the import is hidden
     # behind oneiric's lazy import.
     "coredis",
+    # `fastmcp` is the runtime MCP server framework, reached through
+    # `mcp_common.fastmcp` rather than imported directly in session-buddy
+    # source. Its loopback HTTP Host/Origin pin is enforced by
+    # `tests/unit/test_fastmcp_version.py`, so the direct declaration stays.
+    "fastmcp",
+    # `opentelemetry-sdk` is required by the producer-telemetry stack and
+    # exercised by tests, but no scanned session-buddy module imports the
+    # SDK directly, so creosote flags it as unused.
+    "opentelemetry-sdk",
 ]
 
 [tool.refurb]

@@ -319,7 +319,7 @@ def _parse_record(
     )
     model_raw = message_dict.get("model") or record.get("model")
     model = model_raw if isinstance(model_raw, str) and model_raw else None
-    usage_source = message_dict if message_dict else record
+    usage_source = message_dict or record
     return (
         PaxTurn(
             uuid=_derive_turn_uuid(record, effective_session, role, timestamp, text),
@@ -474,9 +474,9 @@ class PaxTranscriptIngester:
         if turn.tool_names:
             metadata["tool_names"] = list(turn.tool_names)
         if turn.tool_counts:
-            metadata["tool_counts"] = dict(turn.tool_counts)
+            metadata["tool_counts"] = turn.tool_counts.copy()
         if turn.token_usage:
-            metadata["token_usage"] = dict(turn.token_usage)
+            metadata["token_usage"] = turn.token_usage.copy()
         effective_project = turn.project or self.project
         if effective_project:
             metadata["project"] = effective_project

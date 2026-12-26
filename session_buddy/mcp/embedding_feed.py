@@ -217,8 +217,7 @@ class EmbeddingFeedState:
         return (
             self.reachable
             and bool(self.provider)
-            and self.width == EMBEDDING_DIM
-            and index_space.get("dimensions") == EMBEDDING_DIM
+            and self.width == EMBEDDING_DIM == index_space.get("dimensions")
             and bool(ranker.get("space_id"))
         )
 

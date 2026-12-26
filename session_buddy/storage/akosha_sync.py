@@ -353,7 +353,7 @@ class HttpSyncMethod(SyncMethod):
             "relationships_uploaded": stats["relationships_uploaded"],
             "bytes_transferred": stats["bytes_transferred"],
             "duration_seconds": duration,
-            "errors": errors if errors else None,
+            "errors": errors or None,
         }
         if not success:
             result["error"] = _summarize_failure_errors(failure_errors)

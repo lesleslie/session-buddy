@@ -486,6 +486,242 @@ def _resolve_health_halflife() -> int:
         return DEFAULT_HEALTH_FEED_HALFLIFE_SECONDS
 
 
+def _build_signer_health_state(state: Any, feed_state: Any) -> Any:
+    if state is None:
+        return feed_state(
+            entities_count=0,
+            last_updated_timestamp=None,
+            cycles_total=0,
+            errors_total=0,
+            last_error_at=None,
+            ingester_running=False,
+        )
+    manifest_dict = state.manifest.as_dict()
+    return feed_state(
+        entities_count=manifest_dict["key_count"],
+        last_updated_timestamp=state.last_updated_timestamp,
+        cycles_total=state.cycles_total,
+        errors_total=state.errors_total,
+        last_error_at=state.last_error_at,
+        ingester_running=True,
+    )
+
+
+def _build_publisher_health_state(publisher: Any, feed_state: Any) -> Any:
+    if publisher is None:
+        return feed_state(
+            entities_count=0,
+            last_updated_timestamp=None,
+            cycles_total=0,
+            errors_total=0,
+            last_error_at=None,
+            ingester_running=False,
+        )
+    return feed_state(
+        entities_count=publisher.entities_count,
+        last_updated_timestamp=publisher.last_updated_timestamp or None,
+        cycles_total=publisher.cycles_total,
+        errors_total=publisher.errors_total,
+        last_error_at=None,
+        ingester_running=publisher.enabled and publisher._init_ok,
+    )
+
+
+def _build_embedding_health_state(
+    embedding_feed: Any, feed_state: Any
+) -> tuple[Any, bool]:
+    healthy_capable = embedding_feed is not None and embedding_feed.is_ok()
+    if embedding_feed is None:
+        return (
+            feed_state(
+                entities_count=0,
+                last_updated_timestamp=None,
+                cycles_total=0,
+                errors_total=0,
+                last_error_at=None,
+                ingester_running=False,
+            ),
+            healthy_capable,
+        )
+    if healthy_capable:
+        return (
+            feed_state(
+                entities_count=1,
+                last_updated_timestamp=embedding_feed.last_updated_timestamp,
+                cycles_total=embedding_feed.cycles_total,
+                errors_total=embedding_feed.errors_total,
+                last_error_at=embedding_feed.last_error_at,
+                ingester_running=True,
+            ),
+            healthy_capable,
+        )
+    return (
+        feed_state(
+            entities_count=0,
+            last_updated_timestamp=embedding_feed.last_updated_timestamp,
+            cycles_total=embedding_feed.cycles_total,
+            errors_total=embedding_feed.errors_total,
+            last_error_at=None,
+            ingester_running=False,
+        ),
+        healthy_capable,
+    )
+
+
+def _embedding_info_for_health(
+    embedding_feed: Any, get_system_info: Callable[[], dict[str, Any]]
+) -> Any:
+    if embedding_feed is not None and embedding_feed.info:
+        return embedding_feed.info
+    return get_system_info()
+
+
+def _emit_health_metrics(
+    snap: Any, halflife_seconds: float, duration_ms: float
+) -> None:
+    with suppress(ImportError):
+        from mcp_common.health.metrics import update_health_metrics
+
+        from session_buddy.mcp.metrics import get_metrics
+
+        update_health_metrics(
+            registry=get_metrics().registry,
+            snap=snap,
+            repo="session-buddy",
+            halflife_seconds=halflife_seconds,
+            duration_ms=duration_ms,
+        )
+
+
+def _apply_embedding_health_details(
+    check: dict[str, object],
+    embedding_feed: Any,
+    embedding_healthy_capable: bool,
+) -> None:
+    if embedding_feed is None:
+        check["error"] = "not initialized; awaiting lifespan"
+        return
+    check["generation"] = embedding_feed.generation
+    if embedding_healthy_capable:
+        if embedding_feed.last_error:
+            check["last_error"] = embedding_feed.last_error
+        return
+    check["error"] = embedding_feed.last_error or (
+        "embedding provider unreachable"
+        if not embedding_feed.reachable
+        else "embedding feed invalid: index space/ranker mismatch"
+    )
+
+
+def _build_embedding_health_check(
+    embedding_feed: Any,
+    embedding_verdict: Any,
+    embedding_state_snapshot: Any,
+    embedding_info: Any,
+    embedding_healthy_capable: bool,
+) -> dict[str, object]:
+    active_provider = (
+        embedding_feed.active_provider()
+        if embedding_feed is not None
+        else embedding_info.get("active_provider")
+    )
+    active_dimension = (
+        embedding_feed.active_dimension()
+        if embedding_feed is not None
+        else embedding_info.get("active_dimension")
+    )
+    embedding_check: dict[str, object] = {
+        "ok": embedding_verdict["healthy"],
+        "status": embedding_verdict["status"].value,
+        "reason_codes": [c.value for c in embedding_verdict["reason_codes"]],
+        "entities_count": embedding_state_snapshot.entities_count,
+        "last_updated_timestamp": embedding_state_snapshot.last_updated_timestamp,
+        "cycles_total": embedding_state_snapshot.cycles_total,
+        "errors_total": embedding_state_snapshot.errors_total,
+        "feed": "embedding",
+        "reachable": (
+            embedding_feed.reachable if embedding_feed is not None else False
+        ),
+        "model_dim": embedding_info.get("model_dim"),
+        "index_space": embedding_info.get("index_space"),
+        "ranker": embedding_info.get("ranker"),
+        "active_provider": active_provider,
+        "active_dimension": active_dimension,
+        "eligible_providers": embedding_info.get("eligible_providers", []),
+        "skipped_providers": embedding_info.get("skipped_providers", []),
+    }
+    _apply_embedding_health_details(
+        embedding_check, embedding_feed, embedding_healthy_capable
+    )
+    return embedding_check
+
+
+def _build_health_checks(
+    verdict: Any,
+    publisher_verdict: Any,
+    signer_state_snapshot: Any,
+    publisher_state_snapshot: Any,
+    embedding_check: dict[str, object],
+) -> dict[str, dict[str, object]]:
+    return {
+        "skills_signer": {
+            "ok": verdict["healthy"],
+            "status": verdict["status"].value,
+            "reason_codes": [c.value for c in verdict["reason_codes"]],
+            # Plan 2 Phase E2 §6.5 — 4 canonical fields per feed on
+            # the wire (mcp-backend-wiring-discipline.md §3). Renamed
+            # from the legacy ``feed_*`` prefix to match the canonical
+            # contract; pre-1.0 replace, not extend.
+            "entities_count": signer_state_snapshot.entities_count,
+            "last_updated_timestamp": signer_state_snapshot.last_updated_timestamp,
+            "cycles_total": signer_state_snapshot.cycles_total,
+            "errors_total": signer_state_snapshot.errors_total,
+        },
+        "bodai_events": {
+            "ok": publisher_verdict["healthy"],
+            "status": publisher_verdict["status"].value,
+            "reason_codes": [c.value for c in publisher_verdict["reason_codes"]],
+            "entities_count": publisher_state_snapshot.entities_count,
+            "last_updated_timestamp": publisher_state_snapshot.last_updated_timestamp,
+            "cycles_total": publisher_state_snapshot.cycles_total,
+            "errors_total": publisher_state_snapshot.errors_total,
+        },
+        "embedding": embedding_check,
+    }
+
+
+def _apply_signer_manifest_fields(
+    checks: dict[str, dict[str, object]], state: Any
+) -> None:
+    if state is None:
+        checks["skills_signer"]["error"] = "not initialized; awaiting lifespan"
+        return
+    manifest_dict = state.manifest.as_dict()
+    checks["skills_signer"]["feed"] = "skills_signer"
+    checks["skills_signer"]["generation"] = state.generation
+    checks["skills_signer"]["key_count"] = manifest_dict["key_count"]
+    checks["skills_signer"]["pubkeys"] = manifest_dict["pubkeys"]
+
+
+def _build_aggregate_health_check(
+    snap: Any,
+    verdict: Any,
+    publisher_verdict: Any,
+    embedding_verdict: Any,
+    halflife_seconds: float,
+) -> dict[str, object]:
+    return {
+        "status": snap["status"].value,
+        "reason_codes": [c.value for c in snap["reason_codes"]],
+        "data_feeds_ok": (
+            verdict["healthy"]
+            and publisher_verdict["healthy"]
+            and embedding_verdict["healthy"]
+        ),
+        "halflife_seconds": halflife_seconds,
+    }
+
+
 def _build_health_snapshot() -> dict[str, object]:
     """Return the canonical Session-Buddy health snapshot body.
 
@@ -516,96 +752,18 @@ def _build_health_snapshot() -> dict[str, object]:
     from session_buddy.reflection.embeddings import get_embedding_system_info
 
     halflife_seconds = _resolve_health_halflife()
-
     state = get_signer_feed_state()
-    if state is not None:
-        manifest_dict = state.manifest.as_dict()
-        signer_state_snapshot = HealthFeedState(
-            entities_count=manifest_dict["key_count"],
-            last_updated_timestamp=state.last_updated_timestamp,
-            cycles_total=state.cycles_total,
-            errors_total=state.errors_total,
-            last_error_at=state.last_error_at,
-            ingester_running=True,
-        )
-    else:
-        # Lifespan hasn't installed the signer singleton yet — surface
-        # this as a broken producer (FAILED) rather than masking it as
-        # "warming up" (which would be incorrect: no ingester is alive).
-        signer_state_snapshot = HealthFeedState(
-            entities_count=0,
-            last_updated_timestamp=None,
-            cycles_total=0,
-            errors_total=0,
-            last_error_at=None,
-            ingester_running=False,
-        )
-
-    # Bodai task-system event bus (Task 4): the lifespan installs the
-    # singleton BodaiEventsPublisher on tasks_events._publisher. Surface
-    # it as a second feed in the aggregator so a Redis outage is visible
-    # to operators via /health. When the lifespan hasn't run yet (no
-    # publisher installed), the feed reports FAILED — no ingester alive.
+    signer_state_snapshot = _build_signer_health_state(state, HealthFeedState)
     publisher = tasks_events._publisher
-    if publisher is not None:
-        publisher_state_snapshot = HealthFeedState(
-            entities_count=publisher.entities_count,
-            last_updated_timestamp=publisher.last_updated_timestamp or None,
-            cycles_total=publisher.cycles_total,
-            errors_total=publisher.errors_total,
-            last_error_at=None,
-            ingester_running=publisher.enabled and publisher._init_ok,
-        )
-    else:
-        publisher_state_snapshot = HealthFeedState(
-            entities_count=0,
-            last_updated_timestamp=None,
-            cycles_total=0,
-            errors_total=0,
-            last_error_at=None,
-            ingester_running=False,
-        )
-
-    # Embedding feed (fleet standard §3.5): the lifespan's hard startup
-    # gate installs an EmbeddingFeedState carrying the index space and
-    # ranker separately plus the serving provider/width. Missing state or
-    # a failed gate surfaces as FAILED, never as a green empty feed.
+    publisher_state_snapshot = _build_publisher_health_state(publisher, HealthFeedState)
     embedding_feed = get_embedding_feed_state()
-    if embedding_feed is not None and embedding_feed.info:
-        embedding_info = embedding_feed.info
-    else:
-        embedding_info = get_embedding_system_info()
-    embedding_healthy_capable = embedding_feed is not None and embedding_feed.is_ok()
-    if embedding_healthy_capable and embedding_feed is not None:
-        embedding_state_snapshot = HealthFeedState(
-            entities_count=1,
-            last_updated_timestamp=embedding_feed.last_updated_timestamp,
-            cycles_total=embedding_feed.cycles_total,
-            errors_total=embedding_feed.errors_total,
-            last_error_at=embedding_feed.last_error_at,
-            ingester_running=True,
-        )
-    else:
-        embedding_state_snapshot = HealthFeedState(
-            entities_count=0,
-            last_updated_timestamp=(
-                embedding_feed.last_updated_timestamp
-                if embedding_feed is not None
-                else None
-            ),
-            cycles_total=(
-                embedding_feed.cycles_total if embedding_feed is not None else 0
-            ),
-            errors_total=(
-                embedding_feed.errors_total if embedding_feed is not None else 0
-            ),
-            last_error_at=None,
-            ingester_running=False,
-        )
+    embedding_info = _embedding_info_for_health(
+        embedding_feed, get_embedding_system_info
+    )
+    embedding_state_snapshot, embedding_healthy_capable = _build_embedding_health_state(
+        embedding_feed, HealthFeedState
+    )
 
-    # Phase 4 observability: time the aggregator call so the
-    # ``mcp_common_health_aggregate_duration_ms`` histogram surfaces
-    # per-/health p50/p95/p99 latency to operators.
     aggregator_start = _time.perf_counter()
     snap = aggregate_feed_states(
         {
@@ -616,133 +774,37 @@ def _build_health_snapshot() -> dict[str, object]:
         halflife_seconds=halflife_seconds,
     )
     aggregator_duration_ms: float = (_time.perf_counter() - aggregator_start) * 1000.0
-    # Phase 4 observability: emit the canonical health metrics (plan
-    # §4 Observability + §11.4 PromQL alerts) into the shared
-    # CollectorRegistry that the existing ``/metrics`` endpoint
-    # already exposes. Older mcp-common releases without the metrics
-    # module are a forward-compat miss — the body still works
-    # without emitting metrics.
-    with suppress(ImportError):
-        from mcp_common.health.metrics import update_health_metrics
-
-        from session_buddy.mcp.metrics import get_metrics
-
-        update_health_metrics(
-            registry=get_metrics().registry,
-            snap=snap,
-            repo="session-buddy",
-            halflife_seconds=halflife_seconds,
-            duration_ms=aggregator_duration_ms,
-        )
+    _emit_health_metrics(snap, halflife_seconds, aggregator_duration_ms)
 
     verdict = snap["checks"]["skills_signer"]
     publisher_verdict = snap["checks"]["bodai_events"]
     embedding_verdict = snap["checks"]["embedding"]
-    embedding_check: dict[str, object] = {
-        "ok": embedding_verdict["healthy"],
-        "status": embedding_verdict["status"].value,
-        "reason_codes": [c.value for c in embedding_verdict["reason_codes"]],
-        "entities_count": embedding_state_snapshot.entities_count,
-        "last_updated_timestamp": embedding_state_snapshot.last_updated_timestamp,
-        "cycles_total": embedding_state_snapshot.cycles_total,
-        "errors_total": embedding_state_snapshot.errors_total,
-        "feed": "embedding",
-        "reachable": (
-            embedding_feed.reachable if embedding_feed is not None else False
-        ),
-        "model_dim": embedding_info.get("model_dim"),
-        "index_space": embedding_info.get("index_space"),
-        "ranker": embedding_info.get("ranker"),
-        "active_provider": (
-            embedding_feed.active_provider()
-            if embedding_feed is not None
-            else embedding_info.get("active_provider")
-        ),
-        "active_dimension": (
-            embedding_feed.active_dimension()
-            if embedding_feed is not None
-            else embedding_info.get("active_dimension")
-        ),
-        "eligible_providers": embedding_info.get("eligible_providers", []),
-        "skipped_providers": embedding_info.get("skipped_providers", []),
-    }
-    if embedding_feed is not None:
-        embedding_check["generation"] = embedding_feed.generation
-        if not embedding_healthy_capable:
-            embedding_check["error"] = embedding_feed.last_error or (
-                "embedding provider unreachable"
-                if not embedding_feed.reachable
-                else "embedding feed invalid: index space/ranker mismatch"
-            )
-        elif embedding_feed.last_error:
-            embedding_check["last_error"] = embedding_feed.last_error
-    else:
-        embedding_check["error"] = "not initialized; awaiting lifespan"
+    embedding_check = _build_embedding_health_check(
+        embedding_feed,
+        embedding_verdict,
+        embedding_state_snapshot,
+        embedding_info,
+        embedding_healthy_capable,
+    )
+    checks = _build_health_checks(
+        verdict,
+        publisher_verdict,
+        signer_state_snapshot,
+        publisher_state_snapshot,
+        embedding_check,
+    )
+    _apply_signer_manifest_fields(checks, state)
 
-    checks: dict[str, dict[str, object]] = {
-        "skills_signer": {
-            "ok": verdict["healthy"],
-            "status": verdict["status"].value,
-            "reason_codes": [c.value for c in verdict["reason_codes"]],
-            # Plan 2 Phase E2 §6.5 — 4 canonical fields per feed on
-            # the wire (mcp-backend-wiring-discipline.md §3). Renamed
-            # from the legacy ``feed_*`` prefix to match the canonical
-            # contract; pre-1.0 replace, not extend.
-            "entities_count": signer_state_snapshot.entities_count,
-            "last_updated_timestamp": signer_state_snapshot.last_updated_timestamp,
-            "cycles_total": signer_state_snapshot.cycles_total,
-            "errors_total": signer_state_snapshot.errors_total,
-        },
-        "bodai_events": {
-            "ok": publisher_verdict["healthy"],
-            "status": publisher_verdict["status"].value,
-            "reason_codes": [c.value for c in publisher_verdict["reason_codes"]],
-            "entities_count": publisher_state_snapshot.entities_count,
-            "last_updated_timestamp": publisher_state_snapshot.last_updated_timestamp,
-            "cycles_total": publisher_state_snapshot.cycles_total,
-            "errors_total": publisher_state_snapshot.errors_total,
-        },
-        "embedding": embedding_check,
-    }
-
-    # Phase 1.5: keep the legacy manifest fields on the wire so the
-    # Phase 2/6 installer tooling that parses ``key_count`` / ``pubkeys``
-    # continues to work. The aggregator verdict above is the canonical
-    # signal for the new contract.
-    if state is not None:
-        manifest_dict = state.manifest.as_dict()
-        checks["skills_signer"]["feed"] = "skills_signer"
-        checks["skills_signer"]["generation"] = state.generation
-        checks["skills_signer"]["key_count"] = manifest_dict["key_count"]
-        checks["skills_signer"]["pubkeys"] = manifest_dict["pubkeys"]
-    else:
-        checks["skills_signer"]["error"] = "not initialized; awaiting lifespan"
-
-    # Top-level aggregate verdict. Session-Buddy has three data feeds
-    # (skills_signer + bodai_events + embedding) so the worst status is
-    # the worst across all three — see
-    # ``mcp_common.health.aggregator.aggregate_feed_states``.
     worst_status = snap["status"].value
-    checks["_aggregate"] = {
-        "status": worst_status,
-        "reason_codes": [c.value for c in snap["reason_codes"]],
-        "data_feeds_ok": (
-            verdict["healthy"]
-            and publisher_verdict["healthy"]
-            and embedding_verdict["healthy"]
-        ),
-        "halflife_seconds": halflife_seconds,
-    }
-
+    checks["_aggregate"] = _build_aggregate_health_check(
+        snap, verdict, publisher_verdict, embedding_verdict, halflife_seconds
+    )
     body: dict[str, object] = {
         "status": worst_status,
         "service": "session-buddy",
         "version": __version__,
         "checks": checks,
     }
-    # Phase 4d (REQ-005): include the launcher field for incident
-    # triage. Version is read at request time so editable-install
-    # version drift doesn't lie about which build served the response.
     body["launcher"] = f"mcp_common.server.launcher@{mcp_common.__version__}"
     return body
 

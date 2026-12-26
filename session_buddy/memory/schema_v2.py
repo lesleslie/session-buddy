@@ -757,27 +757,8 @@ def _copy_table_data(conn: t.Any, source_table: str, target_table: str) -> None:
     conn.execute(f"INSERT INTO {target_q} ({columns}) SELECT {columns} FROM {source_q}")
 
 
-def ensure_source_type_vocabulary(
-    conn: t.Any,
-    required_source_type: str = "pax_session",
-    *,
-    embedding_dim: int | None = None,
-) -> bool:
-    """Upgrade an existing ``conversations_v2`` CHECK to admit a source type.
-
-    Fresh databases get the updated CHECK from :func:`schema_v2_sql`. Existing
-    databases whose ``source_type`` column was added by ``ALTER TABLE`` have no
-    CHECK and need no migration. Only a database created with an older inline
-    CHECK needs the table rebuilt. The rebuild runs in one transaction, keeps
-    rows, dependent tables and their indexes, and rolls back untouched on
-    failure.
-
-    Returns:
-        ``True`` when the table was rebuilt, ``False`` when no action was
-        needed.
-    """
-    import duckdb
-
+def _conversations_v2_source_checks(conn: t.Any) -> list[str] | None:
+    """Return source_type CHECK texts, or None when conversations_v2 is absent."""
     exists = conn.execute(
         """
         SELECT 1 FROM duckdb_tables()
@@ -785,7 +766,7 @@ def ensure_source_type_vocabulary(
         """
     ).fetchone()
     if exists is None:
-        return False
+        return None
     check_rows = conn.execute(
         """
         SELECT constraint_text FROM duckdb_constraints()
@@ -794,19 +775,20 @@ def ensure_source_type_vocabulary(
           AND constraint_type = 'CHECK'
         """
     ).fetchall()
-    source_checks = [
+    return [
         row[0]
         for row in check_rows
         if isinstance(row[0], str) and "source_type" in row[0].lower()
     ]
-    if not source_checks:
-        return False
-    allowed_token = f"'{required_source_type}'"
-    if any(allowed_token in check_text for check_text in source_checks):
-        return False
 
-    order = _topological_table_order(conn, "conversations_v2")
-    dependent_tables = order[1:]
+
+def _migration_ddls(
+    conn: t.Any,
+    dependent_tables: list[str],
+    required_source_type: str,
+    embedding_dim: int | None,
+) -> tuple[dict[str, str], str]:
+    """Return dependent-table DDL and the rebuilt root DDL."""
     ddls = _table_ddls(conn, dependent_tables)
     missing = [table for table in dependent_tables if table not in ddls]
     if missing:
@@ -815,10 +797,20 @@ def ensure_source_type_vocabulary(
     new_root_ddl = _upgrade_conversations_v2_ddl(conn, required_source_type)
     if new_root_ddl is None:
         new_root_ddl = _fallback_conversations_v2_ddl(conn, embedding_dim)
-    indexes = _table_indexes(conn, order)
-    backups = {
-        table: f"__sb_mig_{index}_{table}_bak" for index, table in enumerate(order)
-    }
+    return ddls, new_root_ddl
+
+
+def _rebuild_conversations_v2(
+    conn: t.Any,
+    order: list[str],
+    dependent_tables: list[str],
+    ddls: dict[str, str],
+    new_root_ddl: str,
+    backups: dict[str, str],
+) -> None:
+    """Rebuild the conversations_v2 table tree in one transaction."""
+    import duckdb
+
     try:
         conn.execute("BEGIN TRANSACTION")
         for table, backup in backups.items():
@@ -844,6 +836,11 @@ def ensure_source_type_vocabulary(
         msg = f"failed to upgrade conversations_v2 source_type CHECK: {exc}"
         raise RuntimeError(msg) from exc
 
+
+def _recreate_migration_indexes(conn: t.Any, indexes: list[str]) -> None:
+    """Recreate indexes after a conversations_v2 rebuild, warning on failure."""
+    import duckdb
+
     for index_sql in indexes:
         try:
             conn.execute(index_sql)
@@ -853,6 +850,47 @@ def ensure_source_type_vocabulary(
                 "(adapter rebuilds HNSW indexes after loading VSS): %s",
                 exc,
             )
+
+
+def ensure_source_type_vocabulary(
+    conn: t.Any,
+    required_source_type: str = "pax_session",
+    *,
+    embedding_dim: int | None = None,
+) -> bool:
+    """Upgrade an existing ``conversations_v2`` CHECK to admit a source type.
+
+    Fresh databases get the updated CHECK from :func:`schema_v2_sql`. Existing
+    databases whose ``source_type`` column was added by ``ALTER TABLE`` have no
+    CHECK and need no migration. Only a database created with an older inline
+    CHECK needs the table rebuilt. The rebuild runs in one transaction, keeps
+    rows, dependent tables and their indexes, and rolls back untouched on
+    failure.
+
+    Returns:
+        ``True`` when the table was rebuilt, ``False`` when no action was
+        needed.
+    """
+    source_checks = _conversations_v2_source_checks(conn)
+    if not source_checks:
+        return False
+    allowed_token = f"'{required_source_type}'"
+    if any(allowed_token in check_text for check_text in source_checks):
+        return False
+
+    order = _topological_table_order(conn, "conversations_v2")
+    dependent_tables = order[1:]
+    ddls, new_root_ddl = _migration_ddls(
+        conn, dependent_tables, required_source_type, embedding_dim
+    )
+    indexes = _table_indexes(conn, order)
+    backups = {
+        table: f"__sb_mig_{index}_{table}_bak" for index, table in enumerate(order)
+    }
+    _rebuild_conversations_v2(
+        conn, order, dependent_tables, ddls, new_root_ddl, backups
+    )
+    _recreate_migration_indexes(conn, indexes)
     return True
 
 

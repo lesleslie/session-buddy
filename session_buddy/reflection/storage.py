@@ -288,7 +288,7 @@ async def store_conversation(
             ],
         )
         if source_type is not None:
-            meta = metadata or {}
+            meta = metadata
             conn.execute(
                 """
                 INSERT INTO memory_provenance

@@ -122,7 +122,9 @@ class SyncError(Exception):
         logger.error(f"Sync failed: {e}")
     """
 
-    def __init__(self, message: str, method: str, original: Exception | None = None):
+    def __init__(
+        self, message: str, method: str, original: BaseException | None = None
+    ):
         self.method = method
         self.original = original
         super().__init__(f"[{method}] {message}")
