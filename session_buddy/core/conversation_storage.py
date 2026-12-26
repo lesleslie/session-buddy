@@ -121,6 +121,8 @@ async def store_conversation_checkpoint(
     quality_score: int | None = None,
     is_manual: bool = False,
     db_path: str | None = None,
+    workflow_id: str | None = None,
+    workflow_state: dict[str, t.Any] | None = None,
 ) -> dict[str, t.Any]:
     """Store conversation checkpoint to the reflection database.
 
@@ -132,6 +134,8 @@ async def store_conversation_checkpoint(
         checkpoint_type: Type of checkpoint (checkpoint, session_end, manual)
         quality_score: Current quality score (optional)
         is_manual: Whether this was a manually-triggered checkpoint
+        workflow_id: Owning Mahavishnu workflow id (optional)
+        workflow_state: Workflow state captured with the checkpoint (optional)
 
     Returns:
         Dictionary with storage result:
@@ -171,12 +175,18 @@ async def store_conversation_checkpoint(
             result["error"] = "Conversation storage disabled"
             return result
 
+        checkpoint_metadata: dict[str, t.Any] = {"is_manual": is_manual}
+        if workflow_id is not None:
+            checkpoint_metadata["workflow_id"] = workflow_id
+        if workflow_state is not None:
+            checkpoint_metadata["workflow_state"] = workflow_state
+
         # Capture conversation context
         conversation_text = await capture_conversation_context(
             manager,
             checkpoint_type=checkpoint_type,
             quality_score=quality_score,
-            metadata={"is_manual": is_manual},
+            metadata=checkpoint_metadata,
         )
 
         # Build metadata for storage
@@ -186,6 +196,7 @@ async def store_conversation_checkpoint(
             "is_manual": is_manual,
             "quality_score": quality_score,
             "timestamp": utc_now().isoformat(),
+            **checkpoint_metadata,
         }
 
         # Check minimum length requirement

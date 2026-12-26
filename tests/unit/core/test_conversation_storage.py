@@ -83,7 +83,12 @@ async def test_capture_context_formats_supported_values(
         manager,
         checkpoint_type="manual",
         quality_score=98,
-        metadata={"is_manual": True, "attempt": 2, "ignored": object()},
+        metadata={
+            "is_manual": True,
+            "attempt": 2,
+            "workflow_id": "wf_demo_12345678",
+            "ignored": object(),
+        },
     )
 
     expected_fragments = (
@@ -98,6 +103,7 @@ async def test_capture_context_formats_supported_values(
         "options: 1 keys",
         "is_manual: True",
         "attempt: 2",
+        "workflow_id: wf_demo_12345678",
     )
     assert all(fragment in result for fragment in expected_fragments)
     assert "opaque:" not in result
@@ -188,6 +194,41 @@ async def test_store_checkpoint_persists_context_and_metadata(
         category="context",
     )
     db.close.assert_called_once_with()
+
+
+async def test_store_checkpoint_persists_workflow_identity(
+    monkeypatch: pytest.MonkeyPatch,
+    manager: MagicMock,
+) -> None:
+    db = _database(conversation_id="wf-conversation")
+    _install(monkeypatch, _settings(), db)
+    capture = AsyncMock(return_value="x" * 120)
+    monkeypatch.setattr(storage, "capture_conversation_context", capture)
+    workflow_state = {"status": "running", "repos": ["alpha", "beta"]}
+
+    result = await storage.store_conversation_checkpoint(
+        manager,
+        checkpoint_type="workflow",
+        quality_score=80,
+        is_manual=True,
+        workflow_id="wf_12345678_pool_dispatch",
+        workflow_state=workflow_state,
+    )
+
+    assert result["success"] is True
+    capture.assert_awaited_once_with(
+        manager,
+        checkpoint_type="workflow",
+        quality_score=80,
+        metadata={
+            "is_manual": True,
+            "workflow_id": "wf_12345678_pool_dispatch",
+            "workflow_state": workflow_state,
+        },
+    )
+    metadata = db.store_conversation.await_args.kwargs["metadata"]
+    assert metadata["workflow_id"] == "wf_12345678_pool_dispatch"
+    assert metadata["workflow_state"] == workflow_state
 
 
 async def test_store_checkpoint_truncates_and_uses_unknown_project(

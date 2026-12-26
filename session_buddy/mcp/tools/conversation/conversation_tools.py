@@ -101,8 +101,14 @@ def _register_store_conversation_checkpoint_tool(mcp_server: FastMCP) -> None:
     async def session_buddy_store_conversation_checkpoint(
         checkpoint_type: str = "manual",
         quality_score: int | None = None,
+        workflow_id: str | None = None,
+        workflow_state: dict[str, Any] | None = None,
     ) -> str:
-        """Store a conversation checkpoint from current session context."""
+        """Store a conversation checkpoint from current session context.
+
+        ``workflow_id`` and ``workflow_state`` attribute the checkpoint to a
+        Mahavishnu workflow; both are optional and stored with the checkpoint.
+        """
         logger = _get_logger()
 
         try:
@@ -117,15 +123,20 @@ def _register_store_conversation_checkpoint_tool(mcp_server: FastMCP) -> None:
                 checkpoint_type=checkpoint_type,
                 quality_score=quality_score,
                 is_manual=True,
+                workflow_id=workflow_id,
+                workflow_state=workflow_state,
             )
 
             if result["success"]:
+                workflow_line = (
+                    f"\n🔗 Workflow ID: {workflow_id}" if workflow_id else ""
+                )
                 return f"""✅ Conversation checkpoint stored successfully!
 
 📝 Conversation ID: {result["conversation_id"]}
 📁 Project: {manager.current_project or "Unknown"}
 🏷️  Checkpoint type: {checkpoint_type}
-📊 Quality score: {quality_score or "N/A"}
+📊 Quality score: {quality_score or "N/A"}{workflow_line}
 
 The conversation checkpoint is now available for semantic search."""
             else:

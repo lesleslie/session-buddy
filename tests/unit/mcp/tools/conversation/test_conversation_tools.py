@@ -70,9 +70,7 @@ class _FakeReflectionCtx:
         return None
 
 
-def _patch_reflection_db(
-    monkeypatch: pytest.MonkeyPatch, **methods: Any
-) -> MagicMock:
+def _patch_reflection_db(monkeypatch: pytest.MonkeyPatch, **methods: Any) -> MagicMock:
     """Patch ``ReflectionDatabase()`` to yield a mock with AsyncMock methods.
 
     Production code does ``async with ReflectionDatabase() as db``. We make
@@ -108,9 +106,7 @@ def _patch_reflection_db_raises(
     )
 
 
-def _patch_require_db(
-    monkeypatch: pytest.MonkeyPatch, **methods: Any
-) -> MagicMock:
+def _patch_require_db(monkeypatch: pytest.MonkeyPatch, **methods: Any) -> MagicMock:
     """Patch ``require_reflection_database`` to return a configured mock."""
     db_mock = MagicMock()
     for name, return_value in methods.items():
@@ -324,9 +320,7 @@ class TestStoreConversationCheckpoint:
         monkeypatch.setattr(
             ct,
             "store_conversation_checkpoint_helper",
-            AsyncMock(
-                return_value={"success": True, "conversation_id": "ck-1"}
-            ),
+            AsyncMock(return_value={"success": True, "conversation_id": "ck-1"}),
         )
         out = await mcp.tools["session_buddy_store_conversation_checkpoint"](
             checkpoint_type="manual", quality_score=85
@@ -346,9 +340,7 @@ class TestStoreConversationCheckpoint:
         monkeypatch.setattr(
             ct,
             "store_conversation_checkpoint_helper",
-            AsyncMock(
-                return_value={"success": False, "error": "no session"}
-            ),
+            AsyncMock(return_value={"success": False, "error": "no session"}),
         )
         out = await mcp.tools["session_buddy_store_conversation_checkpoint"]()
         assert "❌" in out
@@ -385,6 +377,29 @@ class TestStoreConversationCheckpoint:
         )
         assert "N/A" in out
 
+    async def test_workflow_identity_is_forwarded(
+        self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        manager = MagicMock()
+        manager.current_project = "delta"
+        monkeypatch.setattr(ct, "get_sync_typed", MagicMock(return_value=manager))
+        captured: dict[str, Any] = {}
+
+        async def fake_helper(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            captured.update(kwargs)
+            return {"success": True, "conversation_id": "ck-wf"}
+
+        monkeypatch.setattr(ct, "store_conversation_checkpoint_helper", fake_helper)
+        state = {"status": "running", "adapter": "prefect"}
+        out = await mcp.tools["session_buddy_store_conversation_checkpoint"](
+            workflow_id="wf_12345678_pool_dispatch",
+            workflow_state=state,
+        )
+
+        assert captured["workflow_id"] == "wf_12345678_pool_dispatch"
+        assert captured["workflow_state"] == state
+        assert "wf_12345678_pool_dispatch" in out
+
     async def test_default_checkpoint_type(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -399,9 +414,7 @@ class TestStoreConversationCheckpoint:
             captured.update(kwargs)
             return {"success": True, "conversation_id": "ck-3"}
 
-        monkeypatch.setattr(
-            ct, "store_conversation_checkpoint_helper", fake_helper
-        )
+        monkeypatch.setattr(ct, "store_conversation_checkpoint_helper", fake_helper)
         await mcp.tools["session_buddy_store_conversation_checkpoint"]()
         assert captured["checkpoint_type"] == "manual"
         assert captured["is_manual"] is True
@@ -561,7 +574,9 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["session_buddy_search_conversations"](query="hello", limit=0)
+        out = await mcp.tools["session_buddy_search_conversations"](
+            query="hello", limit=0
+        )
         assert "❌" in out
         assert "1 and 100" in out
         db.search_conversations.assert_not_awaited()
@@ -570,7 +585,9 @@ class TestSearchConversations:
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
-        out = await mcp.tools["session_buddy_search_conversations"](query="hello", limit=101)
+        out = await mcp.tools["session_buddy_search_conversations"](
+            query="hello", limit=101
+        )
         assert "❌" in out
         db.search_conversations.assert_not_awaited()
 
@@ -638,9 +655,7 @@ class TestSearchConversations:
     ) -> None:
         _patch_reflection_db(
             monkeypatch,
-            search_conversations=[
-                {"score": 0.5, "content": "bare"}
-            ],
+            search_conversations=[{"score": 0.5, "content": "bare"}],
         )
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
         assert "Found 1" in out
