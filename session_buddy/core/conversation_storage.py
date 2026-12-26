@@ -196,8 +196,7 @@ async def store_conversation_checkpoint(
             "is_manual": is_manual,
             "quality_score": quality_score,
             "timestamp": utc_now().isoformat(),
-            **checkpoint_metadata,
-        }
+        } | checkpoint_metadata
 
         # Check minimum length requirement
         min_length = settings.conversation_storage.conversation_storage_min_length
