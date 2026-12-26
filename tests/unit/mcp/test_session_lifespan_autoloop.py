@@ -98,6 +98,19 @@ async def test_session_lifecycle_starts_and_stops_autocheckpoint_loop(
         _start_stub,
     )
 
+    pax_started_loops: list[_LoopStub] = []
+
+    async def _start_pax_stub(_settings):
+        loop = _LoopStub()
+        await loop.start()
+        pax_started_loops.append(loop)
+        return loop
+
+    monkeypatch.setattr(
+        "session_buddy.mcp.pax_transcript_lifespan.start_pax_transcript_loop",
+        _start_pax_stub,
+    )
+
     # Stub every other side effect the lifespan performs.
     monkeypatch.setattr(
         server_optimized,
@@ -209,3 +222,11 @@ async def test_session_lifecycle_starts_and_stops_autocheckpoint_loop(
         f"expected the returned loop's stop() to be called on lifespan exit; "
         f"got {loop.stop_calls}"
     )
+
+    assert len(pax_started_loops) == 1, (
+        "expected exactly one start_pax_transcript_loop call; "
+        f"got {len(pax_started_loops)}"
+    )
+    pax_loop = pax_started_loops[0]
+    assert pax_loop.start_calls == 1
+    assert pax_loop.stop_calls == 1

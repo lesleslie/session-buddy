@@ -47,9 +47,11 @@ duplicate turns until the core slice's unique constraint lands.
 Pax transcripts do not currently embed a ``sessionId`` or ``cwd``; the
 filename stem supplies the session id and the optional ``project`` argument
 (or a future record-level ``cwd`` / ``project`` / ``workspace`` field)
-supplies project metadata. Automatic triggering from server lifespan or Pax
-hooks is a follow-up slice; this module is currently the operator/CLI and
-importable API entry point.
+supplies project metadata. The server lifespan starts
+``session_buddy.mcp.pax_transcript_lifespan.PaxTranscriptIngestLoop`` when
+``session.pax_transcript_ingest_enabled`` is true, so new transcripts are
+ingested automatically; this module remains the operator/CLI and importable
+API entry point.
 """
 
 from __future__ import annotations

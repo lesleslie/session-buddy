@@ -456,6 +456,24 @@ class SessionConfig(_BaseConfig):
         le=86400,
         description="Midpoint commit interval (seconds)",
     )
+    pax_transcript_ingest_enabled: bool = Field(
+        default=True,
+        description="Automatically ingest Pax session transcripts",
+    )
+    pax_transcript_ingest_interval_s: int = Field(
+        default=60,
+        ge=10,
+        le=3600,
+        description="Pax transcript polling interval (seconds)",
+    )
+    pax_transcript_ingest_source_dir: str | None = Field(
+        default=None,
+        description="Override the Pax transcript source directory",
+    )
+    pax_transcript_ingest_project: str | None = Field(
+        default=None,
+        description="Default project metadata for ingested Pax turns",
+    )
     enable_auto_commit: bool = Field(
         default=True,
         description="Enable auto-commit on checkpoint",

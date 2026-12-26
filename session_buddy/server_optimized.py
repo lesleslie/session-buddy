@@ -210,6 +210,36 @@ def _resolve_startup_directory() -> Path:
         return Path.home()
 
 
+async def _start_pax_transcript_loop() -> Any | None:
+    try:
+        from session_buddy.mcp.pax_transcript_lifespan import (
+            start_pax_transcript_loop,
+        )
+        from session_buddy.settings import get_settings
+
+        loop = await start_pax_transcript_loop(get_settings())
+    except Exception as exc:  # noqa: BLE001 - loop start must not block startup
+        logger.warning(
+            f"pax_transcript_ingest_loop_start_failed error={exc!s}",
+        )
+        return None
+    if loop is not None:
+        logger.info("pax_transcript_ingest_loop_started")
+    return loop
+
+
+async def _stop_pax_transcript_loop(loop: Any | None) -> None:
+    if loop is None:
+        return
+    try:
+        await loop.stop()
+        logger.info("pax_transcript_ingest_loop_stopped")
+    except Exception as exc:  # noqa: BLE001 - stop blip must not break exit
+        logger.warning(
+            f"pax_transcript_ingest_loop_stop_failed error={exc!s}",
+        )
+
+
 # Lifespan handler for automatic session management
 @asynccontextmanager
 async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
@@ -390,6 +420,8 @@ async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
             f"auto_checkpoint_loop_start_failed error={exc!s}",
         )
 
+    _pax_loop = await _start_pax_transcript_loop()
+
     try:
         yield  # Server starts - MCP handshakes can complete immediately
     finally:
@@ -403,6 +435,7 @@ async def session_lifecycle(app: Any) -> AsyncGenerator[None]:
                 logger.warning(
                     f"auto_checkpoint_loop_stop_failed error={exc!s}",
                 )
+        await _stop_pax_transcript_loop(_pax_loop)
 
     # Fire expensive initialization in background AFTER yield
     # This prevents MCP handshake blocking when multiple clients connect
