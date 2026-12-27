@@ -21,13 +21,13 @@ Run:
 
 import asyncio
 
+from session_buddy.paths import data_dir as resolve_data_dir
 from session_buddy.stores.storage_oneiric import (
     configure_storage_buckets,
     get_default_session_buckets,
     get_storage_adapter,
     register_storage_adapter,
 )
-from session_buddy.paths import data_dir as resolve_data_dir
 
 
 async def example_file_storage():

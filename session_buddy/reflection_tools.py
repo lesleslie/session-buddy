@@ -47,10 +47,10 @@ except ImportError:
 # Import the new modular implementation
 from pathlib import Path
 
-from session_buddy.stores.settings import ReflectionAdapterSettings
 from session_buddy.reflection.database import (
     ReflectionDatabase as _ReflectionDatabase,
 )
+from session_buddy.stores.settings import ReflectionAdapterSettings
 
 # Create alias for backward compatibility
 ReflectionDatabase = _ReflectionDatabase

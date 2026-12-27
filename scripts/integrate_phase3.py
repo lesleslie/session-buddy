@@ -34,17 +34,13 @@ def check_integration_status() -> dict[str, bool]:
     tests_dir = project_root / "tests" / "unit"
 
     status = {
-        "phase3_mixin_exists": (
-            stores_dir / "knowledge_graph_phase3.py"
-        ).exists(),
+        "phase3_mixin_exists": (stores_dir / "knowledge_graph_phase3.py").exists(),
         "phase3_patch_exists": (
             stores_dir / "knowledge_graph_phase3_patch.py"
         ).exists(),
         "phase3_tools_exist": (tools_dir / "knowledge_graph_phase3_tools.py").exists(),
         "phase3_tests_exist": (tests_dir / "test_phase3_relationships.py").exists(),
-        "main_adapter_exists": (
-            stores_dir / "knowledge_graph_oneiric.py"
-        ).exists(),
+        "main_adapter_exists": (stores_dir / "knowledge_graph_oneiric.py").exists(),
         "base_tools_exist": (tools_dir / "knowledge_graph_tools.py").exists(),
     }
 
@@ -155,10 +151,7 @@ def validate_integration() -> bool:
 
     # Check if Phase 3 is imported
     adapter_file = (
-        project_root
-        / "session_buddy"
-        / "stores"
-        / "knowledge_graph_oneiric.py"
+        project_root / "session_buddy" / "stores" / "knowledge_graph_oneiric.py"
     )
 
     try:
@@ -290,17 +283,14 @@ Examples:
         status = check_integration_status()
         print_status(status)
 
-    if args.apply:
-        if not apply_integration_patch():
-            exit_code = 1
+    if args.apply and not apply_integration_patch():
+        exit_code = 1
 
-    if args.validate:
-        if not validate_integration():
-            exit_code = 1
+    if args.validate and not validate_integration():
+        exit_code = 1
 
-    if args.test:
-        if not run_tests():
-            exit_code = 1
+    if args.test and not run_tests():
+        exit_code = 1
 
     if not any([args.check, args.apply, args.validate, args.test]):
         parser.print_help()

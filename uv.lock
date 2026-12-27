@@ -2194,7 +2194,7 @@ wheels = [
 
 [[package]]
 name = "mcp-common"
-version = "0.39.0"
+version = "0.40.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -2214,9 +2214,9 @@ dependencies = [
     { name = "typer" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/16/68fbcf8d1975478f549bf817669ae46e5efe522e95363540dc2ab7b30be9/mcp_common-0.39.0.tar.gz", hash = "sha256:58dd56f1036edbe15328ca3f062ab864af0f147d51436922b1afa938a6aa0825", size = 850157, upload-time = "2026-12-25T14:03:55.619Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/2c/5ecc34c35d775729dfc49e89e15cff023ee3c3963f26f30ec4373c74e755/mcp_common-0.40.0.tar.gz", hash = "sha256:699dbd4061d397c76d9399db2012a60f8576f5ad72893a974292298db06ed0ff", size = 841734, upload-time = "2026-12-27T12:51:36.374Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b6/ea/df0acc4ddc9c82147477143fe51913a51b46f525980ee4ea56b06b56cc74/mcp_common-0.39.0-py3-none-any.whl", hash = "sha256:9dda6f4c71284fced061ca14a8832b07dbbd5c17ae40ad0665ec7faa530e68a7", size = 479757, upload-time = "2026-12-25T14:03:54.062Z" },
+    { url = "https://files.pythonhosted.org/packages/98/b1/290f715e1cb58713d77c3a3fc939c61a9be39272f51d7380a8033ac6c79f/mcp_common-0.40.0-py3-none-any.whl", hash = "sha256:40f7d99c67490f3fc625a9ecaef29fa32642d77cced8481a5bbfb4f725f07452", size = 491688, upload-time = "2026-12-27T12:51:34.988Z" },
 ]
 
 [[package]]
@@ -4066,7 +4066,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.2.9,<5" },
     { name = "hatchling", specifier = ">=1.30.1" },
     { name = "httpx2", specifier = ">=0.28.1" },
-    { name = "mcp-common", specifier = ">=0.39.0" },
+    { name = "mcp-common", specifier = ">=0.40.0" },
     { name = "numpy", specifier = ">=2.4.6" },
     { name = "oneiric", specifier = ">=0.42.3" },
     { name = "opentelemetry-api", specifier = ">=1.45.1" },

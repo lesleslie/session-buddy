@@ -71,7 +71,12 @@ dependencies = [
     # Phase 4: 0.39.0 is the floor for ``mcp_common.instruction_drift``
     # (the shared instruction drift audit that
     # ``scripts/audit_instruction_drift.py`` delegates to).
-    "mcp-common>=0.39.0",
+    # Plan #16 Task 11: 0.40.0 is the floor for the runtime-report
+    # transport — ``mcp_common.clients.tool_result_payload``,
+    # ``MCPClientConnectionError`` and ``mcp_common.auth.local_token``
+    # (``resolve_service_token``), which
+    # ``session_buddy.mcp.oneiric_runtime`` uses to push runtime facts.
+    "mcp-common>=0.40.0",
     # Wave 3 (W3): oneiric listed as a *direct* dependency even though
     # mcp-common transitively pulls it in. Action kits (``SecuritySignatureAction``,
     # ``DataSanitizeAction``, etc.) are part of oneiric's public API surface,

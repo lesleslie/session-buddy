@@ -1009,9 +1009,7 @@ async def _end_impl(
         if session_id is None:
             result = await manager.end_session(working_directory)
         else:
-            result = await manager.end_session(
-                working_directory, session_id=session_id
-            )
+            result = await manager.end_session(working_directory, session_id=session_id)
 
         if result["success"]:
             if result.get("already_ended"):

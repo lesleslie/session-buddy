@@ -4,17 +4,22 @@ Three scenarios, each guarded by ``_oneiric_reachable()`` so the test
 suite skips cleanly when the Oneiric MCP HTTP endpoint is offline:
 
 * ``test_session_buddy_boot_pushes_runtime_to_oneiric`` — call the
-  helper directly, then poll Oneiric for the single ``session_buddy /
-  __main__`` fact and assert the runtime block carries the expected
-  capability tags + config snapshot.
+  helper directly, then poll Oneiric for the single
+  ``component / session-buddy`` fact and assert the runtime block
+  carries the expected capability tags + config snapshot. The push is
+  authenticated, so it also needs a minted service token
+  (``oneiric auth issue-token --component session-buddy``) and skips
+  when none can be resolved.
 
-* ``test_session_buddy_no_oneiric_imports`` — grep the new files for
-  ``from oneiric|import oneiric`` and assert zero hits. Pins the
-  httpx-only contract so a future refactor cannot silently re-introduce
-  the resolver chain Phase 1/2 spent effort decoupling.
+* ``test_session_buddy_no_oneiric_imports`` — grep the helper for
+  ``from oneiric|import oneiric``, ``import httpx`` and ``tools/call``
+  and assert zero hits. Pins the CommonMCPClient-only contract so a
+  future refactor cannot silently re-introduce the resolver chain
+  Phase 1/2 spent effort decoupling, or the hand-rolled JSON-RPC POST
+  that Plan #16 Task 11 replaced.
 
-* ``test_session_buddy_fail_soft_on_push_failure`` — mock httpx to
-  raise a network error, call the helper, assert it returns cleanly
+* ``test_session_buddy_fail_soft_on_push_failure`` — make the client
+  session fail to open, call the helper, assert it returns cleanly
   without raising. Pins the contract that Oneiric unavailability MUST
   NOT block SB boot.
 
@@ -24,6 +29,7 @@ reachable on ``127.0.0.1:8681`` (guards unit CI). Marked with
 conventions. asyncio_mode is ``auto`` per project pyproject, so no
 ``@pytest.mark.asyncio`` decorator.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +37,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import httpx2 as httpx
 import pytest
@@ -47,8 +53,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HELPER_PATH = REPO_ROOT / "session_buddy" / "mcp" / "oneiric_runtime.py"
 SERVER_OPTIMIZED_PATH = REPO_ROOT / "session_buddy" / "server_optimized.py"
 
-EXPECTED_KEY = "__main__"
-EXPECTED_DOMAIN = "session_buddy"
+EXPECTED_KEY = "session-buddy"
+EXPECTED_PROVIDER = "session-buddy"
+EXPECTED_DOMAIN = "component"
 EXPECTED_CALLER = "session-buddy"
 
 
@@ -71,12 +78,34 @@ def _oneiric_reachable(
             )
             if response.status_code == 200:
                 return True
-        except (httpx.RequestError, httpx.TimeoutException):
+        except httpx.RequestError, httpx.TimeoutException:
             time.sleep(0.5)
     return False
 
 
-def _fetch_runtime_block(*, domain: str, key: str, provider: str) -> dict[str, Any] | None:
+def _service_token_available() -> bool:
+    """Return True when a ``session-buddy`` service token can be resolved.
+
+    Token provisioning is operator-gated (Plan #16 Task 4 Step 6): with no
+    token the push fails soft and Oneiric never records the fact, so the
+    live assertion below cannot run.
+    """
+    from mcp_common.auth.exceptions import (
+        LocalTokenFilePermissionError,
+        LocalTokenNotFoundError,
+    )
+    from mcp_common.auth.local_token import resolve_service_token
+
+    try:
+        resolve_service_token(EXPECTED_CALLER)
+    except LocalTokenNotFoundError, LocalTokenFilePermissionError:
+        return False
+    return True
+
+
+def _fetch_runtime_block(
+    *, domain: str, key: str, provider: str
+) -> dict[str, Any] | None:
     """Call ``oneiric_get_adapter_health`` via JSON-RPC; return runtime block."""
     try:
         response = httpx.post(
@@ -97,7 +126,7 @@ def _fetch_runtime_block(*, domain: str, key: str, provider: str) -> dict[str, A
             timeout=5.0,
         )
         response.raise_for_status()
-    except (httpx.RequestError, httpx.TimeoutException):
+    except httpx.RequestError, httpx.TimeoutException:
         return None
     envelope: dict[str, Any] = response.json()
     result: dict[str, Any] = envelope.get("result") or {}
@@ -108,12 +137,18 @@ def _fetch_runtime_block(*, domain: str, key: str, provider: str) -> dict[str, A
 async def test_session_buddy_boot_pushes_runtime_to_oneiric() -> None:
     """After ``report_runtime_to_oneiric``, Oneiric sees the SB fact.
 
-    SB has no per-adapter enum, so the single fact is keyed
-    ``session_buddy / __main__``. We assert the runtime block carries
-    the canonical capability tags and the expected source tag.
+    SB has no per-adapter enum, so the single fact is the component
+    itself: ``component / session-buddy / session-buddy``. We assert the
+    runtime block carries the canonical capability tags and the expected
+    source tag.
     """
     if not _oneiric_reachable():
         pytest.skip("Oneiric MCP HTTP endpoint unreachable on 127.0.0.1:8681")
+    if not _service_token_available():
+        pytest.skip(
+            "no session-buddy service token; mint one with "
+            "'oneiric auth issue-token --component session-buddy'",
+        )
 
     from session_buddy.mcp.oneiric_runtime import report_runtime_to_oneiric
     from session_buddy.settings import get_settings
@@ -124,7 +159,9 @@ async def test_session_buddy_boot_pushes_runtime_to_oneiric() -> None:
     deadline = time.monotonic() + PUSH_PROPAGATION_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         runtime = _fetch_runtime_block(
-            domain=EXPECTED_DOMAIN, key=EXPECTED_KEY, provider=EXPECTED_KEY,
+            domain=EXPECTED_DOMAIN,
+            key=EXPECTED_KEY,
+            provider=EXPECTED_PROVIDER,
         )
         if runtime is not None:
             features = runtime.get("features") or []
@@ -145,8 +182,9 @@ async def test_session_buddy_boot_pushes_runtime_to_oneiric() -> None:
             assert f"http:{settings.http_port}" in features, (
                 f"missing http:{settings.http_port} tag in {features!r}"
             )
-            assert f"ws:{settings.websocket_port}" in features, (
-                f"missing ws:{settings.websocket_port} tag in {features!r}"
+            ws_port = getattr(settings, "websocket_port", 8677)
+            assert f"ws:{ws_port}" in features, (
+                f"missing ws:{ws_port} tag in {features!r}"
             )
             config = runtime.get("config") or {}
             llm_config = config.get("llm") or {}
@@ -161,11 +199,12 @@ async def test_session_buddy_boot_pushes_runtime_to_oneiric() -> None:
 
 
 def test_session_buddy_no_oneiric_imports() -> None:
-    """New helper MUST NOT import oneiric directly.
+    """The helper MUST NOT import oneiric directly or hand-roll the POST.
 
     Phase 1/2 spent effort decoupling the runtime-fact push from the
-    oneiric resolver chain. This test pins the httpx-only contract for
-    the new helper. We intentionally do NOT scan
+    oneiric resolver chain, and Plan #16 Task 11 moved the transport to
+    mcp-common's ``CommonMCPClient``. This test pins both halves of that
+    contract for the helper. We intentionally do NOT scan
     ``server_optimized.py`` here — that file pre-exists with a
     legitimate ``from oneiric.core.logging`` import for the
     logging-infrastructure surface, which is unrelated to the
@@ -173,32 +212,52 @@ def test_session_buddy_no_oneiric_imports() -> None:
     """
     assert HELPER_PATH.exists(), f"expected {HELPER_PATH} to exist"
     text = HELPER_PATH.read_text(encoding="utf-8")
-    forbidden = ("from oneiric", "import oneiric")
+    forbidden = (
+        "from oneiric",
+        "import oneiric",
+        "import httpx",
+        "tools/call",
+    )
     hits = [line for line in text.splitlines() if any(f in line for f in forbidden)]
     assert not hits, (
-        f"file={HELPER_PATH} must not import oneiric directly; "
-        f"found hits={hits!r}"
+        f"file={HELPER_PATH} must not import oneiric directly or POST raw "
+        f"JSON-RPC; found hits={hits!r}"
     )
 
 
 async def test_session_buddy_fail_soft_on_push_failure() -> None:
-    """Helper MUST swallow httpx failures and return None (no raise).
+    """Helper MUST swallow a Oneiric outage and return None (no raise).
 
-    Oneiric unavailability MUST NOT block SB boot. We patch
-    ``httpx.AsyncClient.post`` to raise and assert the helper exits
-    cleanly.
+    Oneiric unavailability MUST NOT block SB boot. The facts builder, the
+    token resolver and the client are replaced at the module boundary so
+    the simulated outage is the only failure in play.
     """
-    from session_buddy.mcp.oneiric_runtime import report_runtime_to_oneiric
+    from mcp_common.clients import MCPClientConnectionError
 
-    with patch(
-        "session_buddy.mcp.oneiric_runtime.httpx.AsyncClient",
-        autospec=True,
-    ) as mock_client_cls:
-        mock_client = mock_client_cls.return_value.__aenter__.return_value
-        mock_client.post = AsyncMock(
-            side_effect=httpx.ConnectError("simulated oneiric outage"),
-        )
-        result = await report_runtime_to_oneiric()
-    assert result is None, (
-        f"helper must return None on push failure; got {result!r}"
-    )
+    from session_buddy.mcp import oneiric_runtime
+
+    class _UnreachableClient:
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None:
+            """Accept the CommonMCPClient constructor arguments."""
+
+        async def __aenter__(self) -> Any:
+            raise MCPClientConnectionError("simulated oneiric outage")
+
+        async def __aexit__(self, *_exc: object) -> bool:
+            return False
+
+    with (
+        patch.object(
+            oneiric_runtime,
+            "_build_runtime_facts",
+            lambda _settings: {"enabled": True},
+        ),
+        patch.object(
+            oneiric_runtime,
+            "resolve_service_token",
+            lambda component: "onr_integration-test-token",
+        ),
+        patch.object(oneiric_runtime, "CommonMCPClient", _UnreachableClient),
+    ):
+        result = await oneiric_runtime.report_runtime_to_oneiric()
+    assert result is None, f"helper must return None on push failure; got {result!r}"

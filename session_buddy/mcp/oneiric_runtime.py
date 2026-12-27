@@ -2,9 +2,9 @@
 
 SB has NO engine-adapter enum (no ``list_adapters`` analog). It exposes
 domain adapters (knowledge_graph, reflection, serverless_storage,
-session_storage) and a single LLM provider slot. So we push one fact
-keyed ``__main__`` to Oneiric with the configuration snapshot that
-operators care about:
+session_storage) and a single LLM provider slot. So we push one fact for
+the component itself — canonical id ``component/session-buddy/session-buddy``
+— to Oneiric with the configuration snapshot that operators care about:
 
 - LLM provider: default + fallback chain
 - Storage backend: DuckDB (SB's only built-in store; "postgres" tag only
@@ -13,30 +13,43 @@ operators care about:
 - bodai_events: stream + consumer_group + enabled
 - Network: http_port (8678) + websocket_port (8677)
 
-Pure httpx. NO direct oneiric imports — that would re-introduce the
-resolver chain that Phase 1/2 spent effort decoupling.
+Transport is mcp-common's ``CommonMCPClient`` (streamable-HTTP MCP) carrying
+a per-component bearer token resolved by ``resolve_service_token``. NO direct
+oneiric imports — that would re-introduce the resolver chain that Phase 1/2
+spent effort decoupling.
 
 Fail-soft on push failure. Oneiric unavailability MUST NOT block SB
 boot — the push is wrapped in ``asyncio.create_task`` and protected by
-a narrow except.
+an explicit except per error channel plus a last-resort guard.
 """
 
 from __future__ import annotations
 
-import uuid
+import asyncio
+import time
 from typing import Any
 
-import httpx2 as httpx
+from mcp.shared.exceptions import MCPError
+from mcp_common.auth.exceptions import (
+    LocalTokenFilePermissionError,
+    LocalTokenNotFoundError,
+)
+from mcp_common.auth.local_token import resolve_service_token
+from mcp_common.clients import CommonMCPClient, MCPClientError, tool_result_payload
 
 from session_buddy.utils.logging import get_session_logger
 
 logger = get_session_logger()
 
-ONEIRIC_BASE_URL = "http://127.0.0.1:8681"
+ONEIRIC_MCP_URL = "http://127.0.0.1:8681/mcp"
 ONEIRIC_PUSH_TIMEOUT_SECONDS = 5.0
+ONEIRIC_REPORT_TOOL = "oneiric_report_runtime"
+#: Default SB WebSocket port (mirrors the CLI settings default); the
+#: Oneiric-shaped ``SessionBuddySettings`` does not declare the field.
+DEFAULT_WEBSOCKET_PORT = 8677
 
-DOMAIN = "session_buddy"
-FACT_KEY = "__main__"
+DOMAIN = "component"
+FACT_KEY = "session-buddy"
 CALLER_COMPONENT = "session-buddy"
 
 
@@ -61,10 +74,11 @@ def _build_capabilities(settings: Any) -> list[str]:
                 f"events:bodai_group:{settings.bodai_events.consumer_group}",
             ),
         )
+    websocket_port = getattr(settings, "websocket_port", DEFAULT_WEBSOCKET_PORT)
     capabilities.extend(
         (
             f"http:{settings.http_port}",
-            f"ws:{settings.websocket_port}",
+            f"ws:{websocket_port}",
         ),
     )
     return capabilities
@@ -79,8 +93,7 @@ def _build_runtime_facts(settings: Any) -> dict[str, Any]:
     Mahavishnu uses this; SB pushes once at boot so the value is
     informational, not load-bearing).
     """
-    import time
-
+    websocket_port = getattr(settings, "websocket_port", DEFAULT_WEBSOCKET_PORT)
     return {
         "enabled": True,
         "features": _build_capabilities(settings),
@@ -102,10 +115,18 @@ def _build_runtime_facts(settings: Any) -> dict[str, Any]:
             },
             "network": {
                 "http_port": settings.http_port,
-                "websocket_port": settings.websocket_port,
+                "websocket_port": websocket_port,
             },
         },
     }
+
+
+def _log_push_failure(error: object) -> None:
+    """Log a failed push. Never names the token or the request headers."""
+    logger.warning(
+        f"runtime-push component={CALLER_COMPONENT} "
+        f"adapter={FACT_KEY} status=fail error={error!s}",
+    )
 
 
 async def report_runtime_to_oneiric() -> None:
@@ -114,42 +135,53 @@ async def report_runtime_to_oneiric() -> None:
     No-op (logged) if Oneiric is unreachable. Fail-soft, so a Oneiric
     outage cannot block SB's MCP handshake.
     """
-    status = "fail"
     try:
         from session_buddy.settings import get_settings
 
         settings = get_settings()
         runtime_facts = _build_runtime_facts(settings)
-        payload = {
-            "jsonrpc": "2.0",
-            "id": str(uuid.uuid4()),
-            "method": "tools/call",
-            "params": {
-                "name": "oneiric_report_runtime",
-                "arguments": {
+        token = await asyncio.to_thread(resolve_service_token, CALLER_COMPONENT)
+        async with CommonMCPClient(
+            ONEIRIC_MCP_URL,
+            timeout=ONEIRIC_PUSH_TIMEOUT_SECONDS,
+            token=token,
+        ) as client:
+            result = await client.call_tool(
+                ONEIRIC_REPORT_TOOL,
+                {
                     "domain": DOMAIN,
                     "key": FACT_KEY,
                     "provider": FACT_KEY,
                     "runtime_facts": runtime_facts,
                     "caller_component": CALLER_COMPONENT,
                 },
-            },
-        }
-        async with httpx.AsyncClient(
-            timeout=ONEIRIC_PUSH_TIMEOUT_SECONDS,
-        ) as client:
-            response = await client.post(
-                f"{ONEIRIC_BASE_URL}/mcp",
-                json=payload,
+                timeout=ONEIRIC_PUSH_TIMEOUT_SECONDS,
             )
-            response.raise_for_status()
-        status = "ok"
-    except Exception as exc:  # noqa: BLE001 - push failure must never block boot
-        logger.warning(
-            f"runtime-push component={CALLER_COMPONENT} "
-            f"adapter={FACT_KEY} status={status} error={exc!s}",
-        )
+            ok, _payload = tool_result_payload(result)
+        if not ok:
+            # An auth rejection arrives as an HTTP 200 body with ``isError``
+            # (or ``success: false``), not as an exception. The payload is
+            # deliberately not logged.
+            _log_push_failure(f"{ONEIRIC_REPORT_TOOL} rejected the report")
+            return
+    except (
+        LocalTokenNotFoundError,
+        LocalTokenFilePermissionError,
+        MCPError,
+        # Covers MCPClientTimeoutError, MCPClientHTTPError and
+        # MCPClientConnectionError.
+        MCPClientError,
+        # Loopback guard: a bearer token is never attached off-loopback.
+        ValueError,
+    ) as exc:
+        _log_push_failure(exc)
+        return
+    except Exception as exc:  # noqa: BLE001 — background_task: push failure must never block boot
+        # Last resort for anything outside the channels above (a settings
+        # snapshot that cannot be built, an uninitialized session): the CLI
+        # runs this helper before it starts the server, so nothing may escape.
+        _log_push_failure(exc)
         return
     logger.info(
-        f"runtime-push component={CALLER_COMPONENT} adapter={FACT_KEY} status={status}",
+        f"runtime-push component={CALLER_COMPONENT} adapter={FACT_KEY} status=ok",
     )

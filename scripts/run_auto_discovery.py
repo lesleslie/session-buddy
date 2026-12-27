@@ -158,9 +158,7 @@ async def main(args: argparse.Namespace) -> int:
         import importlib.util
 
         if (
-            importlib.util.find_spec(
-                "session_buddy.stores.knowledge_graph_oneiric"
-            )
+            importlib.util.find_spec("session_buddy.stores.knowledge_graph_oneiric")
             is None
         ):
             raise ImportError("knowledge_graph_oneiric not found")
