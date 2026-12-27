@@ -13,8 +13,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import httpx2 as httpx
-from oneiric.adapters.llm.bifrost import get_router
-from oneiric.adapters.llm.llm_interface import LLMProvider
+from oneiric.routing import Surface, load_catalogue
 
 from .secrets_oneiric import get_secret
 
@@ -85,7 +84,7 @@ async def _post_bifrost_chat(
     deployments still work via the adapter's env backend.
     """
     if api_key is None:
-        api_key = await get_secret("BIFROST_API_KEY")
+        api_key = await get_secret("MINIMAX_API_KEY")
 
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if api_key:
@@ -113,26 +112,33 @@ async def _post_bifrost_chat(
     }
 
 
+def _resolve_worker_provider():
+    """Return the first enabled OpenAI-compatible catalogue provider."""
+    catalogue = load_catalogue()
+    providers = {provider.name: provider for provider in catalogue.providers}
+    order = list(dict.fromkeys((*catalogue.fallback_chain, *providers)))
+    for name in order:
+        provider = providers.get(name)
+        if (
+            provider is None
+            or not provider.enabled
+            or provider.wire_format is not Surface.OPENAI
+            or not provider.base_url
+            or provider.base_url.startswith("${")
+        ):
+            continue
+        return provider
+    return None
+
+
 def _resolve_bifrost_base_url() -> str:
-    """Resolve the gateway base URL via the oneiric ``BifrostLLMRouter``.
-
-    Returns the bare base URL (e.g. ``http://127.0.0.1:8471``); callers
-    append ``/chat/completions`` (or any other path) themselves.
-
-    Raises :class:`RuntimeError` when the router is disabled (returns
-    ``None``) or the OPENAI route is not configured. The error
-    surfaces to ``LLMBackend.execute``'s envelope-error path so the
-    worker never blocks on a misconfigured gateway.
-    """
-    base_url = get_router().resolve(LLMProvider.OPENAI)
-    if base_url is None:
+    """Resolve the OpenAI-compatible provider base URL from the catalogue."""
+    provider = _resolve_worker_provider()
+    if provider is None:
         raise RuntimeError(
-            "BifrostLLMRouter returns None for OPENAI — gateway disabled "
-            "or the QWEN_ROUTE not in settings.routes. Set "
-            "ONEIRIC_BIFROST_ENABLED=true and include 'qwen_route' in "
-            "ONEIRIC_BIFROST_ROUTES to enable the gateway.",
+            "No enabled OpenAI-compatible provider in the Oneiric routing catalogue",
         )
-    return base_url
+    return str(provider.base_url).rstrip("/")
 
 
 def _redact_httpx_url(text: str) -> str:

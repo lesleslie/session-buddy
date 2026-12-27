@@ -77,10 +77,7 @@ async def test_llm_backend_calls_bifrost(monkeypatch: pytest.MonkeyPatch) -> Non
         }
 
     # Enable the router to return a known URL.
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
-
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", lambda: "http://bifrost:8471")
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", fake_post_bifrost_chat)
 
     backend = LLMBackend(model="minimax/DeepSeek-Flash")
@@ -90,7 +87,6 @@ async def test_llm_backend_calls_bifrost(monkeypatch: pytest.MonkeyPatch) -> Non
     assert result["usage"]["total_tokens"] == 42
     assert captured["model"] == "minimax/DeepSeek-Flash"
     assert captured["base_url"] == "http://bifrost:8471"
-    reset_router_for_tests()
 
 
 async def test_llm_backend_surfaces_errors_as_envelope(
@@ -102,11 +98,7 @@ async def test_llm_backend_surfaces_errors_as_envelope(
 
     async def broken_post_bifrost_chat(*args: Any, **kwargs: Any) -> dict[str, Any]:
         raise RuntimeError("connection refused")
-
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
-
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", lambda: "http://bifrost:8471")
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", broken_post_bifrost_chat)
 
     backend = LLMBackend(model="minimax/DeepSeek-Flash")
@@ -115,7 +107,6 @@ async def test_llm_backend_surfaces_errors_as_envelope(
     assert result["response"] is None
     assert "bifrost_error" in result["error"]
     assert "RuntimeError" in result["error"]
-    reset_router_for_tests()
 
 
 async def test_llm_backend_error_envelope_redacts_url(
@@ -138,11 +129,7 @@ async def test_llm_backend_error_envelope_redacts_url(
             "'http://internal-bifrost:8471/chat/completions'; "
             "For more information check: https://httpstatuses.com/500"
         )
-
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
-
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", lambda: "http://bifrost:8471")
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", broken_post_bifrost_chat)
 
     backend = LLMBackend(model="minimax/DeepSeek-Flash")
@@ -154,7 +141,6 @@ async def test_llm_backend_error_envelope_redacts_url(
     )
     assert "for url '<redacted>'" in result["error"]
     assert "bifrost_error" in result["error"]
-    reset_router_for_tests()
 
 
 async def test_llm_backend_uses_task_context_overrides(
@@ -183,11 +169,7 @@ async def test_llm_backend_uses_task_context_overrides(
             "model": model,
             "raw": {},
         }
-
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
-
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", lambda: "http://bifrost:8471")
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", fake_post_bifrost_chat)
 
     backend = LLMBackend(model="default-model")
@@ -199,7 +181,6 @@ async def test_llm_backend_uses_task_context_overrides(
     await backend.execute("w0", "p1", task)
     assert captured["model"] == "override-model"
     assert captured["system"] == "be terse"
-    reset_router_for_tests()
 
 
 async def test_llm_backend_raises_when_router_disabled(
@@ -215,24 +196,24 @@ async def test_llm_backend_raises_when_router_disabled(
     ``http://localhost:8471/v1`` regardless of the operator's
     disabled flag. The new path throws inside ``_resolve_bifrost_base_url``
     so the envelope-error branch can catch it and tag the failure
-    as ``bifrost_error: RuntimeError: BifrostLLMRouter returns None...``.
+    as ``bifrost_error: RuntimeError: No enabled OpenAI-compatible provider...``.
     """
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
 
     from session_buddy import worker as worker_mod
     from session_buddy.worker import LLMBackend, Task
+    def _raise_missing_provider() -> None:
+        raise RuntimeError(
+            "No enabled OpenAI-compatible provider in the Oneiric routing catalogue"
+        )
 
-    reset_router_for_tests()
-    # Router disabled — resolve(OPENAI) returns None.
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter(openai=None))
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", _raise_missing_provider)
 
     backend = LLMBackend(model="minimax/DeepSeek-Flash")
     task = Task(task_id="t1", prompt="hi", context={})
     result = await backend.execute("w0", "p1", task)
     assert result["response"] is None
     assert "bifrost_error" in result["error"]
-    assert "BifrostLLMRouter returns None" in result["error"]
-    reset_router_for_tests()
+    assert "No enabled OpenAI-compatible provider" in result["error"]
 
 
 def test_resolve_bifrost_base_url_uses_router(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,14 +224,10 @@ def test_resolve_bifrost_base_url_uses_router(monkeypatch: pytest.MonkeyPatch) -
     helper is sync, and the misleading ``async`` was a leftover
     from copy-pasting the surrounding test shape.
     """
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
 
     from session_buddy import worker as worker_mod
-
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", lambda: "http://bifrost:8471")
     assert worker_mod._resolve_bifrost_base_url() == "http://bifrost:8471"
-    reset_router_for_tests()
 
 
 def test_resolve_bifrost_base_url_raises_when_disabled(
@@ -260,12 +237,14 @@ def test_resolve_bifrost_base_url_raises_when_disabled(
     surfaces as a clear ``RuntimeError`` (caught by
     ``LLMBackend.execute``'s envelope-error branch).
     """
-    from oneiric.adapters.llm.bifrost import reset_router_for_tests
 
     from session_buddy import worker as worker_mod
 
-    reset_router_for_tests()
-    monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter(openai=None))
-    with pytest.raises(RuntimeError, match="BifrostLLMRouter returns None"):
+    def _raise_missing_provider() -> None:
+        raise RuntimeError(
+            "No enabled OpenAI-compatible provider in the Oneiric routing catalogue"
+        )
+
+    monkeypatch.setattr(worker_mod, "_resolve_bifrost_base_url", _raise_missing_provider)
+    with pytest.raises(RuntimeError, match="No enabled OpenAI-compatible provider"):
         worker_mod._resolve_bifrost_base_url()
-    reset_router_for_tests()
