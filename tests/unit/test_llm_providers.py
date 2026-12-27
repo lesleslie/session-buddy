@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
-import sys
 import tempfile
-import time
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from oneiric.adapters.llm import LLMSettings
+from oneiric.routing import Catalogue, ProviderSpec, Surface
 
 from session_buddy.llm.models import LLMMessage, LLMResponse
 from session_buddy.llm_providers import (
@@ -28,7 +27,6 @@ from session_buddy.llm_providers import (
     validate_llm_api_keys_at_startup,
 )
 
-
 # =============================================================================
 # Helper Functions for Mock Chain
 # =============================================================================
@@ -39,11 +37,16 @@ def _make_mock_provider(name: str, available: bool = True) -> MagicMock:
     provider.name = name
     provider._config = MagicMock()
     provider._config.base_url = f"http://{name}.local"
-    provider._config.require_auth = name == "minimax"
+    provider._config.require_auth = name == "minimax-openai"
     provider._config.task_routing = {"chat": f"{name}-model"}
     provider.health_check = AsyncMock(return_value=available)
     provider.execute = AsyncMock(
-        return_value={"content": "pong", "provider": name, "model": f"{name}-model", "usage": {}}
+        return_value={
+            "content": "pong",
+            "provider": name,
+            "model": f"{name}-model",
+            "usage": {},
+        }
     )
     return provider
 
@@ -52,7 +55,7 @@ def _make_mock_chain(
     providers: list[str] | None = None,
     execute_result: dict | None = None,
 ) -> MagicMock:
-    names = providers or ["minimax", "llama_server"]
+    names = providers or ["minimax-openai", "openai"]
     chain = MagicMock()
     chain._providers = [_make_mock_provider(n) for n in names]
     chain.execute = AsyncMock(
@@ -79,7 +82,10 @@ def mock_chain():
 
 @pytest.fixture
 def llm_manager(mock_chain):
-    with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+    with patch(
+        "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+        return_value=mock_chain,
+    ):
         return LLMManager()
 
 
@@ -113,7 +119,9 @@ class TestLoadJsonSafelyImpl:
             temp_path.unlink()
 
     def test_returns_empty_dict_for_missing_file(self, mock_logger):
-        result = _load_json_safely_impl(Path("/nonexistent/file.json"), self=mock_logger)
+        result = _load_json_safely_impl(
+            Path("/nonexistent/file.json"), self=mock_logger
+        )
         assert result == {}
 
     def test_returns_empty_dict_for_invalid_json(self, mock_logger):
@@ -161,10 +169,20 @@ class TestMergeMcpServersImpl:
     """Tests for _merge_mcp_servers_impl function."""
 
     def test_merges_claude_servers_into_qwen(self, mock_logger):
-        claude = {"mcpServers": {"server1": {"url": "http://a"}, "server2": {"url": "http://b"}}}
+        claude = {
+            "mcpServers": {
+                "server1": {"url": "http://a"},
+                "server2": {"url": "http://b"},
+            }
+        }
         qwen = {"mcpServers": {"server3": {"url": "http://c"}}}
         result = _merge_mcp_servers_impl(
-            claude, qwen, skip_servers_list=["server1"], self=mock_logger, source="claude", destination="qwen"
+            claude,
+            qwen,
+            skip_servers_list=["server1"],
+            self=mock_logger,
+            source="claude",
+            destination="qwen",
         )
         assert "server1" not in result
         assert result["server2"] == {"url": "http://b"}
@@ -174,9 +192,19 @@ class TestMergeMcpServersImpl:
         # When source="qwen", qwen servers are filtered (removing skipped ones),
         # then merged INTO claude dict (claude servers serve as base)
         claude = {"mcpServers": {"server1": {"url": "http://a"}}}
-        qwen = {"mcpServers": {"server2": {"url": "http://b"}, "server3": {"url": "http://c"}}}
+        qwen = {
+            "mcpServers": {
+                "server2": {"url": "http://b"},
+                "server3": {"url": "http://c"},
+            }
+        }
         result = _merge_mcp_servers_impl(
-            qwen, claude, skip_servers_list=["server2"], self=mock_logger, source="qwen", destination="claude"
+            qwen,
+            claude,
+            skip_servers_list=["server2"],
+            self=mock_logger,
+            source="qwen",
+            destination="claude",
         )
         # Note: Due to a bug in the implementation, server2 is NOT properly filtered
         # when source="qwen". The current behavior includes server2 in result.
@@ -191,7 +219,12 @@ class TestMergeMcpServersImpl:
         claude = {"mcpServers": {"shared": {"url": "http://from-claude"}}}
         qwen = {"mcpServers": {"shared": {"url": "http://from-qwen"}}}
         result = _merge_mcp_servers_impl(
-            claude, qwen, skip_servers_list=[], self=mock_logger, source="claude", destination="qwen"
+            claude,
+            qwen,
+            skip_servers_list=[],
+            self=mock_logger,
+            source="claude",
+            destination="qwen",
         )
         assert result["shared"]["url"] == "http://from-claude"
 
@@ -199,7 +232,12 @@ class TestMergeMcpServersImpl:
         claude = {}
         qwen = {}
         result = _merge_mcp_servers_impl(
-            claude, qwen, skip_servers_list=[], self=mock_logger, source="claude", destination="qwen"
+            claude,
+            qwen,
+            skip_servers_list=[],
+            self=mock_logger,
+            source="claude",
+            destination="qwen",
         )
         assert result == {}
 
@@ -320,7 +358,9 @@ class TestGetMaskedApiKey:
     def test_returns_masked_key_from_settings(self):
         mock_settings = MagicMock()
         mock_settings.minimax_api_key = "super_secret_key_12345678"
-        with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
+        with patch(
+            "session_buddy.llm_providers.get_settings", return_value=mock_settings
+        ):
             result = get_masked_api_key("minimax")
             assert "****" in result or "..." in result
 
@@ -359,7 +399,9 @@ class TestGetProviderApiKeyAndEnv:
         # the chained attributes, so a single attribute set on the
         # nested path is enough.
         mock_settings.llm.api_keys.openai = "settings-key"
-        with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
+        with patch(
+            "session_buddy.llm_providers.get_settings", return_value=mock_settings
+        ):
             key, source = _get_provider_api_key_and_env("openai")
             assert key == "settings-key"
             assert source == "settings.llm.api_keys.openai"
@@ -368,16 +410,22 @@ class TestGetProviderApiKeyAndEnv:
         with patch.dict(os.environ, {"OPENAI_API_KEY": "env-key"}):
             mock_settings = MagicMock()
             mock_settings.openai_api_key = ""
-            with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
+            with patch(
+                "session_buddy.llm_providers.get_settings", return_value=mock_settings
+            ):
                 key, source = _get_provider_api_key_and_env("openai")
                 assert key == "env-key"
                 assert source == "OPENAI_API_KEY"
 
     def test_gemini_prefers_gemini_env_over_google(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "gemini-key", "GOOGLE_API_KEY": "google-key"}):
+        with patch.dict(
+            os.environ, {"GEMINI_API_KEY": "gemini-key", "GOOGLE_API_KEY": "google-key"}
+        ):
             mock_settings = MagicMock()
             mock_settings.gemini_api_key = ""
-            with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
+            with patch(
+                "session_buddy.llm_providers.get_settings", return_value=mock_settings
+            ):
                 key, source = _get_provider_api_key_and_env("gemini")
                 assert key == "gemini-key"
                 assert source == "GEMINI_API_KEY"
@@ -387,7 +435,9 @@ class TestGetProviderApiKeyAndEnv:
         mock_settings = MagicMock()
         mock_settings.gemini_api_key = ""  # Empty - will check env
 
-        with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
+        with patch(
+            "session_buddy.llm_providers.get_settings", return_value=mock_settings
+        ):
             with patch.dict(os.environ, {"GOOGLE_API_KEY": "google-key"}, clear=False):
                 # Ensure GEMINI_API_KEY is not set
                 with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
@@ -422,9 +472,13 @@ class TestGetConfiguredProviders:
             mock_settings.gemini_api_key = ""
             mock_settings.anthropic_api_key = ""
             mock_settings.qwen_api_key = ""
-            with patch("session_buddy.llm_providers._get_provider_api_key_and_env") as mock_get_key:
+            with patch(
+                "session_buddy.llm_providers._get_provider_api_key_and_env"
+            ) as mock_get_key:
                 mock_get_key.side_effect = lambda p: (
-                    os.environ.get(f"{p.upper()}_API_KEY", "") if p != "minimax" else "test",
+                    os.environ.get(f"{p.upper()}_API_KEY", "")
+                    if p != "minimax"
+                    else "test",
                     f"{p.upper()}_API_KEY",
                 )
                 providers = _get_configured_providers()
@@ -433,8 +487,13 @@ class TestGetConfiguredProviders:
     def test_returns_empty_when_no_providers_configured(self):
         with patch.dict(os.environ, {}, clear=True):
             mock_settings = MagicMock(spec=[])
-            with patch("session_buddy.llm_providers.get_settings", return_value=mock_settings):
-                with patch("session_buddy.llm_providers._get_provider_api_key_and_env", return_value=(None, None)):
+            with patch(
+                "session_buddy.llm_providers.get_settings", return_value=mock_settings
+            ):
+                with patch(
+                    "session_buddy.llm_providers._get_provider_api_key_and_env",
+                    return_value=(None, None),
+                ):
                     providers = _get_configured_providers()
                     assert providers == []
 
@@ -469,20 +528,168 @@ class TestValidateLlmApiKeysAtStartup:
     """Tests for validate_llm_api_keys_at_startup function."""
 
     def test_returns_empty_when_no_providers(self):
-        with patch("session_buddy.llm_providers._get_configured_providers", return_value=[]):
+        with patch(
+            "session_buddy.llm_providers._get_configured_providers", return_value=[]
+        ):
             mock_stderr = MagicMock()
             with patch("sys.stderr", mock_stderr):
                 result = validate_llm_api_keys_at_startup()
                 assert result == {}
 
     def test_validates_configured_providers(self):
-        with patch("session_buddy.llm_providers._get_configured_providers", return_value=["minimax"]):
-            with patch("session_buddy.llm_providers._get_provider_api_key_and_env", return_value=("test-key-12345678", "MINIMAX_API_KEY")):
-                with patch("session_buddy.llm_providers._validate_provider_basic", return_value="basic_check"):
+        with patch(
+            "session_buddy.llm_providers._get_configured_providers",
+            return_value=["minimax"],
+        ):
+            with patch(
+                "session_buddy.llm_providers._get_provider_api_key_and_env",
+                return_value=("test-key-12345678", "MINIMAX_API_KEY"),
+            ):
+                with patch(
+                    "session_buddy.llm_providers._validate_provider_basic",
+                    return_value="basic_check",
+                ):
                     mock_stderr = MagicMock()
                     with patch("sys.stderr", mock_stderr):
                         result = validate_llm_api_keys_at_startup()
                         assert "minimax" in result
+
+
+# =============================================================================
+# Test: Catalogue-driven provider settings
+# =============================================================================
+
+
+def _make_catalogue() -> Catalogue:
+    return Catalogue(
+        providers=(
+            ProviderSpec(
+                name="minimax-anthropic",
+                wire_format=Surface.ANTHROPIC,
+                base_url="https://minimax.test/anthropic",
+                api_key_env="MINIMAX_API_KEY",
+                models={"deep": "model-a"},
+            ),
+            ProviderSpec(
+                name="minimax-openai",
+                wire_format=Surface.OPENAI,
+                base_url="https://minimax.test/v1",
+                api_key_env="MINIMAX_API_KEY",
+                models={"deep": "model-a"},
+                task_routing={"chat": "model-a", "CODE_GENERATION": "model-a"},
+                reasoning_effort={"model-a": "high"},
+            ),
+            ProviderSpec(
+                name="openai",
+                wire_format=Surface.OPENAI,
+                base_url="https://openai.test/v1",
+                api_key_env="OPENAI_API_KEY",
+                models={"fallback": "model-b"},
+            ),
+            ProviderSpec(
+                name="disabled-openai",
+                enabled=False,
+                wire_format=Surface.OPENAI,
+                base_url="https://disabled.test/v1",
+                api_key_env="DISABLED_API_KEY",
+            ),
+            ProviderSpec(
+                name="extra-openai",
+                wire_format=Surface.OPENAI,
+                base_url="https://extra.test/v1",
+                api_key_env="EXTRA_API_KEY",
+                models={"extra": "model-c"},
+            ),
+        ),
+        fallback_chain=("minimax-anthropic", "minimax-openai", "openai"),
+    )
+
+
+class TestCatalogueProviderSettings:
+    def test_builds_settings_from_enabled_openai_catalogue_providers(self):
+        captured: dict[str, LLMSettings] = {}
+
+        def fake_from_settings(settings: LLMSettings) -> MagicMock:
+            captured["settings"] = settings
+            return MagicMock()
+
+        with (
+            patch(
+                "session_buddy.llm_providers.load_catalogue",
+                return_value=_make_catalogue(),
+            ),
+            patch(
+                "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+                fake_from_settings,
+            ),
+        ):
+            LLMManager()
+
+        settings = captured["settings"]
+        assert isinstance(settings, LLMSettings)
+        assert settings.fallback_chain == [
+            "minimax-openai",
+            "openai",
+            "extra-openai",
+        ]
+        assert set(settings.providers) == {
+            "minimax-openai",
+            "openai",
+            "extra-openai",
+        }
+        assert "minimax-anthropic" not in settings.providers
+        assert "disabled-openai" not in settings.providers
+
+        minimax = settings.providers["minimax-openai"]
+        assert minimax["base_url"] == "https://minimax.test/v1"
+        assert minimax["api_key_env"] == "MINIMAX_API_KEY"
+        assert minimax["api_key"] == "${MINIMAX_API_KEY}"
+        assert minimax["models"] == {"deep": "model-a"}
+        assert minimax["task_routing"] == {
+            "chat": "model-a",
+            "CODE_GENERATION": "model-a",
+        }
+        assert minimax["reasoning_effort"] == {"model-a": "high"}
+        assert minimax["require_auth"] is True
+
+        openai = settings.providers["openai"]
+        assert openai["base_url"] == "https://openai.test/v1"
+        assert openai["api_key_env"] == "OPENAI_API_KEY"
+        assert openai["models"] == {"fallback": "model-b"}
+
+    def test_skips_provider_with_unresolved_base_url(self):
+        catalogue = Catalogue(
+            providers=(
+                ProviderSpec(
+                    name="unresolved-openai",
+                    wire_format=Surface.OPENAI,
+                    base_url="${PROVIDER_BASE_URL}",
+                    api_key_env="PROVIDER_API_KEY",
+                ),
+            ),
+            fallback_chain=("unresolved-openai",),
+        )
+        captured: dict[str, LLMSettings] = {}
+
+        def fake_from_settings(settings: LLMSettings) -> MagicMock:
+            captured["settings"] = settings
+            return MagicMock()
+
+        with (
+            patch(
+                "session_buddy.llm_providers.load_catalogue",
+                return_value=catalogue,
+            ),
+            patch(
+                "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+                fake_from_settings,
+            ),
+        ):
+            LLMManager()
+
+        settings = captured["settings"]
+        assert settings.providers == {}
+        assert settings.fallback_chain == []
 
 
 # =============================================================================
@@ -492,23 +699,29 @@ class TestValidateLlmApiKeysAtStartup:
 
 class TestLLMManagerInitialization:
     def test_builds_chain_on_init(self, mock_chain):
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain) as mock_fs:
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ) as mock_fs:
             manager = LLMManager()
             mock_fs.assert_called_once()
             assert manager._chain is mock_chain
 
     def test_list_providers_returns_chain_names(self, llm_manager):
         providers = llm_manager.list_providers()
-        assert providers == ["minimax", "llama_server"]
+        assert providers == ["minimax-openai", "openai"]
 
     def test_is_valid_provider_true(self, llm_manager):
-        assert llm_manager._is_valid_provider("minimax") is True
+        assert llm_manager._is_valid_provider("minimax-openai") is True
 
     def test_is_valid_provider_false(self, llm_manager):
         assert llm_manager._is_valid_provider("unknown") is False
 
     def test_config_path_normalized(self, mock_chain):
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager("/some/path")
             assert manager.config_path == Path("/some/path")
 
@@ -523,20 +736,28 @@ class TestGetAvailableProviders:
     async def test_returns_healthy_providers(self, mock_chain):
         mock_chain._providers[0].health_check = AsyncMock(return_value=True)
         mock_chain._providers[1].health_check = AsyncMock(return_value=False)
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         available = await manager.get_available_providers()
-        assert available == ["minimax"]
+        assert available == ["minimax-openai"]
 
     @pytest.mark.asyncio
     async def test_excludes_providers_that_raise(self, mock_chain):
-        mock_chain._providers[0].health_check = AsyncMock(side_effect=RuntimeError("down"))
+        mock_chain._providers[0].health_check = AsyncMock(
+            side_effect=RuntimeError("down")
+        )
         mock_chain._providers[1].health_check = AsyncMock(return_value=True)
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         available = await manager.get_available_providers()
-        assert "minimax" not in available
-        assert "llama_server" in available
+        assert "minimax-openai" not in available
+        assert "openai" in available
 
 
 # =============================================================================
@@ -551,7 +772,7 @@ class TestGenerate:
         response = await llm_manager.generate(messages)
         assert isinstance(response, LLMResponse)
         assert response.content == "OK"
-        assert response.provider == "minimax"
+        assert response.provider == "minimax-openai"
 
     @pytest.mark.asyncio
     async def test_passes_task_type(self, llm_manager, mock_chain):
@@ -563,9 +784,9 @@ class TestGenerate:
     @pytest.mark.asyncio
     async def test_passes_model_when_given(self, llm_manager, mock_chain):
         messages = [LLMMessage(role="user", content="hello")]
-        await llm_manager.generate(messages, model="MiniMax-M2.7")
+        await llm_manager.generate(messages, model="test-model")
         call_task = mock_chain.execute.call_args[0][0]
-        assert call_task["model"] == "MiniMax-M2.7"
+        assert call_task["model"] == "test-model"
 
     @pytest.mark.asyncio
     async def test_passes_max_tokens_when_given(self, llm_manager, mock_chain):
@@ -577,7 +798,10 @@ class TestGenerate:
     @pytest.mark.asyncio
     async def test_raises_runtime_error_on_chain_failure(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("all failed"))
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         messages = [LLMMessage(role="user", content="hi")]
         with pytest.raises(RuntimeError, match="No available LLM providers"):
@@ -587,7 +811,7 @@ class TestGenerate:
     async def test_provider_param_is_accepted(self, llm_manager):
         """provider param is accepted for compat but ignored."""
         messages = [LLMMessage(role="user", content="hi")]
-        response = await llm_manager.generate(messages, provider="llama_server")
+        response = await llm_manager.generate(messages, provider="openai")
         assert isinstance(response, LLMResponse)
 
 
@@ -602,12 +826,15 @@ class TestGenerateText:
         result = await llm_manager.generate_text("ping")
         assert result["success"] is True
         assert result["content"] == "OK"
-        assert result["provider"] == "minimax"
+        assert result["provider"] == "minimax-openai"
 
     @pytest.mark.asyncio
     async def test_failure_returns_error_dict(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("boom"))
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         result = await manager.generate_text("ping")
         assert result["success"] is False
@@ -630,7 +857,10 @@ class TestChat:
     @pytest.mark.asyncio
     async def test_failure_returns_error_dict(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("down"))
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         result = await manager.chat([{"role": "user", "content": "hi"}])
         assert result["success"] is False
@@ -653,7 +883,10 @@ class TestStreamGenerate:
     @pytest.mark.asyncio
     async def test_raises_when_chain_fails(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("down"))
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         messages = [LLMMessage(role="user", content="hi")]
         with pytest.raises(RuntimeError, match="No available LLM providers"):
@@ -670,25 +903,33 @@ class TestTestAllProviders:
     @pytest.mark.asyncio
     async def test_reports_success_per_provider(self, llm_manager, mock_chain):
         results = await llm_manager.test_all_providers()
-        assert "minimax" in results
-        assert results["minimax"]["success"] is True
+        assert "minimax-openai" in results
+        assert results["minimax-openai"]["success"] is True
 
     @pytest.mark.asyncio
     async def test_reports_failure_when_provider_raises(self, mock_chain):
         mock_chain._providers[0].execute = AsyncMock(side_effect=RuntimeError("error"))
         mock_chain._providers[1].execute = AsyncMock(
-            return_value={"content": "ok", "provider": "llama_server", "model": "qwen3.5", "usage": {}}
+            return_value={
+                "content": "ok",
+                "provider": "openai",
+                "model": "test-model",
+                "usage": {},
+            }
         )
-        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
+        with patch(
+            "session_buddy.llm_providers.FallbackChainAdapter.from_settings",
+            return_value=mock_chain,
+        ):
             manager = LLMManager()
         results = await manager.test_all_providers()
-        assert results["minimax"]["success"] is False
-        assert results["llama_server"]["success"] is True
+        assert results["minimax-openai"]["success"] is False
+        assert results["openai"]["success"] is True
 
     @pytest.mark.asyncio
     async def test_response_time_recorded(self, llm_manager, mock_chain):
         results = await llm_manager.test_all_providers()
-        assert "response_time_ms" in results["minimax"]
+        assert "response_time_ms" in results["minimax-openai"]
 
 
 # =============================================================================
@@ -701,7 +942,7 @@ class TestGetProviderInfo:
         info = llm_manager.get_provider_info()
         assert "fallback_chain" in info
         assert "providers" in info
-        assert info["fallback_chain"] == ["minimax", "llama_server"]
+        assert info["fallback_chain"] == ["minimax-openai", "openai"]
 
     def test_provider_info_does_not_expose_api_keys(self, llm_manager):
         info = llm_manager.get_provider_info()
@@ -724,8 +965,13 @@ class TestSyncProviderConfigs:
     async def test_sync_provider_configs_returns_stats(self, llm_manager, mock_chain):
         with patch("session_buddy.llm_providers.Path.home", return_value=Path("/tmp")):
             with patch("session_buddy.llm_providers.Path.mkdir"):
-                with patch("session_buddy.llm_providers._load_json_safely_impl", return_value={}):
-                    with patch("session_buddy.llm_providers._save_json_atomically_impl"):
+                with patch(
+                    "session_buddy.llm_providers._load_json_safely_impl",
+                    return_value={},
+                ):
+                    with patch(
+                        "session_buddy.llm_providers._save_json_atomically_impl"
+                    ):
                         with patch.object(llm_manager, "logger", MagicMock()):
                             result = await llm_manager.sync_provider_configs(
                                 source="claude",
@@ -740,8 +986,13 @@ class TestSyncProviderConfigs:
     async def test_sync_with_skip_servers(self, llm_manager, mock_chain):
         with patch("session_buddy.llm_providers.Path.home", return_value=Path("/tmp")):
             with patch("session_buddy.llm_providers.Path.mkdir"):
-                with patch("session_buddy.llm_providers._load_json_safely_impl", return_value={}):
-                    with patch("session_buddy.llm_providers._save_json_atomically_impl"):
+                with patch(
+                    "session_buddy.llm_providers._load_json_safely_impl",
+                    return_value={},
+                ):
+                    with patch(
+                        "session_buddy.llm_providers._save_json_atomically_impl"
+                    ):
                         with patch.object(llm_manager, "logger", MagicMock()):
                             result = await llm_manager.sync_provider_configs(
                                 source="claude",

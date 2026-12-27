@@ -8,8 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from oneiric.adapters.llm import FallbackChainAdapter, LLMSettings
-from oneiric.adapters.llm.bifrost import get_router
-from oneiric.adapters.llm.llm_interface import LLMProvider
+from oneiric.routing import Surface, load_catalogue
 
 from session_buddy.llm.models import LLMMessage, LLMResponse
 from session_buddy.settings import get_settings
@@ -507,6 +506,55 @@ def validate_llm_api_keys_at_startup() -> dict[str, str]:
     return validated_providers
 
 
+def _catalogue_openai_provider_settings() -> tuple[
+    dict[str, dict[str, Any]], list[str]
+]:
+    """Build LLMSettings provider entries from the Oneiric routing catalogue.
+
+    Only enabled providers that speak ``Surface.OPENAI`` can be served by
+    the OpenAI-compatible fallback chain. Catalogue order wins: providers
+    named in ``fallback_chain`` come first, followed by any remaining
+    enabled OpenAI providers in declaration order.
+    """
+    catalogue = load_catalogue()
+    specs = {spec.name: spec for spec in catalogue.providers}
+    ordered_names = list(dict.fromkeys((*catalogue.fallback_chain, *specs)))
+
+    providers: dict[str, dict[str, Any]] = {}
+    fallback_chain: list[str] = []
+    for name in ordered_names:
+        spec = specs.get(name)
+        if (
+            spec is None
+            or not spec.enabled
+            or spec.wire_format is not Surface.OPENAI
+            or not spec.base_url
+            or spec.base_url.startswith("${")
+        ):
+            continue
+
+        entry: dict[str, Any] = {
+            "name": spec.name,
+            "base_url": spec.base_url,
+            "require_auth": spec.require_auth,
+            "models": dict(spec.models),
+            "task_routing": dict(spec.task_routing),
+            "timeout_seconds": spec.timeout_seconds,
+        }
+        if spec.api_key_env:
+            entry["api_key_env"] = spec.api_key_env
+            entry["api_key"] = "${" + spec.api_key_env + "}"
+        elif spec.api_key.get_secret_value():
+            entry["api_key"] = spec.api_key
+        if spec.reasoning_effort:
+            entry["reasoning_effort"] = dict(spec.reasoning_effort)
+
+        providers[spec.name] = entry
+        fallback_chain.append(spec.name)
+
+    return providers, fallback_chain
+
+
 class LLMManager:
     """Thin wrapper around mcp_common FallbackChainAdapter for session-buddy LLM calls."""
 
@@ -516,55 +564,14 @@ class LLMManager:
         self._chain = self._build_chain()
 
     def _build_chain(self) -> FallbackChainAdapter:
-        # Phase 4 (REQ-BIFROST-009, bifrost plan §5): the OPENAI-
-        # compatible ``minimax`` provider's ``base_url`` comes from the
-        # oneiric ``BifrostLLMRouter`` singleton. When the router is
-        # enabled and routes OPENAI, the provider transparently hits
-        # the local Bifrost gateway (which forwards to the upstream
-        # cloud); when the router returns ``None`` the provider falls
-        # back to the direct cloud URL (``MINIMAX_BASE_URL`` env or
-        # the public ``api.minimax.io`` default). The ``api_key_env``
-        # stays ``MINIMAX_API_KEY`` because Bifrost is a transparent
-        # proxy — clients keep using their existing cloud auth.
-        # ``llama_server`` is local-only (no Bifrost routing) and keeps
-        # its env-var-only ``LLAMA_SERVER_URL`` resolution.
-        bifrost_openai_url = get_router().resolve(LLMProvider.OPENAI)
-        llama_url = os.environ.get("LLAMA_SERVER_URL", "http://localhost:8081")
+        # The provider table, base URLs, model ids and task routing all
+        # come from the Oneiric routing catalogue (the fleet's single
+        # source of truth). Only enabled providers speaking the OpenAI
+        # wire protocol can be used by FallbackChainAdapter.
+        providers, fallback_chain = _catalogue_openai_provider_settings()
         settings = LLMSettings(
-            providers={
-                "minimax": {
-                    "name": "minimax",
-                    "base_url": (
-                        bifrost_openai_url
-                        or os.environ.get(
-                            "MINIMAX_BASE_URL", "https://api.minimax.io/v1"
-                        )
-                    ),
-                    "api_key_env": "MINIMAX_API_KEY",
-                    "api_key": "${MINIMAX_API_KEY}",
-                    "require_auth": True,
-                    "task_routing": {
-                        "chat": "MiniMax-M2.7",
-                        "code_generation": "MiniMax-M2.7",
-                        "analysis": "MiniMax-M2.7",
-                        "summarization": "MiniMax-M2.7",
-                    },
-                    "timeout_seconds": 60,
-                },
-                "llama_server": {
-                    "name": "llama_server",
-                    "base_url": llama_url,
-                    "require_auth": False,
-                    "task_routing": {
-                        "chat": "qwen3.5",
-                        "code_generation": "qwen3.5",
-                        "analysis": "qwen3.5",
-                        "summarization": "qwen3.5",
-                    },
-                    "timeout_seconds": 120,
-                },
-            },
-            fallback_chain=["minimax", "llama_server"],
+            providers=providers,
+            fallback_chain=fallback_chain,
         )
         try:
             return FallbackChainAdapter.from_settings(settings)
