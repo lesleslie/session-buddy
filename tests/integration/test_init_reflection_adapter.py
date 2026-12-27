@@ -1,11 +1,16 @@
 """Integration test for the canonical DI registration path.
 
-This test exercises ``adapters/lifecycle.init_reflection_adapter()`` —
+This test exercises ``stores/lifecycle.init_reflection_adapter()`` —
 the function that production code uses to register the reflection
-adapter with the Oneiric DI container. None of the unit tests exercise
-this path: they all create adapters via fixtures (``adapter``,
+store with the Oneiric DI container. None of the unit tests exercise
+this path: they all create stores via fixtures (``adapter``,
 ``adapter_with_data``, ``in_memory_adapter``) that bypass the
 registration entirely.
+
+Naming note (Plan 6 §5.4): this module is named after the lifecycle
+function ``init_reflection_adapter``, which Phase 5.2 left unchanged;
+the renamed store modules are covered by
+``tests/unit/test_reflection.py`` and ``tests/unit/test_reflection_oneiric.py``.
 
 Bug 1 of the v1 audit was a typo in a string DI key that the unit
 tests couldn't have caught because they bypass registration. This
@@ -20,7 +25,6 @@ test would catch any regression where:
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
 import pytest
@@ -55,8 +59,6 @@ async def test_init_reflection_adapter_registers_under_class_key(
     existing tests — they bypass the registration entirely. This
     test is the canonical guard against that class of regression.
     """
-    import os
-
     # The lifecycle helper resolves settings from the claude data dir
     # by default. Override to use a tmp_path so the test is isolated
     # and does not touch production state.
@@ -88,7 +90,7 @@ async def test_init_reflection_adapter_registers_under_class_key(
 @pytest.mark.asyncio
 async def test_init_reflection_adapter_is_idempotent(clean_di, tmp_path: Path) -> None:
     """Calling ``init_reflection_adapter`` twice should not register
-    duplicate instances. The implementation at ``adapters/lifecycle.py``
+    duplicate instances. The implementation at ``stores/lifecycle.py``
     has a guard (``if isinstance(existing, ReflectionDatabaseAdapter):
     return``) that skips re-registration; this test verifies the
     guard works.
@@ -103,7 +105,7 @@ async def test_init_reflection_adapter_is_idempotent(clean_di, tmp_path: Path) -
     assert first is second, (
         "init_reflection_adapter registered different instances on "
         "two consecutive calls — the idempotency guard at "
-        "adapters/lifecycle.py is broken."
+        "stores/lifecycle.py is broken."
     )
 
 

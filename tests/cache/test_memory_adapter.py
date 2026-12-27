@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests for the query_cache substrate-adoption cleanup (Phase B, Task 1).
 
 After the substrate-adoption cleanup the file ships two module-level
@@ -10,6 +9,10 @@ wrapper was deleted. The shim restoration adds a thin
 
 REQ traceability: REQ-OSUB-B-001 (delete wrapper), REQ-OSUB-B-002
 (re-export adapter), REQ-OSUB-B-003 (TrackedCacheAdapter shim).
+
+Naming note (Plan 6 §5.4): the filename follows the re-exported
+``MemoryCacheAdapter``, a registered Oneiric adapter, so it keeps the
+word. ``query_cache.py`` was not renamed in Phase 5.
 """
 
 from __future__ import annotations
