@@ -11,7 +11,7 @@ existing direct-cloud URL.
 These tests are the **structural** layer of the proof — they
 pin the contract that ``LLMManager._build_chain`` consults the
 oneiric router and that the OPENAI-provider ``base_url`` is
-correctly threaded into the ``FallbackChain`` settings.
+correctly threaded into the ``FallbackChainAdapter`` settings.
 
 The runtime behavior is mirrored by
 ``tests/unit/test_worker_backends.py::test_llm_backend_calls_bifrost``
@@ -82,7 +82,7 @@ def test_manager_uses_router(
     function symbol is what the plan tracks).
 
     Captures the ``LLMSettings`` instance handed to
-    ``FallbackChain.from_settings`` and asserts the
+    ``FallbackChainAdapter.from_settings`` and asserts the
     ``minimax`` provider's ``base_url`` matches the router's
     resolved URL.
     """
@@ -99,11 +99,11 @@ def test_manager_uses_router(
 
     def fake_from_settings(settings: LLMSettings) -> object:
         captured["settings"] = settings
-        return object()  # FallbackChain stand-in (not used in this test)
+        return object()  # FallbackChainAdapter stand-in (not used in this test)
 
     with (
         patch("session_buddy.llm_providers.get_router", lambda: _FakeRouter(openai="http://bifrost:8471")),
-        patch("session_buddy.llm_providers.FallbackChain.from_settings", fake_from_settings),
+        patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", fake_from_settings),
     ):
         LLMManager()
 
@@ -127,7 +127,7 @@ def test_manager_falls_back_to_direct_cloud_when_router_disabled(
 
     This pins the no-bifrost regression path: an operator who
     has not enabled the router must still get a working
-    LLM call surface (the FallbackChain posts to
+    LLM call surface (the FallbackChainAdapter posts to
     ``https://api.minimax.io/v1`` directly).
     """
     from oneiric.adapters.llm import LLMSettings
@@ -144,7 +144,7 @@ def test_manager_falls_back_to_direct_cloud_when_router_disabled(
 
     with (
         patch("session_buddy.llm_providers.get_router", lambda: _FakeRouter(openai=None)),
-        patch("session_buddy.llm_providers.FallbackChain.from_settings", fake_from_settings),
+        patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", fake_from_settings),
     ):
         LLMManager()
 
@@ -183,7 +183,7 @@ def test_manager_minimax_base_url_override_takes_precedence_over_router(
 
     with (
         patch("session_buddy.llm_providers.get_router", lambda: _FakeRouter(openai="http://bifrost:8471")),
-        patch("session_buddy.llm_providers.FallbackChain.from_settings", fake_from_settings),
+        patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", fake_from_settings),
     ):
         LLMManager()
 
@@ -223,7 +223,7 @@ def test_manager_routes_only_openai_through_router(
 
     with (
         patch("session_buddy.llm_providers.get_router", lambda: _FakeRouter(openai="http://bifrost:8471")),
-        patch("session_buddy.llm_providers.FallbackChain.from_settings", fake_from_settings),
+        patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", fake_from_settings),
     ):
         LLMManager()
 

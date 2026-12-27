@@ -228,9 +228,9 @@ def test_try004_async_factory_for_sync_get_raises_type_error() -> None:
 def test_try203_streaming_fallback_returns_directly() -> None:
     """The fallback streaming generator yields directly without try/except RuntimeError."""
     import asyncio
-    from session_buddy.llm_providers import FallbackChain  # noqa: WPS433
+    from session_buddy.llm_providers import FallbackChainAdapter  # noqa: WPS433
 
-    chain = FallbackChain(providers=[])
+    chain = FallbackChainAdapter(providers=[])
 
     async def _collect() -> list[str]:
         out: list[str] = []

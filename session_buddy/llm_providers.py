@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from oneiric.adapters.llm import FallbackChain, LLMSettings
+from oneiric.adapters.llm import FallbackChainAdapter, LLMSettings
 from oneiric.adapters.llm.bifrost import get_router
 from oneiric.adapters.llm.llm_interface import LLMProvider
 
@@ -508,14 +508,14 @@ def validate_llm_api_keys_at_startup() -> dict[str, str]:
 
 
 class LLMManager:
-    """Thin wrapper around mcp_common FallbackChain for session-buddy LLM calls."""
+    """Thin wrapper around mcp_common FallbackChainAdapter for session-buddy LLM calls."""
 
     def __init__(self, config_path: str | Path | None = None) -> None:
         self.logger = logging.getLogger(__name__)
         self.config_path = Path(config_path) if config_path else None
         self._chain = self._build_chain()
 
-    def _build_chain(self) -> FallbackChain:
+    def _build_chain(self) -> FallbackChainAdapter:
         # Phase 4 (REQ-BIFROST-009, bifrost plan §5): the OPENAI-
         # compatible ``minimax`` provider's ``base_url`` comes from the
         # oneiric ``BifrostLLMRouter`` singleton. When the router is
@@ -567,13 +567,13 @@ class LLMManager:
             fallback_chain=["minimax", "llama_server"],
         )
         try:
-            return FallbackChain.from_settings(settings)
+            return FallbackChainAdapter.from_settings(settings)
         except (ImportError, TypeError) as exc:
             # ``openai`` (or one of its provider dependencies) is not
             # available in this environment — either the optional
             # package is missing or the in-process stub registered by
             # ``session_buddy.llm.providers.openai_provider`` replaced
-            # it. ``OpenAICompatibleProvider.__init__`` raises
+            # it. ``OpenAICompatibleAdapter.__init__`` raises
             # ``TypeError`` (NoneType is not callable) in the stub
             # case. Build an empty chain so the manager remains
             # instantiable for DI registration and singleton access;
@@ -584,7 +584,7 @@ class LLMManager:
                 "LLM provider chain unavailable (%s); returning empty chain",
                 exc,
             )
-            return FallbackChain([])
+            return FallbackChainAdapter([])
 
     @property
     def _provider_list(self):
@@ -609,11 +609,11 @@ class LLMManager:
     async def generate(
         self,
         messages: list[LLMMessage],
-        provider: str | None = None,  # ignored — FallbackChain controls order
+        provider: str | None = None,  # ignored — FallbackChainAdapter controls order
         model: str | None = None,
         temperature: float = 0.7,
         max_tokens: int | None = None,
-        use_fallback: bool = True,  # ignored — FallbackChain always falls back
+        use_fallback: bool = True,  # ignored — FallbackChainAdapter always falls back
         task_type: str = "chat",
         **kwargs: Any,
     ) -> LLMResponse:
@@ -656,7 +656,7 @@ class LLMManager:
         unwraps the ``LLMResponse.content`` for convenience. The ``provider``
         argument is accepted for backward compatibility with the legacy
         ``call_llm`` callers — the actual routing is controlled by
-        ``FallbackChain`` inside :meth:`generate`, so the value is intentionally
+        ``FallbackChainAdapter`` inside :meth:`generate`, so the value is intentionally
         ignored here.
         """
         llm_messages = [
@@ -751,7 +751,7 @@ class LLMManager:
         task_type: str = "chat",
         **kwargs: Any,
     ) -> AsyncGenerator[str]:
-        """Yield non-streaming result as a single chunk (FallbackChain has no streaming)."""
+        """Yield non-streaming result as a single chunk (FallbackChainAdapter has no streaming)."""
         response = await self.generate(
             messages,
             model=model,

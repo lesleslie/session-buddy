@@ -1,4 +1,4 @@
-"""Comprehensive tests for LLMProviderManager with FallbackChain-based implementation."""
+"""Comprehensive tests for LLMProviderManager with FallbackChainAdapter-based implementation."""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def mock_chain():
 
 @pytest.fixture
 def llm_manager(mock_chain):
-    with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+    with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
         return LLMManager()
 
 
@@ -492,7 +492,7 @@ class TestValidateLlmApiKeysAtStartup:
 
 class TestLLMManagerInitialization:
     def test_builds_chain_on_init(self, mock_chain):
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain) as mock_fs:
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain) as mock_fs:
             manager = LLMManager()
             mock_fs.assert_called_once()
             assert manager._chain is mock_chain
@@ -508,7 +508,7 @@ class TestLLMManagerInitialization:
         assert llm_manager._is_valid_provider("unknown") is False
 
     def test_config_path_normalized(self, mock_chain):
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager("/some/path")
             assert manager.config_path == Path("/some/path")
 
@@ -523,7 +523,7 @@ class TestGetAvailableProviders:
     async def test_returns_healthy_providers(self, mock_chain):
         mock_chain._providers[0].health_check = AsyncMock(return_value=True)
         mock_chain._providers[1].health_check = AsyncMock(return_value=False)
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         available = await manager.get_available_providers()
         assert available == ["minimax"]
@@ -532,7 +532,7 @@ class TestGetAvailableProviders:
     async def test_excludes_providers_that_raise(self, mock_chain):
         mock_chain._providers[0].health_check = AsyncMock(side_effect=RuntimeError("down"))
         mock_chain._providers[1].health_check = AsyncMock(return_value=True)
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         available = await manager.get_available_providers()
         assert "minimax" not in available
@@ -577,7 +577,7 @@ class TestGenerate:
     @pytest.mark.asyncio
     async def test_raises_runtime_error_on_chain_failure(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("all failed"))
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         messages = [LLMMessage(role="user", content="hi")]
         with pytest.raises(RuntimeError, match="No available LLM providers"):
@@ -607,7 +607,7 @@ class TestGenerateText:
     @pytest.mark.asyncio
     async def test_failure_returns_error_dict(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("boom"))
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         result = await manager.generate_text("ping")
         assert result["success"] is False
@@ -630,7 +630,7 @@ class TestChat:
     @pytest.mark.asyncio
     async def test_failure_returns_error_dict(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("down"))
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         result = await manager.chat([{"role": "user", "content": "hi"}])
         assert result["success"] is False
@@ -653,7 +653,7 @@ class TestStreamGenerate:
     @pytest.mark.asyncio
     async def test_raises_when_chain_fails(self, mock_chain):
         mock_chain.execute = AsyncMock(side_effect=RuntimeError("down"))
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         messages = [LLMMessage(role="user", content="hi")]
         with pytest.raises(RuntimeError, match="No available LLM providers"):
@@ -679,7 +679,7 @@ class TestTestAllProviders:
         mock_chain._providers[1].execute = AsyncMock(
             return_value={"content": "ok", "provider": "llama_server", "model": "qwen3.5", "usage": {}}
         )
-        with patch("session_buddy.llm_providers.FallbackChain.from_settings", return_value=mock_chain):
+        with patch("session_buddy.llm_providers.FallbackChainAdapter.from_settings", return_value=mock_chain):
             manager = LLMManager()
         results = await manager.test_all_providers()
         assert results["minimax"]["success"] is False
