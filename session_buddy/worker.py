@@ -168,7 +168,7 @@ class LLMBackend:
     def __init__(
         self,
         *,
-        model: str = "minimax/MiniMax-M3",
+        model: str = "minimax/DeepSeek-Flash",
         timeout: float = 30.0,
         system: str | None = None,
     ) -> None:

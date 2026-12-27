@@ -40,11 +40,11 @@ async def test_llm_pool_e2e():
     pool_id = "smoke-llm"
     try:
         create = await pool_create(
-            pool_id=pool_id, backend="llm", model="minimax/MiniMax-M3"
+            pool_id=pool_id, backend="llm", model="minimax/DeepSeek-Flash"
         )
         assert create["success"], create
         assert create["metadata"]["backend"] == "llm"
-        assert create["metadata"]["model"] == "minimax/MiniMax-M3"
+        assert create["metadata"]["model"] == "minimax/DeepSeek-Flash"
 
         result = await pool_execute(pool_id=pool_id, prompt="Reply with exactly: PONG")
         assert result["success"], result

@@ -318,7 +318,7 @@ class WorkerPool:
         ``"placeholder"`` is the default and returns a no-op backend that
         mirrors the legacy "Processed task: X" envelope byte-for-byte.
         ``"llm"`` returns an :class:`LLMBackend` configured with
-        ``self.model`` (or the default ``minimax/MiniMax-M3``).
+        ``self.model`` (or the default ``minimax/DeepSeek-Flash``).
         Unknown names fall back to the placeholder so a misconfigured
         pool never crashes worker startup.
         """

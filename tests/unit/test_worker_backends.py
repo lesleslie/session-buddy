@@ -83,12 +83,12 @@ async def test_llm_backend_calls_bifrost(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", fake_post_bifrost_chat)
 
-    backend = LLMBackend(model="minimax/MiniMax-M3")
+    backend = LLMBackend(model="minimax/DeepSeek-Flash")
     task = Task(task_id="t1", prompt="real prompt", context={})
     result = await backend.execute("w0", "p1", task)
     assert result["response"] == "real response"
     assert result["usage"]["total_tokens"] == 42
-    assert captured["model"] == "minimax/MiniMax-M3"
+    assert captured["model"] == "minimax/DeepSeek-Flash"
     assert captured["base_url"] == "http://bifrost:8471"
     reset_router_for_tests()
 
@@ -109,7 +109,7 @@ async def test_llm_backend_surfaces_errors_as_envelope(
     monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", broken_post_bifrost_chat)
 
-    backend = LLMBackend(model="minimax/MiniMax-M3")
+    backend = LLMBackend(model="minimax/DeepSeek-Flash")
     task = Task(task_id="t1", prompt="hi", context={})
     result = await backend.execute("w0", "p1", task)
     assert result["response"] is None
@@ -145,7 +145,7 @@ async def test_llm_backend_error_envelope_redacts_url(
     monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter())
     monkeypatch.setattr(worker_mod, "_post_bifrost_chat", broken_post_bifrost_chat)
 
-    backend = LLMBackend(model="minimax/MiniMax-M3")
+    backend = LLMBackend(model="minimax/DeepSeek-Flash")
     task = Task(task_id="t1", prompt="hi", context={})
     result = await backend.execute("w0", "p1", task)
     assert "internal-bifrost:8471" not in result["error"], (
@@ -226,7 +226,7 @@ async def test_llm_backend_raises_when_router_disabled(
     # Router disabled — resolve(OPENAI) returns None.
     monkeypatch.setattr(worker_mod, "get_router", lambda: _FakeRouter(openai=None))
 
-    backend = LLMBackend(model="minimax/MiniMax-M3")
+    backend = LLMBackend(model="minimax/DeepSeek-Flash")
     task = Task(task_id="t1", prompt="hi", context={})
     result = await backend.execute("w0", "p1", task)
     assert result["response"] is None

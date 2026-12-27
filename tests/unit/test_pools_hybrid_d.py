@@ -35,13 +35,13 @@ async def test_pool_backend_and_model_metadata():
     pool = sp.WorkerPool(
         pool_id="t3",
         backend="llm",
-        model="minimax/MiniMax-M3",
+        model="minimax/DeepSeek-Flash",
         reflect_tasks=True,
     )
     assert pool.backend_name == "llm"
-    assert pool.model == "minimax/MiniMax-M3"
+    assert pool.model == "minimax/DeepSeek-Flash"
     assert pool.pool_metadata["backend"] == "llm"
-    assert pool.pool_metadata["model"] == "minimax/MiniMax-M3"
+    assert pool.pool_metadata["model"] == "minimax/DeepSeek-Flash"
 
 
 async def test_pool_init_emits_channel_session_start():

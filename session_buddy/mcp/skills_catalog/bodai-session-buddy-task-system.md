@@ -145,7 +145,7 @@ DO NOT use this skill for:
 - Pure exploratory questions with no task to track ("how does X work?")
 - Ephemeral session-local notes (use `/tmp/todos-<sid>.md`)
 - Git-branch-only operations (use `auto-coordinate`)
-- Claude Code's built-in `TaskCreate`/`TodoWrite` (these tools are blocked by Anthropic's `tengu_vellum_ash` server-side gate against MiniMax-M3 / Opus / Sonnet / Fable in this session — use this skill instead)
+- Claude Code's built-in `TaskCreate`/`TodoWrite` (these tools are blocked by Anthropic's `tengu_vellum_ash` server-side gate against DeepSeek-Flash / Opus / Sonnet / Fable in this session — use this skill instead)
 
 ## Schema reference
 

@@ -569,7 +569,7 @@ Session-Buddy uses MiniMax as the primary cloud LLM provider:
 
 `http://localhost:11434`)
 
-- **Default model (ecosystem-wide)**: `MiniMax-M3` (general), `MiniMax-M3-highspeed` (quick/background tasks).
+- **Default model (ecosystem-wide)**: `DeepSeek-Flash` (general and quick/background tasks).
 - **Local override (this repo)**: `MiniMax-M2.7` — `minimax_default_model` in `settings/session-buddy.yaml` pins the older model for backward compatibility. Align with the ecosystem default by changing that key.
 - **Provider chain**: `minimax -> ollama`
 
@@ -577,7 +577,7 @@ Session-Buddy uses MiniMax as the primary cloud LLM provider:
 
 - `minimax_api_key` / `MINIMAX_API_KEY` — MiniMax API key
 - `minimax_base_url` — API endpoint (default: `https://api.minimax.io/v1`)
-- `minimax_default_model` — Default model. Ecosystem default `MiniMax-M3`; this repo's `settings/session-buddy.yaml` overrides to `MiniMax-M2.7`.
+- `minimax_default_model` — Default model. Ecosystem default `DeepSeek-Flash`; this repo's `settings/session-buddy.yaml` overrides to `MiniMax-M2.7`.
 - `zai_api_key` / `ZAI_API_KEY` — optional ZAI compatibility key
 - `zai_base_url` — optional compatibility endpoint (default: `https://api.z.ai/api/coding/paas/v4`)
 - `zai_default_model` — optional compatibility model (default: `glm-4.7`)
