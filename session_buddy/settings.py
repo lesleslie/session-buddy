@@ -20,6 +20,7 @@ import typing as t
 from pathlib import Path
 
 from oneiric.core.config import OneiricMCPConfig, OneiricSettings
+from oneiric.routing import load_catalogue, resolve_task_model
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
@@ -103,6 +104,20 @@ class LLMApiKeysConfig(_BaseConfig):
     zai: str | None = Field(default=None, description="Z.AI API key")
 
 
+def _catalogue_llm_defaults() -> tuple[str, str]:
+    """Return MiniMax's catalogue base URL and default model."""
+    try:
+        catalogue = load_catalogue()
+    except Exception:  # noqa: BLE001 - settings import must not fail on missing catalogue
+        return "", ""
+    provider = next(
+        (p for p in catalogue.providers if p.name == "minimax-openai"), None
+    )
+    base_url = str(provider.base_url) if provider and provider.base_url else ""
+    model = resolve_task_model("CODE_GENERATION", catalogue) or ""
+    return base_url, model
+
+
 class LLMConfig(_BaseConfig):
     """LLM provider configuration (consolidated). Absorbs the legacy
     ``LLMProvidersConfig`` and the flat ``minimax_*`` / ``zai_*`` /
@@ -126,27 +141,27 @@ class LLMConfig(_BaseConfig):
     # ``crackerjack/crackerjack/adapters/ai/unified.py``). Same dead-on-arrival
     # pattern as Crackerjack's removed ``ai.llama_server_url``. Removed.
     llama_server_default_model: str = Field(
-        default="qwen3.5",
+        default_factory=lambda: os.environ.get("LLAMA_SERVER_MODEL", ""),
         description="Default llama-server model",
     )
     llama_server_model: str = Field(
-        default="qwen3.5",
+        default_factory=lambda: os.environ.get("LLAMA_SERVER_MODEL", ""),
         description="Default llama.cpp model (flat duplicate; canonical is llama_server_default_model)",
     )
     minimax_base_url: str = Field(
-        default="https://api.minimax.io/v1",
+        default_factory=lambda: _catalogue_llm_defaults()[0],
         description="MiniMax API base URL",
     )
     minimax_default_model: str = Field(
-        default="MiniMax-M2.7",
+        default_factory=lambda: _catalogue_llm_defaults()[1],
         description="Default MiniMax model",
     )
     zai_base_url: str = Field(
-        default="https://api.z.ai/api/coding/paas/v4",
+        default_factory=lambda: os.environ.get("ZAI_BASE_URL", ""),
         description="Z.AI base URL",
     )
     zai_default_model: str = Field(
-        default="glm-4.7",
+        default_factory=lambda: os.environ.get("ZAI_DEFAULT_MODEL", ""),
         description="Default Z.AI model",
     )
 

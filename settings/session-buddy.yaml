@@ -13,13 +13,7 @@ llm:
     - "minimax"
     - "llama_server"
 
-  llama_server_default_model: "qwen3.5"
-  llama_server_model: "qwen3.5"  # canonical: llama_server_default_model
 
-  minimax_base_url: "https://api.minimax.io/v1"
-  minimax_default_model: "MiniMax-M2.7"
-  zai_base_url: "https://api.z.ai/api/coding/paas/v4"
-  zai_default_model: "glm-4.7"
 
   api_keys:
     openai: null

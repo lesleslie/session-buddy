@@ -47,6 +47,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from oneiric.observability.embedding_contract import FLEET_EMBEDDING_MODEL
+from oneiric.routing import load_catalogue
+
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
 logger = logging.getLogger(__name__)
@@ -87,14 +90,22 @@ OPENAI_EMBEDDING_DIM = DEFAULT_EMBEDDING_DIM
 # move an operator's endpoint.
 _LLAMA_SERVER_BASE = os.environ.get(
     "MAHAVISHNU__LLAMA_SERVER_URL",
-    os.environ.get("LLAMA_SERVER_URL", "http://localhost:8081/v1"),
+    os.environ.get("LLAMA_SERVER_URL", ""),
 )
+def _catalogue_openai_base() -> str:
+    """Return the routing catalogue's OpenAI base URL."""
+    try:
+        catalogue = load_catalogue()
+    except Exception:  # noqa: BLE001 - keep import healthy if catalogue is unavailable
+        return ""
+    provider = next((p for p in catalogue.providers if p.name == "openai"), None)
+    return str(provider.base_url) if provider and provider.base_url else ""
 
 #: The direct OpenAI endpoint, used when a key is present.
-_OPENAI_BASE = "https://api.openai.com/v1"
+_OPENAI_BASE = _catalogue_openai_base()
 EMBEDDING_PROVIDER = "openai"
 OPENAI_EMBEDDING_MODEL = os.environ.get(
-    "OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"
+    "OPENAI_EMBEDDING_MODEL", FLEET_EMBEDDING_MODEL
 )
 
 #: The ranker's configured space. Today the ranker is the same model as
