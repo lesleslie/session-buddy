@@ -205,22 +205,39 @@ def _register_search_conversations_tool(mcp_server: FastMCP) -> None:
         limit: int = 10,
         min_score: float = 0.7,
         project: str | None = None,
-    ) -> str:
-        """Search conversations by semantic similarity."""
+    ) -> dict[str, Any]:
+        """Search conversations by semantic similarity.
+
+        Returns a structured payload: ``conversations`` carries each match's
+        ``id``, ``score``, ``project``, ``timestamp``, ``content`` and
+        ``preview``; ``markdown`` preserves the human-readable rendering.
+        """
         logger = _get_logger()
+
+        def _failure(message: str, *, error: str | None = None) -> dict[str, Any]:
+            payload: dict[str, Any] = {
+                "query": query,
+                "count": 0,
+                "conversations": [],
+                "markdown": message,
+                "message": message,
+            }
+            if error is not None:
+                payload["error"] = error
+            return payload
 
         try:
             from session_buddy.reflection.database import ReflectionDatabase
 
             # Validate inputs
             if not query.strip():
-                return "❌ Query cannot be empty"
+                return _failure("❌ Query cannot be empty")
 
             if limit < 1 or limit > 100:
-                return "❌ Limit must be between 1 and 100"
+                return _failure("❌ Limit must be between 1 and 100")
 
             if min_score < 0 or min_score > 1:
-                return "❌ Minimum score must be between 0 and 1"
+                return _failure("❌ Minimum score must be between 0 and 1")
 
             # Search conversations
             async with ReflectionDatabase() as db:
@@ -232,13 +249,15 @@ def _register_search_conversations_tool(mcp_server: FastMCP) -> None:
                 )
 
             if not results:
-                return f"""🔍 No conversations found matching: "{query}"
+                return _failure(
+                    f"""🔍 No conversations found matching: "{query}"
 
 💡 Tips:
    - Try a different search query
    - Lower the minimum score (current: {min_score})
    - Remove project filter if set
    - Store more conversations using `/checkpoint`"""
+                )
 
             # Format results
             lines = [
@@ -247,9 +266,11 @@ def _register_search_conversations_tool(mcp_server: FastMCP) -> None:
                 f"Found {len(results)} conversations",
                 "",
             ]
+            conversations: list[dict[str, Any]] = []
 
             for i, result in enumerate(results, 1):
-                score_pct = result.get("score", 0) * 100
+                score = float(result.get("score", 0) or 0)
+                score_pct = score * 100
                 lines.append(f"{i}. Score: {score_pct:.1f}%")
 
                 # `result_project` (not `project`) so the function parameter
@@ -257,16 +278,46 @@ def _register_search_conversations_tool(mcp_server: FastMCP) -> None:
                 if result_project := result.get("project"):
                     lines.append(f"   📁 Project: {result_project}")
 
-                if result_timestamp := result.get("timestamp"):
-                    lines.append(f"   🕐 {result_timestamp}")
+                timestamp = result.get("timestamp") or result.get("created_at")
+                if timestamp:
+                    lines.append(f"   🕐 {timestamp}")
 
                 # Truncate content for display
-                content = result.get("content", "")
+                content = str(result.get("content", ""))
                 preview = content[:200] + "..." if len(content) > 200 else content
                 lines.extend((f"   📝 {preview}", ""))
+                conversation_id = (
+                    result.get("id")
+                    or result.get("conversation_id")
+                    or result.get("session_id")
+                )
+                conversations.append(
+                    {
+                        "id": conversation_id,
+                        "conversation_id": conversation_id,
+                        "score": score,
+                        "project": result.get("project"),
+                        "timestamp": str(timestamp) if timestamp else None,
+                        "content": content,
+                        "preview": preview,
+                    }
+                )
 
-            return "\n".join(lines)
+            return {
+                "query": query,
+                "count": len(conversations),
+                "conversations": conversations,
+                "markdown": "\n".join(lines),
+            }
 
         except Exception as e:
             logger.exception("Failed to search conversations")
-            return f"❌ Search failed: {e}"
+            message = f"❌ Search failed: {e}"
+            return {
+                "query": query,
+                "count": 0,
+                "conversations": [],
+                "markdown": message,
+                "message": message,
+                "error": str(e),
+            }

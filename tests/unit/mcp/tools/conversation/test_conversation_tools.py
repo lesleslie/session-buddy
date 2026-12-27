@@ -558,8 +558,9 @@ class TestSearchConversations:
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
         out = await mcp.tools["session_buddy_search_conversations"](query="")
-        assert "❌" in out
-        assert "empty" in out.lower()
+        assert "❌" in out["message"]
+        assert "empty" in out["message"].lower()
+        assert out["conversations"] == []
         db.search_conversations.assert_not_awaited()
 
     async def test_whitespace_query(
@@ -567,7 +568,7 @@ class TestSearchConversations:
     ) -> None:
         db = _patch_reflection_db(monkeypatch, search_conversations=[])
         out = await mcp.tools["session_buddy_search_conversations"](query="   ")
-        assert "❌" in out
+        assert "❌" in out["message"]
         db.search_conversations.assert_not_awaited()
 
     async def test_limit_too_low(
@@ -577,8 +578,8 @@ class TestSearchConversations:
         out = await mcp.tools["session_buddy_search_conversations"](
             query="hello", limit=0
         )
-        assert "❌" in out
-        assert "1 and 100" in out
+        assert "❌" in out["message"]
+        assert "1 and 100" in out["message"]
         db.search_conversations.assert_not_awaited()
 
     async def test_limit_too_high(
@@ -588,7 +589,7 @@ class TestSearchConversations:
         out = await mcp.tools["session_buddy_search_conversations"](
             query="hello", limit=101
         )
-        assert "❌" in out
+        assert "❌" in out["message"]
         db.search_conversations.assert_not_awaited()
 
     async def test_min_score_below_zero(
@@ -598,8 +599,8 @@ class TestSearchConversations:
         out = await mcp.tools["session_buddy_search_conversations"](
             query="hi", min_score=-0.1
         )
-        assert "❌" in out
-        assert "0 and 1" in out
+        assert "❌" in out["message"]
+        assert "0 and 1" in out["message"]
         db.search_conversations.assert_not_awaited()
 
     async def test_min_score_above_one(
@@ -609,7 +610,7 @@ class TestSearchConversations:
         out = await mcp.tools["session_buddy_search_conversations"](
             query="hi", min_score=1.5
         )
-        assert "❌" in out
+        assert "❌" in out["message"]
         db.search_conversations.assert_not_awaited()
 
     async def test_no_results_returns_hint(
@@ -617,9 +618,11 @@ class TestSearchConversations:
     ) -> None:
         _patch_reflection_db(monkeypatch, search_conversations=[])
         out = await mcp.tools["session_buddy_search_conversations"](query="missing")
-        assert "No conversations found" in out
-        assert "missing" in out
-        assert "checkpoint" in out  # tip line
+        assert "No conversations found" in out["markdown"]
+        assert "missing" in out["markdown"]
+        assert "checkpoint" in out["markdown"]  # tip line
+        assert out["count"] == 0
+        assert out["conversations"] == []
 
     async def test_results_with_project_and_timestamp(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
@@ -628,6 +631,7 @@ class TestSearchConversations:
             monkeypatch,
             search_conversations=[
                 {
+                    "id": "conv-1",
                     "score": 0.92,
                     "project": "alpha",
                     "timestamp": "2026-09-04T00:00:00Z",
@@ -638,12 +642,25 @@ class TestSearchConversations:
         out = await mcp.tools["session_buddy_search_conversations"](
             query="foo", limit=5, min_score=0.7, project="alpha"
         )
-        assert "🔍" in out
-        assert "Found 1 conversations" in out
-        assert "92.0%" in out
-        assert "alpha" in out
-        assert "2026-09-04" in out
-        assert "matched content body" in out
+        markdown = out["markdown"]
+        assert "🔍" in markdown
+        assert "Found 1 conversations" in markdown
+        assert "92.0%" in markdown
+        assert "alpha" in markdown
+        assert "2026-09-04" in markdown
+        assert "matched content body" in markdown
+        assert out["count"] == 1
+        assert out["conversations"] == [
+            {
+                "id": "conv-1",
+                "conversation_id": "conv-1",
+                "score": 0.92,
+                "project": "alpha",
+                "timestamp": "2026-09-04T00:00:00Z",
+                "content": "matched content body",
+                "preview": "matched content body",
+            }
+        ]
         kwargs = db.search_conversations.await_args.kwargs
         assert kwargs["query"] == "foo"
         assert kwargs["limit"] == 5
@@ -655,15 +672,28 @@ class TestSearchConversations:
     ) -> None:
         _patch_reflection_db(
             monkeypatch,
-            search_conversations=[{"score": 0.5, "content": "bare"}],
+            search_conversations=[{"id": "conv-2", "score": 0.5, "content": "bare"}],
         )
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
-        assert "Found 1" in out
+        markdown = out["markdown"]
+        assert "Found 1" in markdown
         # No project line, no timestamp line for missing fields
-        assert "📁 Project:" not in out
+        assert "📁 Project:" not in markdown
         # Score 0.5 => "50.0%"; ensure that field renders, then check no
         # project/timestamp lines appear after the content.
-        assert "📁 Project" not in out
+        assert "📁 Project" not in markdown
+        assert out["conversations"][0]["project"] is None
+        assert out["conversations"][0]["timestamp"] is None
+
+    async def test_results_fall_back_to_conversation_id_keys(
+        self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _patch_reflection_db(
+            monkeypatch,
+            search_conversations=[{"conversation_id": "conv-3", "score": 0.9}],
+        )
+        out = await mcp.tools["session_buddy_search_conversations"](query="foo")
+        assert out["conversations"][0]["id"] == "conv-3"
 
     async def test_long_content_is_truncated(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
@@ -671,32 +701,38 @@ class TestSearchConversations:
         long = "x" * 500
         _patch_reflection_db(
             monkeypatch,
-            search_conversations=[{"score": 0.8, "content": long}],
+            search_conversations=[{"id": "conv-long", "score": 0.8, "content": long}],
         )
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
+        markdown = out["markdown"]
         # Truncation marker
-        assert "..." in out
-        # Full long string must not appear contiguously
-        assert long not in out
+        assert "..." in markdown
+        # Full long string must not appear contiguously in markdown
+        assert long not in markdown
+        assert out["conversations"][0]["content"] == long
+        assert out["conversations"][0]["preview"] == long[:200] + "..."
 
     async def test_short_content_not_truncated(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _patch_reflection_db(
             monkeypatch,
-            search_conversations=[{"score": 0.8, "content": "hi"}],
+            search_conversations=[{"id": "conv-short", "score": 0.8, "content": "hi"}],
         )
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
-        assert "hi" in out
-        assert "..." not in out
+        assert "hi" in out["markdown"]
+        assert "..." not in out["markdown"]
+        assert out["conversations"][0]["preview"] == "hi"
 
     async def test_database_exception_returns_failure(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _patch_reflection_db_raises(monkeypatch, RuntimeError("search down"))
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
-        assert "❌" in out
-        assert "search down" in out
+        assert "❌" in out["message"]
+        assert "search down" in out["message"]
+        assert out["error"] == "search down"
+        assert out["conversations"] == []
 
     async def test_multiple_results_numbered(
         self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
@@ -704,13 +740,14 @@ class TestSearchConversations:
         _patch_reflection_db(
             monkeypatch,
             search_conversations=[
-                {"score": 0.9, "content": "first"},
-                {"score": 0.8, "content": "second"},
-                {"score": 0.7, "content": "third"},
+                {"id": "c1", "score": 0.9, "content": "first"},
+                {"id": "c2", "score": 0.8, "content": "second"},
+                {"id": "c3", "score": 0.7, "content": "third"},
             ],
         )
         out = await mcp.tools["session_buddy_search_conversations"](query="foo")
-        assert "Found 3 conversations" in out
-        assert "1. Score:" in out
-        assert "2. Score:" in out
-        assert "3. Score:" in out
+        assert "Found 3 conversations" in out["markdown"]
+        assert "1. Score:" in out["markdown"]
+        assert "2. Score:" in out["markdown"]
+        assert "3. Score:" in out["markdown"]
+        assert [row["id"] for row in out["conversations"]] == ["c1", "c2", "c3"]
