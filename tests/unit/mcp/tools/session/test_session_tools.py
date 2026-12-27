@@ -1055,6 +1055,36 @@ class TestEndImpl:
         assert "oops" in out
 
     @pytest.mark.asyncio
+    async def test_already_ended_is_idempotent(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: list[str | None] = []
+
+        async def fake_end(
+            self: Any,
+            working_directory: str | None = None,
+            *,
+            session_id: str | None = None,
+        ) -> dict[str, Any]:
+            seen.append(session_id)
+            return {"success": True, "already_ended": True}
+
+        monkeypatch.setattr(
+            "session_buddy.core.SessionLifecycleManager.end_session",
+            fake_end,
+        )
+        queued: list[bool] = []
+        monkeypatch.setattr(
+            mod, "_queue_akosha_sync_background", lambda: queued.append(True)
+        )
+
+        out = await mod._end_impl(working_directory="/wd", session_id="conv-1")
+        assert seen == ["conv-1"]
+        assert "already ended" in out.lower()
+        assert "Session ended successfully" not in out
+        assert queued == []
+
+    @pytest.mark.asyncio
     async def test_exception_returns_user_visible_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

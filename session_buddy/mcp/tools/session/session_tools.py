@@ -772,7 +772,10 @@ def _format_session_summary(summary: dict[str, Any]) -> str:
 # ============================================================================
 
 
-async def _start_impl(working_directory: str | None = None) -> tuple[str, str | None]:
+async def _start_impl(
+    working_directory: str | None = None,
+    session_id: str | None = None,
+) -> tuple[str, str | None]:
     """Initialize session with comprehensive setup. Target complexity: ≤8.
 
     Returns ``(prose, conversation_id)`` where:
@@ -798,7 +801,13 @@ async def _start_impl(working_directory: str | None = None) -> tuple[str, str | 
     conversation_id: str | None = None
 
     try:
-        result = await _get_session_manager().initialize_session(working_directory)
+        manager = _get_session_manager()
+        if session_id is None:
+            result = await manager.initialize_session(working_directory)
+        else:
+            result = await manager.initialize_session(
+                working_directory, session_id=session_id
+            )
         # ``conversation_id`` is always present in the success path
         # (a freshly minted UUIDv7 hex id or ``None`` if the INSERT into
         # ``session_windows`` failed). On the failure path the key is
@@ -981,7 +990,10 @@ async def _checkpoint_impl(working_directory: str | None = None) -> str:
     return "\n".join(output)
 
 
-async def _end_impl(working_directory: str | None = None) -> str:
+async def _end_impl(
+    working_directory: str | None = None,
+    session_id: str | None = None,
+) -> str:
     """Implementation for end tool."""
     # Auto-detect client working directory if not provided
     if not working_directory:
@@ -993,13 +1005,25 @@ async def _end_impl(working_directory: str | None = None) -> str:
     ]
 
     try:
-        result = await _get_session_manager().end_session(working_directory)
+        manager = _get_session_manager()
+        if session_id is None:
+            result = await manager.end_session(working_directory)
+        else:
+            result = await manager.end_session(
+                working_directory, session_id=session_id
+            )
 
         if result["success"]:
-            output.append(_format_successful_end(result["summary"]))
+            if result.get("already_ended"):
+                output.append(
+                    "✅ Session already ended for this session — skipped duplicate "
+                    "checkpoint and handoff."
+                )
+            else:
+                output.append(_format_successful_end(result["summary"]))
 
-            # Queue Akosha sync without blocking
-            _queue_akosha_sync_background()
+                # Queue Akosha sync without blocking
+                _queue_akosha_sync_background()
 
         else:
             output.append(f"❌ Session end failed: {result['error']}")
@@ -1153,12 +1177,18 @@ def register_session_tools(mcp_server: FastMCP) -> None:
     """Register all session management tools with the MCP server."""
 
     @mcp_server.tool()
-    async def session_buddy_start(working_directory: str | None = None) -> str:
+    async def session_buddy_start(
+        working_directory: str | None = None,
+        session_id: str | None = None,
+    ) -> str:
         """Initialize Claude session with comprehensive setup including UV dependencies and automation tools."""
         # _start_impl returns (prose, conversation_id); the MCP surface
         # only exposes the prose so callers downstream of FastMCP stay on
-        # the historical single-string contract.
-        prose, _conversation_id = await _start_impl(working_directory)
+        # the historical single-string contract. session_id is the caller's
+        # stable conversation id; it keys session-end idempotency.
+        prose, _conversation_id = await _start_impl(
+            working_directory, session_id=session_id
+        )
         return prose
 
     @mcp_server.tool()
@@ -1167,9 +1197,12 @@ def register_session_tools(mcp_server: FastMCP) -> None:
         return await _single_flight_checkpoint(working_directory)
 
     @mcp_server.tool()
-    async def session_buddy_end(working_directory: str | None = None) -> str:
+    async def session_buddy_end(
+        working_directory: str | None = None,
+        session_id: str | None = None,
+    ) -> str:
         """End Claude session with cleanup, learning capture, and handoff file creation."""
-        return await _end_impl(working_directory)
+        return await _end_impl(working_directory, session_id=session_id)
 
     @mcp_server.tool()
     async def session_buddy_status(working_directory: str | None = None) -> str:

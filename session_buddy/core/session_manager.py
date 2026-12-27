@@ -221,6 +221,13 @@ class SessionLifecycleManager:
         # contract that ``initialize_session`` must never raise on a
         # missing ``session_windows`` row.
         self.conversation_id: str | None = None
+        # Session-end idempotency: normalised working directory -> active
+        # session key (caller-supplied session_id, else conversation_id), and
+        # the keys whose end has already completed. A manual session_buddy_end
+        # followed by the host's automatic end resolves to the same key and is
+        # skipped instead of writing a second checkpoint and handoff.
+        self._active_session_keys: dict[str, str] = {}
+        self._ended_session_keys: set[str] = set()
         self._quality_history: dict[str, list[int]] = {}  # project -> [scores]
 
         # Initialize templates renderer for handoff documentation
@@ -1248,9 +1255,18 @@ class SessionLifecycleManager:
             # Return None on any failure to save
             return None
 
+    @staticmethod
+    def _session_dir_key(current_dir: Path) -> str:
+        """Normalised working-directory key for session-end idempotency."""
+        try:
+            return str(current_dir.expanduser().resolve())
+        except OSError:
+            return str(current_dir)
+
     async def initialize_session(
         self,
         working_directory: str | None = None,
+        session_id: str | None = None,
     ) -> dict[str, t.Any]:
         """Initialize a new session with comprehensive setup.
 
@@ -1316,6 +1332,11 @@ class SessionLifecycleManager:
             # tagged with this session window. ``None`` is the G6
             # sentinel for a missing ``session_windows`` row.
             self.conversation_id = conversation_id
+            session_key = session_id or conversation_id
+            if session_key:
+                self._active_session_keys[self._session_dir_key(Path(current_dir))] = (
+                    session_key
+                )
 
             self.logger.info(
                 "Session initialized, project=%s, quality_score=%d, working_directory=%s, has_previous_session=%s, conversation_id=%s",
@@ -1818,8 +1839,15 @@ class SessionLifecycleManager:
     async def end_session(
         self,
         working_directory: str | None = None,
+        *,
+        session_id: str | None = None,
     ) -> dict[str, t.Any]:
         """End the current session with cleanup and summary.
+
+        Idempotent per session: when ``session_id`` (or the active session key
+        recorded for ``working_directory`` at session start) has already ended,
+        returns ``{"success": True, "already_ended": True}`` without repeating
+        the quality assessment, checkpoint storage or handoff.
 
         Note: Pending checkpoint marker drain moved to ``drain_pending_markers``
         which the MCP server lifespan loop schedules as a fire-and-forget task
@@ -1846,8 +1874,26 @@ class SessionLifecycleManager:
             )
             self.current_project = current_dir.name
 
-            # Generate session ID for this session end
-            session_id = f"{self.current_project}-{utc_now().strftime('%Y%m%d-%H%M%S')}"
+            # Idempotency: a manual /end followed by the host's automatic
+            # SessionEnd must not write a second checkpoint and handoff.
+            dir_key = self._session_dir_key(Path(current_dir))
+            session_keys = {
+                key
+                for key in (session_id, self._active_session_keys.get(dir_key))
+                if key
+            }
+            if session_keys & self._ended_session_keys:
+                self.logger.info(
+                    "Session end skipped, already ended, project=%s, session_id=%s",
+                    self.current_project,
+                    session_id,
+                )
+                return {"success": True, "already_ended": True}
+
+            # Generate hook session ID for this session end
+            hook_session_id = (
+                f"{self.current_project}-{utc_now().strftime('%Y%m%d-%H%M%S')}"
+            )
 
             # Execute PRE_SESSION_END hooks (cleanup preparation, etc.)
             pre_hooks_results = []
@@ -1856,7 +1902,7 @@ class SessionLifecycleManager:
                 hooks_manager = get_sync_typed(HooksManager)
                 pre_context = HookContext(
                     hook_type=HookType.PRE_SESSION_END,
-                    session_id=session_id,
+                    session_id=hook_session_id,
                     timestamp=utc_now(),
                     metadata={
                         "working_directory": str(current_dir),
@@ -1909,7 +1955,7 @@ class SessionLifecycleManager:
             try:
                 post_context = HookContext(
                     hook_type=HookType.SESSION_END,
-                    session_id=session_id,
+                    session_id=hook_session_id,
                     timestamp=utc_now(),
                     metadata={
                         "quality_score": quality_score,
@@ -1943,6 +1989,8 @@ class SessionLifecycleManager:
 
             # Add conversation storage result to summary
             summary["conversation_stored"] = conversation_stored
+
+            self._ended_session_keys.update(session_keys)
 
             return {
                 "success": True,
