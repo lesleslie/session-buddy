@@ -2752,7 +2752,7 @@ wheels = [
 
 [[package]]
 name = "oneiric"
-version = "0.42.0"
+version = "0.42.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aioboto3" },
@@ -2776,9 +2776,9 @@ dependencies = [
     { name = "typer" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a6/ff/21bc75f48a8c07abbc0397fefe0b42af6357688bec80e3550052cc098571/oneiric-0.42.0.tar.gz", hash = "sha256:1cc40b4873d32e724d54ad8497dcc5758efeec94993a2205e213142fabeba0a5", size = 1420638, upload-time = "2026-12-19T20:11:13.504Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b7/41/cb12f9294cd694ea9ba12899e94541c403807140e634f982a29f80e060cf/oneiric-0.42.2.tar.gz", hash = "sha256:08743aa841530d39c180aa4eb40c5999159991dc9b6a2d9ef8531a1b82969fd8", size = 1408276, upload-time = "2026-12-27T08:08:47.545Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/10/6f2a55a2458956fb67350c96761b4cf8e67af3ddd115632d34e8645b220b/oneiric-0.42.0-py3-none-any.whl", hash = "sha256:b11759235bf22ceaa52592496f2ad428c27183b503c911fd89c7da3bfe27cd7c", size = 562480, upload-time = "2026-12-19T20:11:11.803Z" },
+    { url = "https://files.pythonhosted.org/packages/38/28/baffc1a0637f170a37e9dad0635c98a45d7dd77db10e7428918a06b62a0a/oneiric-0.42.2-py3-none-any.whl", hash = "sha256:6b9f47e3d972899f2cfe007851c43f15a26c4f5bacc538c5af79f841da764923", size = 565362, upload-time = "2026-12-27T08:08:46.047Z" },
 ]
 
 [[package]]
@@ -4214,7 +4214,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=0.28.1" },
     { name = "mcp-common", specifier = ">=0.39.0" },
     { name = "numpy", specifier = ">=2.4.6" },
-    { name = "oneiric", specifier = ">=0.36.0" },
+    { name = "oneiric", specifier = ">=0.42.2" },
     { name = "opentelemetry-api", specifier = ">=1.45.1" },
     { name = "opentelemetry-sdk", specifier = ">=1.45.1" },
     { name = "prometheus-client", specifier = ">=0.25.0" },
