@@ -225,7 +225,7 @@ class TestLLMEntityExtractorInit:
         ext = LLMEntityExtractor()
         assert ext.llm_provider == "openai"
         # Default model preserved when env not set.
-        assert ext.model == "gpt-4o-mini"
+        assert ext.model and ext.model != "gpt-4o-mini"
         assert ext.base_url is None
         assert ext.api_key is None
 

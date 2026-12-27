@@ -13,6 +13,7 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from oneiric.routing import load_catalogue
 from pydantic import BaseModel, Field
 
 from session_buddy.utils.time import utc_now
@@ -106,6 +107,15 @@ class EntityExtractionResult:
     llm_provider: str
 
 
+def _catalogue_openai_model() -> str:
+    """Return the catalogue's default OpenAI model id."""
+    catalogue = load_catalogue()
+    provider = next((p for p in catalogue.providers if p.name == "openai"), None)
+    if provider is None or not provider.models:
+        return ""
+    return provider.models.get("fallback") or next(iter(provider.models.values()))
+
+
 class LLMEntityExtractor:
     """
     LLM-powered entity extraction using OpenAI Structured Outputs.
@@ -117,7 +127,7 @@ class LLMEntityExtractor:
     def __init__(
         self,
         llm_provider: str = "openai",
-        model: str = "gpt-4o-mini",
+        model: str | None = None,
         api_key: str | None = None,
     ):
         """
@@ -130,7 +140,7 @@ class LLMEntityExtractor:
 
         """
         self.llm_provider = llm_provider
-        self.model = os.getenv("OPENAI_DEFAULT_MODEL") or model
+        self.model = os.getenv("OPENAI_DEFAULT_MODEL") or model or _catalogue_openai_model()
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         self.base_url = os.getenv("OPENAI_BASE_URL")
         self._client: Any = None
