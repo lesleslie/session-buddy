@@ -50,7 +50,7 @@ dependencies = [
     "sqlmodel>=0.0.16",
     "structlog>=25.5.0",
     "typer>=0.26.6",
-    "crackerjack>=0.89.2",
+    "crackerjack>=0.97.1",
     "prometheus-client>=0.25.0",
     "scikit-learn>=1.9.0",
     "scipy>=1.17.1",
@@ -89,8 +89,8 @@ dependencies = [
     # ``session_buddy.llm_providers`` imports ``FallbackChain`` and
     # ``LLMSettings`` from that package, so a lower floor fails at
     # import time.
-    # 0.42.2 is the fleet floor.
-    "oneiric>=0.42.2",
+    # 0.42.3 is the fleet floor.
+    "oneiric>=0.42.3",
     # Producer telemetry. mcp-common 0.33.0 moved the OpenTelemetry SDK and
     # the OTLP exporters into its own runtime dependencies, so they now
     # arrive transitively and this project does not repeat them: this one
@@ -377,7 +377,7 @@ policy = "required"
 # Install with: uv sync --group dev --group storage --group llm --group telemetry --group treesitter
 [dependency-groups]
 dev = [
-    "crackerjack>=0.89.2",
+    "crackerjack>=0.97.1",
     "deadcode>=2.4.1",
     "factory-boy>=3.3.3",
     "faker>=40.20.0",
