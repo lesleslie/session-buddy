@@ -135,6 +135,7 @@ class ReflectionDatabaseProtocol(Protocol):
         self,
         content: str,
         metadata: dict[str, Any] | None = None,
+        conversation_id: str | None = None,
     ) -> None:
         """Store a conversation in the database.
 

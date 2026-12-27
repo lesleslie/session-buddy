@@ -41,8 +41,13 @@ def _register_store_conversation_tool(mcp_server: FastMCP) -> None:
         content: str,
         project: str | None = None,
         metadata: dict[str, Any] | None = None,
+        conversation_id: str | None = None,
     ) -> str:
-        """Manually store a conversation with embedding support."""
+        """Manually store a conversation with embedding support.
+
+        ``conversation_id`` may be supplied by corpus feeders that must index
+        documents under their canonical ids; otherwise the database derives it.
+        """
         logger = _get_logger()
 
         try:
@@ -68,23 +73,26 @@ def _register_store_conversation_tool(mcp_server: FastMCP) -> None:
 
             # Store conversation through the provenance-capable adapter writer.
             db = await require_reflection_database()
-            conversation_id = await db.store_conversation(
-                content=content,
-                metadata=conversation_metadata,
-                source_type="manual",
-                category="context",
-            )
+            store_kwargs: dict[str, Any] = {
+                "content": content,
+                "metadata": conversation_metadata,
+                "source_type": "manual",
+                "category": "context",
+            }
+            if conversation_id is not None:
+                store_kwargs["conversation_id"] = conversation_id
+            stored_id = await db.store_conversation(**store_kwargs)
 
             logger.info(
                 "Manually stored conversation, project=%s, conversation_id=%s, length=%d",
                 project,
-                conversation_id,
+                stored_id,
                 len(content),
             )
 
             return f"""✅ Conversation stored successfully!
 
-📝 Conversation ID: {conversation_id}
+📝 Conversation ID: {stored_id}
 📁 Project: {project}
 📏 Content length: {len(content)} characters
 🔍 Searchable: Yes (with embeddings)

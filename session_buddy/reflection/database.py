@@ -434,6 +434,7 @@ class ReflectionDatabase:
         turn_parent_id: str | None = None,
         causal_parent_id: str | None = None,
         category: str = "context",
+        conversation_id: str | None = None,
     ) -> str:
         """Store conversation with optional embedding and provenance.
 
@@ -479,6 +480,7 @@ class ReflectionDatabase:
             turn_parent_id=turn_parent_id,
             causal_parent_id=causal_parent_id,
             category=category,
+            conversation_id=conversation_id,
         )
 
     async def store_reflection(

@@ -192,6 +192,7 @@ async def store_conversation(
     turn_parent_id: str | None = None,
     causal_parent_id: str | None = None,
     category: str = "context",
+    conversation_id: str | None = None,
 ) -> str:
     """Store a conversation in the database.
 
@@ -208,6 +209,7 @@ async def store_conversation(
         turn_parent_id: Optional parent turn ID in a transcript chain
         causal_parent_id: Optional causal parent memory ID
         category: Conversation category (defaults to ``context``)
+        conversation_id: Optional explicit canonical ID; otherwise UUID7-derived
 
     Returns:
         Conversation ID
@@ -237,7 +239,12 @@ async def store_conversation(
     # This path used to mint an MD5 digest of the content and a timestamp,
     # which is the same width but not a UUID7 (and collides when the same
     # content was stored twice in the same clock tick).
-    conversation_id = uuid7().hex
+    if conversation_id is None:
+        conversation_id = uuid7().hex
+    else:
+        conversation_id = conversation_id.strip()
+        if not conversation_id:
+            raise ValueError("conversation_id must be a non-empty string")
 
     # Encode content for database
     db_content = _encode_text_for_db(content)

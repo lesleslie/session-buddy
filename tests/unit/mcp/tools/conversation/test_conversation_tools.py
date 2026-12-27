@@ -304,6 +304,53 @@ class TestStoreConversation:
         finally:
             await db.aclose()
 
+    async def test_explicit_conversation_id_is_forwarded(
+        self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        db = _patch_require_db(monkeypatch, store_conversation="canonical-1")
+        out = await mcp.tools["session_buddy_store_conversation"](
+            "long enough content body",
+            project="bench",
+            conversation_id="canonical-1",
+        )
+        assert "✅" in out
+        assert "canonical-1" in out
+        assert db.store_conversation.await_args.kwargs["conversation_id"] == (
+            "canonical-1"
+        )
+
+    async def test_manual_store_persists_explicit_conversation_id(
+        self, mcp: _FakeMCP, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+    ) -> None:
+        """The real adapter stores under the caller's canonical id."""
+        from session_buddy.stores.reflection_oneiric import (
+            ReflectionDatabaseAdapterOneiric,
+        )
+        from session_buddy.stores.settings import ReflectionAdapterSettings
+
+        settings = ReflectionAdapterSettings(
+            database_path=tmp_path / "canonical_id.duckdb",
+            enable_embeddings=False,
+        )
+        db = ReflectionDatabaseAdapterOneiric(settings=settings)
+        await db.initialize()
+        try:
+            monkeypatch.setattr(
+                ct, "require_reflection_database", AsyncMock(return_value=db)
+            )
+            out = await mcp.tools["session_buddy_store_conversation"](
+                "manual conversation that must carry its canonical id",
+                project="bench",
+                conversation_id="D1:1",
+            )
+            assert "D1:1" in out
+            row = db.conn.execute(
+                "SELECT id FROM conversations_v2 WHERE id = ?", ["D1:1"]
+            ).fetchone()
+            assert row == ("D1:1",)
+        finally:
+            await db.aclose()
+
 
 # ---------------------------------------------------------------------------
 # store_conversation_checkpoint

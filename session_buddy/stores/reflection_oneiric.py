@@ -1602,6 +1602,7 @@ class ReflectionDatabaseAdapterOneiric:
         causal_parent_id: str | None = None,
         category: str | None = None,
         memory_tier: str | None = None,
+        conversation_id: str | None = None,
     ) -> str:
         """Store a conversation in the database.
 
@@ -1632,6 +1633,9 @@ class ReflectionDatabaseAdapterOneiric:
                 Defaults to ``context`` for backward compatibility.
             memory_tier: Storage tier (``working`` | ``short_term`` |
                 ``long_term``). Defaults to ``long_term``.
+            conversation_id: Explicit canonical ID to store under. Used by corpus
+                feeders that must preserve the dataset's expected ids; when
+                omitted the ID is derived from content as before.
 
         Returns:
             Conversation ID (existing ID if duplicate found and deduplicate=True)
@@ -1679,19 +1683,24 @@ class ReflectionDatabaseAdapterOneiric:
                 existing_id: str = duplicates[0]["id"]
                 return existing_id  # Return ID of most similar duplicate
 
-        conv_id = self._generate_id(redacted_content)
-        if not deduplicate:
-            existing_row = self.conn.execute(
-                f"""
-                SELECT 1
-                FROM {self._table("conversations")}
-                WHERE id = ?
-                LIMIT 1
-                """,
-                [conv_id],
-            ).fetchone()
-            if existing_row:
-                conv_id = uuid7().hex
+        if conversation_id is not None:
+            conv_id = conversation_id.strip()
+            if not conv_id:
+                raise ValueError("conversation_id must be a non-empty string")
+        else:
+            conv_id = self._generate_id(redacted_content)
+            if not deduplicate:
+                existing_row = self.conn.execute(
+                    f"""
+                    SELECT 1
+                    FROM {self._table("conversations")}
+                    WHERE id = ?
+                    LIMIT 1
+                    """,
+                    [conv_id],
+                ).fetchone()
+                if existing_row:
+                    conv_id = uuid7().hex
         now = datetime.now(UTC)
         metadata_json = json.dumps(redacted_metadata)
         # Extract the project from the (redacted) metadata dict; v2 has a
