@@ -658,9 +658,11 @@ When adding any new MCP tool to this repo:
 
 ## Merge workflow
 
-The `agent-merge-on-end.py` SessionEnd hook (`.claude/hooks/agent-merge-on-end.py`)
-runs on every Claude session end. When the active worktree is on a feature
-branch and the merge workflow contract is satisfied, the hook squashes the
+The shared merge entry point is `python -m mahavishnu.core.merge_hook`
+(invoked by Pax's `session_end` hook in mahavishnu); the per-repository
+Claude Code `agent-merge-on-end.py` SessionEnd adapter was removed in
+host-integration Phase 5. When the active worktree is on a feature branch
+and the merge workflow contract is satisfied, the trigger squashes the
 branch into local `main` and clears the worktree. The orchestration module
 (`mahavishnu.core.merge_to_main`) and the `mahavishnu_merge_to_main` MCP tool
 live in the mahavishnu repo. See

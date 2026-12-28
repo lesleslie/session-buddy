@@ -1,8 +1,8 @@
 """Guard: the session-end merge trigger merges but does not push.
 
 The merge logic lives in ``mahavishnu.core.merge_hook`` (REQ-HOSTINT-001);
-``.claude/hooks/agent-merge-on-end.py`` is a thin adapter that pipes the
-host's SessionEnd payload through ``python -m mahavishnu.core.merge_hook``.
+hosts invoke ``python -m mahavishnu.core.merge_hook`` directly (the Claude
+Code adapter was removed in host-integration Phase 5).
 
 The trigger fires unattended, on every way a session ends. Pushing to
 ``origin`` from that path is outward-facing and hard to reverse, so the
