@@ -372,33 +372,25 @@ erDiagram
 
 #### Embedding Service
 
-Local ONNX-based embedding generation:
+Semantic embeddings come from Oneiric's hybrid HTTP chain
+(`oneiric.observability.embeddings`), selected at `initialize()` time:
 
-```python
-class EmbeddingService:
-    def __init__(self):
-        self.model_path = "all-MiniLM-L6-v2.onnx"
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            "sentence-transformers/all-MiniLM-L6-v2"
-        )
-        self.session = None  # Lazy loaded
-        self.executor = ThreadPoolExecutor(max_workers=4)
+1. **OpenAI direct** — `text-embedding-3-large` at the fleet width (1024),
+   requested via its `dimensions` parameter.
+2. **llama.cpp server** — local, `http://localhost:8081`.
+3. **MiniMax** — cloud.
 
-    async def generate_embedding(self, text: str) -> np.ndarray:
-        """Generate embeddings asynchronously."""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor, self._sync_generate_embedding, text
-        )
-```
+There is no local ONNX/MiniLM leg and no mock fallback: a different model is
+a different vector space, not a failover. `DEFAULT_EMBEDDING_DIM` is 1024
+(`session_buddy/memory/embedding_dim.py`), and a provider leg whose width
+does not match that contract is rejected.
 
 **Key Features:**
 
-- **Local Processing**: No external API calls, complete privacy
-- **ONNX Runtime**: Optimized inference with CPU acceleration
-- **Async Execution**: Non-blocking embedding generation
-- **Graceful Fallback**: Text search when ONNX unavailable
-- **Memory Management**: Efficient model loading and caching
+- **Fleet-width vectors (1024)**: matches the other Bodai components.
+- **Provider probe chain**: the first backend that answers `/v1/models` is
+  cached for the process lifetime.
+- **Lazy initialization**: consumers await `initialize()` on first use.
 
 #### Vector Search Implementation
 
