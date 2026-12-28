@@ -15,6 +15,50 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.43.0] - 2026-12-27
+
+### Added
+
+- llm: Build the provider chain from the Oneiric routing catalogue
+- mcp: Return structured conversation ids from search
+- store: Accept explicit canonical conversation ids
+
+### Changed
+
+- adapters: Rename session-buddy wrapper modules and example (Plan 6 Phase 5.3/5.5)
+- deps: Update Oneiric observability imports and adapter names
+- Exec-index/plan16-task11-runtime-client -> main
+- Feat/sb-pax-transcript-auto-trigger -> main
+- llm: Remove legacy model and endpoint literals
+- llm: Remove remaining Session-Buddy bifrost adapter lookups
+- Rename session-buddy adapter modules to stores (Plan 6 Phase 5.2)
+- Rename shell adapter module to component (Plan 6 Phase 4)
+
+### Fixed
+
+- Clear comprehensive hook findings (betterleaks, creosote)
+- Make session_buddy_end idempotent per session
+
+### Documentation
+
+- Replace stale local ONNX embedding description with the Oneiric HTTP chain
+- session: Mention Bodai-Kit handoff in the /end shortcut
+
+### Testing
+
+- embeddings: Assert both embedding width declarations share one source
+- naming: Confirm adapter-named cache and reflection tests (Plan 6 §5.4)
+
+### Build
+
+- deps: Require Oneiric 0.42.2
+- deps: Require Oneiric 0.42.3 and Crackerjack 0.97.1
+
+### Internal
+
+- Default LLM backend to DeepSeek-Flash
+- deps: Raise oneiric floor to >=0.43.0
+
 ## [0.42.0] - 2026-12-26
 
 ### Added

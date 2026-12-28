@@ -140,7 +140,9 @@ class LLMEntityExtractor:
 
         """
         self.llm_provider = llm_provider
-        self.model = os.getenv("OPENAI_DEFAULT_MODEL") or model or _catalogue_openai_model()
+        self.model = (
+            os.getenv("OPENAI_DEFAULT_MODEL") or model or _catalogue_openai_model()
+        )
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         self.base_url = os.getenv("OPENAI_BASE_URL")
         self._client: Any = None

@@ -92,6 +92,8 @@ _LLAMA_SERVER_BASE = os.environ.get(
     "MAHAVISHNU__LLAMA_SERVER_URL",
     os.environ.get("LLAMA_SERVER_URL", ""),
 )
+
+
 def _catalogue_openai_base() -> str:
     """Return the routing catalogue's OpenAI base URL."""
     try:
@@ -101,12 +103,11 @@ def _catalogue_openai_base() -> str:
     provider = next((p for p in catalogue.providers if p.name == "openai"), None)
     return str(provider.base_url) if provider and provider.base_url else ""
 
+
 #: The direct OpenAI endpoint, used when a key is present.
 _OPENAI_BASE = _catalogue_openai_base()
 EMBEDDING_PROVIDER = "openai"
-OPENAI_EMBEDDING_MODEL = os.environ.get(
-    "OPENAI_EMBEDDING_MODEL", FLEET_EMBEDDING_MODEL
-)
+OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", FLEET_EMBEDDING_MODEL)
 
 #: The ranker's configured space. Today the ranker is the same model as
 #: the index, but it is reported separately per the index-space/ranker
