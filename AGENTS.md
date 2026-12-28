@@ -1,7 +1,7 @@
 # Repository Guidelines
 
-Canonical instructions for this repository. Claude Code reads them through the
-[`CLAUDE.md`](CLAUDE.md) pointer; edit this file, not that one.
+Canonical instructions for this repository. Claude Code reads this file
+directly as `AGENTS.md`; edit this file.
 
 ## Project Overview
 
