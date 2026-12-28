@@ -97,14 +97,9 @@ dependencies = [
     # the OTLP exporters into its own runtime dependencies, so they now
     # arrive transitively and this project does not repeat them: this one
     # calls mcp-common's producer API, which is what needs them.
-    # The two below are different. Session-buddy imports them by name --
-    # mcp/telemetry.py imports the API at runtime and the SDK for typing --
-    # and a direct import is a direct dependency. They sat in the
-    # `telemetry` dependency group until now, and a dependency group is
-    # never installed for a consumer, so a published session-buddy wheel
-    # imported both without declaring either.
+    # `opentelemetry-api` is different: session-buddy imports the API by
+    # name at runtime (`mcp/telemetry.py`), so it is a direct dependency.
     "opentelemetry-api>=1.45.1",
-    "opentelemetry-sdk>=1.45.1",
 ]
 
 [project.scripts]
@@ -330,6 +325,11 @@ exclude-deps = [
     # it as an unused direct dependency because the import is hidden
     # behind oneiric's lazy import.
     "coredis",
+    # ``fastmcp`` is imported through mcp-common's wrapper
+    # (``mcp_common.fastmcp``), so creosote cannot see a direct import.
+    # The direct floor pins fastmcp >=4.2.9 for Host/Origin validation on
+    # loopback HTTP launches; keep it as a direct dependency for that reason.
+    "fastmcp",
 ]
 
 [tool.refurb]
@@ -385,6 +385,7 @@ dev = [
     "faker>=40.20.0",
     "httpx2>=2.16.0",
     "hypothesis>=6.0",
+    "opentelemetry-sdk>=1.45.1",  # in-memory span exporter exercised by tests/unit/test_bodai_events_publisher.py
 ]
 
 # mcp-common sub-features (formerly `mcp-common[treesitter,llm]` extras).
@@ -413,9 +414,9 @@ telemetry = [
     # were here and are now runtime dependencies of mcp-common (0.33.0+),
     # which this project depends on -- so they are installed whether or
     # not this group is synced, and there is nothing left to install.
-    # The API and the SDK moved to [project.dependencies], where the
-    # imports they back actually live. The group is kept (empty) so that
-    # an existing `uv sync --group telemetry` in an operator's script
+    # The API moved to [project.dependencies]; the SDK is test-only and
+    # lives in the dev group. The group is kept (empty) so that an
+    # existing `uv sync --group telemetry` in an operator's script
     # does not fail on a group that no longer exists.
 ]
 

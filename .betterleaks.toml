@@ -1,63 +1,36 @@
-# Betterleaks configuration for session-buddy
-# Mirrors crackerjack's .betterleaks.toml structure so the comprehensive
-# hooks report stays actionable and free of known false positives.
+# Betterleaks configuration for session-buddy (betterleaks v2 schema).
+#
+# Crackerjack's betterleaks hook runs against the working tree. `.envrc`
+# exports BETTERLEAKS_CONFIG, so a plain `crackerjack run -v` from the repo
+# root picks this file up.
+#
+# betterleaks v2 replaces the old allowlists/regexes fields with a top-level
+# `prefilter` expression over scan attributes. Paths are skipped before rules
+# run; inline `# betterleaks:allow` markers cover any placeholder examples
+# that remain in source.
 
 title = "Session Buddy Betterleaks Configuration"
 
+prefilter = '''
+matchesAny(attributes["path"], [
+    `^(?:\./)?(?:\.git|\.crackerjack|\.cache|\.mypy_cache|\.pytest_cache|\.ruff_cache|\.hypothesis|\.venv|build|dist|htmlcov)/`,
+    `(?:^|/)(?:__pycache__|\.backups)/`,
+    `\.py[co]$`,
+    `^(?:\./)?(?:docs|examples|tests)/`,
+    `(?:^|/)archive/`,
+    `\.md$`,
+    `^(?:\./)?\.claude/`,
+    `^(?:\./)?\.idea/`,
+    `^(?:\./)?\.vscode/`,
+    `^(?:\./)?\.pax/`,
+    `^(?:\./)?\.pydantic-ai-harness/`,
+    `^(?:\./)?\.superpowers/`,
+    `^(?:\./)?\.mavis/`,
+    `^(?:\./)?session-buddy-\d+\.\d+\.\d+/`,
+    `^(?:\./)?\.testmondata(?:$|[-.])`,
+    `^(?:\./)?(?:uv\.lock|pyproject\.toml)$`,
+])
+'''
+
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "Global allowlist for false positives"
-paths = [
-    # Documentation and example code containing sample secrets
-    '''\.claude/''',
-    '''\.md$''',
-    '''docs/''',
-    '''examples/''',
-
-    # IDE configuration files
-    '''\.idea/''',
-    '''\.vscode/''',
-
-    # Test files
-    '''tests/''',
-
-    # Lock files and configuration
-    '''uv\.lock$''',
-    '''pyproject\.toml$''',
-
-    # Build and cache directories
-    '''__pycache__/''',
-    '''build/''',
-    '''dist/''',
-    '''htmlcov/''',
-    '''\.venv/''',
-
-    # Local cache directories (crackerjack, hypothesis, etc.)
-    '''\.cache/''',
-    '''\.hypothesis/''',
-
-    # Old release tarballs
-    '''session-buddy-\d+\.\d+\.\d+/''',
-
-    # Archive directory
-    '''archive/''',
-
-    # Crackerjack logs, test results, and dependency caches
-    '''\.crackerjack/''',
-]
-
-# Allow specific regex patterns that are known false positives in
-# session-buddy's configuration (model filenames are not credentials).
-regexes = [
-    # Ollama GGUF model filenames — high-entropy strings that match
-    # generic-api-key but are model identifiers, not secrets.
-    '''Qwen3-\d+B-\d+\.\d+B-Q\d+_K_[MS]''',
-    '''Qwen[\w.-]*Q\d+_K_[MS]''',
-    # Documentation placeholder API keys
-    '''YOUR_API_KEY''',
-    '''sk-1234567890''',
-    '''ghp_1234567890''',
-    '''abcdef1234567890''',
-]

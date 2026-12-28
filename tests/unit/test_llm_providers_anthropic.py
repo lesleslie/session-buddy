@@ -26,7 +26,7 @@ from session_buddy.llm.providers.anthropic_provider import AnthropicProvider
 def provider() -> AnthropicProvider:
     return AnthropicProvider(
         {
-            "api_key": "sk-ant-test-1234567890",
+            "api_key": "not-a-real-key",
             "default_model": "claude-3-5-haiku-20241022",
         }
     )
