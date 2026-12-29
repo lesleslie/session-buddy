@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -11,7 +11,6 @@ from session_buddy.memory.entity_extractor import (
     EntityExtractionResult,
     EntityRelationship,
     ExtractedEntity,
-    LLMEntityExtractor,
     PatternBasedExtractor,
     ProcessedMemory,
 )
@@ -209,146 +208,6 @@ class TestPatternBasedExtractor:
 # ------------------------------------------------------------------
 # LLMEntityExtractor
 # ------------------------------------------------------------------
-
-
-class TestLLMEntityExtractorInit:
-    """Tests for LLMEntityExtractor construction (no LLM calls)."""
-
-    def test_default_construction_uses_openai(self, monkeypatch) -> None:
-        # Clear environment vars so the constructor doesn't pick up local URLs.
-        monkeypatch.delenv("BIFROST_OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("OPENAI_DEFAULT_MODEL", raising=False)
-        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("BIFROST_API_KEY", raising=False)
-
-        ext = LLMEntityExtractor()
-        assert ext.llm_provider == "openai"
-        # Default model preserved when env not set.
-        assert ext.model and ext.model != "gpt-4o-mini"
-        assert ext.base_url is None
-        assert ext.api_key is None
-
-    def test_openai_default_model_env_wins(self, monkeypatch) -> None:
-        monkeypatch.delenv("BIFROST_OPENAI_BASE_URL", raising=False)
-        monkeypatch.setenv("OPENAI_DEFAULT_MODEL", "custom-model")
-        ext = LLMEntityExtractor()
-        assert ext.model == "custom-model"
-
-
-class TestLLMEntityExtractorExtract:
-    """Tests for LLMEntityExtractor.extract_entities with mocked OpenAI client."""
-
-    async def test_extract_entities_success(self, monkeypatch) -> None:
-        monkeypatch.delenv("BIFROST_OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("OPENAI_DEFAULT_MODEL", raising=False)
-        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("BIFROST_API_KEY", raising=False)
-
-        ext = LLMEntityExtractor()
-
-        # Build a fake OpenAI response.
-        fake_payload = ProcessedMemory(
-            category="facts",
-            subcategory="python",
-            importance_score=0.9,
-            summary="LL wrote this",
-            searchable_content="content",
-            reasoning="because",
-            entities=[
-                ExtractedEntity(
-                    entity_type="technology", entity_value="python", confidence=0.95
-                )
-            ],
-            relationships=[
-                EntityRelationship(
-                    from_entity="python",
-                    to_entity="ai",
-                    relationship_type="uses",
-                    strength=0.8,
-                )
-            ],
-            tags=["python", "ai"],
-        )
-        fake_response = MagicMock()
-        fake_response.choices = [MagicMock()]
-        fake_response.choices[0].message.content = (
-            fake_payload.model_dump_json()
-        )
-
-        fake_client = MagicMock()
-        fake_client.chat = MagicMock()
-        fake_client.chat.completions = MagicMock()
-        fake_client.chat.completions.create = AsyncMock(
-            return_value=fake_response
-        )
-        ext._client = fake_client
-
-        result = await ext.extract_entities(
-            user_input="Tell me about Python",
-            ai_output="Python is a language",
-        )
-
-        assert isinstance(result, EntityExtractionResult)
-        assert result.processed_memory.category == "facts"
-        assert result.entities_count == 1
-        assert result.relationships_count == 1
-        assert result.llm_provider == "openai"
-        assert result.extraction_time_ms >= 0
-        fake_client.chat.completions.create.assert_awaited_once()
-
-    async def test_extract_entities_falls_back_on_exception(
-        self, monkeypatch
-    ) -> None:
-        monkeypatch.delenv("BIFROST_OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("OPENAI_DEFAULT_MODEL", raising=False)
-        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("BIFROST_API_KEY", raising=False)
-
-        ext = LLMEntityExtractor()
-
-        fake_client = MagicMock()
-        fake_client.chat = MagicMock()
-        fake_client.chat.completions = MagicMock()
-        fake_client.chat.completions.create = AsyncMock(
-            side_effect=RuntimeError("boom")
-        )
-        ext._client = fake_client
-
-        result = await ext.extract_entities(
-            user_input="hi", ai_output="hello"
-        )
-        # Fallback path yields a ProcessedMemory with category=context
-        # and importance=0.5.
-        assert result.processed_memory.category == "context"
-        assert result.entities_count == 0
-        assert result.relationships_count == 0
-        assert result.extraction_time_ms >= 0
-
-    async def test_initialize_is_idempotent(self, monkeypatch) -> None:
-        monkeypatch.delenv("BIFROST_OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("OPENAI_DEFAULT_MODEL", raising=False)
-        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
-        monkeypatch.delenv("BIFROST_API_KEY", raising=False)
-
-        ext = LLMEntityExtractor()
-        with patch("openai.AsyncOpenAI") as mock_openai_cls:
-            mock_openai_cls.return_value = MagicMock(name="FakeClient")
-            await ext.initialize()
-            first_client = ext._client
-            # Second call must not replace the client.
-            await ext.initialize()
-            assert ext._client is first_client
-            # AsyncOpenAI was only called once.
-            mock_openai_cls.assert_called_once()
-
-    async def test_unsupported_provider_initialize_raises(self) -> None:
-        ext = LLMEntityExtractor(llm_provider="anthropic")
-        with pytest.raises(ValueError, match="Unsupported LLM provider"):
-            await ext.initialize()
 
 
 # ------------------------------------------------------------------

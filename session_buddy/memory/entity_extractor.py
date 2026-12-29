@@ -9,11 +9,9 @@ skips any unavailable provider gracefully and falls back to patterns.
 
 import asyncio
 import logging
-import os
 from dataclasses import dataclass
 from typing import Any
 
-from oneiric.routing import load_catalogue
 from pydantic import BaseModel, Field
 
 from session_buddy.utils.time import utc_now
@@ -107,152 +105,6 @@ class EntityExtractionResult:
     llm_provider: str
 
 
-def _catalogue_openai_model() -> str:
-    """Return the catalogue's default OpenAI model id."""
-    catalogue = load_catalogue()
-    provider = next((p for p in catalogue.providers if p.name == "openai"), None)
-    if provider is None or not provider.models:
-        return ""
-    return provider.models.get("fallback") or next(iter(provider.models.values()))
-
-
-class LLMEntityExtractor:
-    """
-    LLM-powered entity extraction using OpenAI Structured Outputs.
-
-    Inspired by Memori's MemoryAgent pattern but adapted for session-mgmt-mcp's
-    development workflow context.
-    """
-
-    def __init__(
-        self,
-        llm_provider: str = "openai",
-        model: str | None = None,
-        api_key: str | None = None,
-    ):
-        """
-        Initialize entity extractor with LLM configuration.
-
-        Args:
-            llm_provider: LLM provider (openai, anthropic, etc.)
-            model: Model name (gpt-4o-mini recommended for cost/performance)
-            api_key: Optional API key (uses environment variable if not provided)
-
-        """
-        self.llm_provider = llm_provider
-        self.model = (
-            os.getenv("OPENAI_DEFAULT_MODEL") or model or _catalogue_openai_model()
-        )
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
-        self.base_url = os.getenv("OPENAI_BASE_URL")
-        self._client: Any = None
-
-    async def initialize(self) -> None:
-        """Initialize LLM client (lazy initialization)."""
-        if self._client is not None:
-            return
-
-        try:
-            if self.llm_provider == "openai":
-                from openai import (  # ty: ignore[import-not-found] - optional dep; guarded ImportError
-                    AsyncOpenAI,
-                )
-
-                self._client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
-                logger.info(f"Initialized OpenAI client with model: {self.model}")
-            else:
-                msg = f"Unsupported LLM provider: {self.llm_provider}"
-                raise ValueError(msg)
-        except ImportError:
-            logger.exception(
-                f"LLM provider '{self.llm_provider}' not available. "
-                "Install openai package: pip install openai"
-            )
-            raise
-
-    async def extract_entities(
-        self,
-        user_input: str,
-        ai_output: str,
-        context: dict[str, Any] | None = None,
-    ) -> EntityExtractionResult:
-        """
-        Extract entities and categorize memory using LLM structured outputs.
-
-        Args:
-            user_input: User's input message
-            ai_output: AI assistant's response
-            context: Optional context (project, session_id, etc.)
-
-        Returns:
-            EntityExtractionResult with processed memory
-
-        """
-        await self.initialize()
-
-        start_time = utc_now()
-
-        # Build prompt requesting JSON compatible with ProcessedMemory
-        system = (
-            "You are an information extraction assistant. Return ONLY valid JSON "
-            "matching this schema keys: {category, subcategory, importance_score, "
-            "summary, searchable_content, reasoning, entities, relationships, "
-            "suggested_tier, tags}. Entities contain {entity_type, entity_value, confidence}. "
-            "Relationships contain {from_entity, to_entity, relationship_type, strength}."
-        )
-        prompt = (
-            f"User: {user_input}\nAssistant: {ai_output}\n"
-            "Extract structured memory now."
-        )
-
-        try:
-            # Prefer OpenAI structured output when available
-            if self.llm_provider == "openai":
-                client = self._client
-                assert client is not None
-                response = await client.chat.completions.create(
-                    model=self.model,
-                    messages=[
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": prompt},
-                    ],
-                    response_format={"type": "json_object"},
-                )
-                content = response.choices[0].message.content or "{}"
-                pm = ProcessedMemory.model_validate_json(content)
-                processed_memory = pm
-            else:
-                # Unsupported provider in this class; delegate to cascade engine
-                msg = "Unsupported provider in LLMEntityExtractor"
-                raise RuntimeError(msg)
-
-            extraction_time = (utc_now() - start_time).total_seconds() * 1000
-            return EntityExtractionResult(
-                processed_memory=processed_memory,
-                entities_count=len(processed_memory.entities),
-                relationships_count=len(processed_memory.relationships),
-                extraction_time_ms=extraction_time,
-                llm_provider=self.llm_provider,
-            )
-        except Exception:
-            logger.exception("LLM extraction failed; falling back to default output")
-            processed_memory = ProcessedMemory(
-                category="context",
-                importance_score=0.5,
-                summary="Conversation recorded",
-                searchable_content=f"{user_input} {ai_output}",
-                reasoning="LLM extraction fallback",
-            )
-            extraction_time = (utc_now() - start_time).total_seconds() * 1000
-            return EntityExtractionResult(
-                processed_memory=processed_memory,
-                entities_count=0,
-                relationships_count=0,
-                extraction_time_ms=extraction_time,
-                llm_provider=self.llm_provider,
-            )
-
-
 class PatternBasedExtractor:
     """Regex/keyword-based extraction as a no-deps fallback."""
 
@@ -302,7 +154,7 @@ class EntityExtractionEngine:
         except ImportError, TypeError:
             # TypeError covers the case where the missing ``openai`` SDK
             # is replaced by a stub module whose ``AsyncOpenAI`` attribute is
-            # ``None`` (see ``session_buddy.llm.providers.openai_provider``).
+            # ``None``.
             self.manager = None
         self.fallback_extractor = PatternBasedExtractor()
         settings = get_settings()

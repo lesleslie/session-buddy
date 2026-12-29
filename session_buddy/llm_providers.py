@@ -578,9 +578,8 @@ class LLMManager:
         except (ImportError, TypeError) as exc:
             # ``openai`` (or one of its provider dependencies) is not
             # available in this environment — either the optional
-            # package is missing or the in-process stub registered by
-            # ``session_buddy.llm.providers.openai_provider`` replaced
-            # it. ``OpenAICompatibleAdapter.__init__`` raises
+            # package is missing or an in-process stub replaced it.
+            # ``OpenAICompatibleAdapter.__init__`` raises
             # ``TypeError`` (NoneType is not callable) in the stub
             # case. Build an empty chain so the manager remains
             # instantiable for DI registration and singleton access;
