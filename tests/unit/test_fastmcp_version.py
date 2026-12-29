@@ -139,10 +139,61 @@ def test_mcp_common_fastmcp_re_exports_canonical_symbols() -> None:
     Consumer repos import from this path so version drift can be
     centralised in mcp-common.
     """
-    # Each symbol must be the *same object* as the upstream fastmcp export.
+    # Context and Middleware are the upstream objects. FastMCP is either
+    # the upstream class or an mcp-common subclass that installs the MCP
+    # behaviour-annotation transform at construction (REQ-FLEETMEM-004),
+    # so the contract is a subclass relationship, not identity.
     import fastmcp as _fastmcp
     from mcp_common.fastmcp import Context, FastMCP, Middleware
 
-    assert FastMCP is _fastmcp.FastMCP
+    assert issubclass(FastMCP, _fastmcp.FastMCP)
     assert Context is _fastmcp.Context
     assert Middleware is _fastmcp.server.middleware.Middleware
+
+
+_ANNOTATION_FIELDS = (
+    "readOnlyHint",
+    "destructiveHint",
+    "idempotentHint",
+    "openWorldHint",
+)
+
+
+@pytest.mark.req(["REQ-FLEETMEM-004"])
+def test_session_buddy_server_is_built_from_mcp_common_fastmcp() -> None:
+    """The live server object is a ``mcp_common.fastmcp.FastMCP`` instance."""
+    from mcp_common.fastmcp import FastMCP
+    from session_buddy import server_optimized
+
+    assert isinstance(server_optimized.mcp, FastMCP)
+
+
+@pytest.mark.req(["REQ-FLEETMEM-004"])
+async def test_session_buddy_serves_the_four_behaviour_annotations() -> None:
+    """Every tool Session-Buddy serves carries the four annotation hints.
+
+    Phase 4 of the fleet memory retrieval quality plan: Session-Buddy
+    constructs its server from ``mcp_common.fastmcp.FastMCP``, which
+    installs the annotation transform at construction. The transform ships
+    in an mcp-common release newer than the 0.40.0 pin floor, so this
+    skips on an older installed mcp-common.
+    """
+    annotations_module = pytest.importorskip("mcp_common.tools.annotations")
+    from session_buddy import server_optimized
+
+    server = server_optimized.mcp
+    assert any(
+        isinstance(transform, annotations_module.ToolAnnotationsTransform)
+        for transform in server.transforms
+    )
+
+    tools = await server.list_tools()
+    assert tools, "Session-Buddy serves no tools"
+    for tool in tools:
+        annotations = tool.model_dump(by_alias=True).get("annotations") or {}
+        missing = [
+            field
+            for field in _ANNOTATION_FIELDS
+            if not isinstance(annotations.get(field), bool)
+        ]
+        assert not missing, f"{tool.name} is served without {', '.join(missing)}"

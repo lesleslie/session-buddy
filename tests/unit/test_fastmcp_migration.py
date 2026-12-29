@@ -207,7 +207,12 @@ def test_module_imports_clean(module_path: str) -> None:
 
 
 def test_mcp_common_fastmcp_reexports_match_upstream() -> None:
-    """The centralised re-exports must reference the exact same objects."""
+    """The centralised re-exports must match the upstream objects.
+
+    FastMCP may be an mcp-common subclass that installs the behaviour-
+    annotation transform at construction (REQ-FLEETMEM-004); the other
+    re-exports are identity-equal upstream objects.
+    """
     import fastmcp
     import fastmcp.server.middleware
 
@@ -219,7 +224,7 @@ def test_mcp_common_fastmcp_reexports_match_upstream() -> None:
         RateLimitingMiddleware,
     )
 
-    assert FastMCP is fastmcp.FastMCP
+    assert issubclass(FastMCP, fastmcp.FastMCP)
     assert Context is fastmcp.Context
     assert Middleware is fastmcp.server.middleware.Middleware
     assert MiddlewareContext is fastmcp.server.middleware.MiddlewareContext
