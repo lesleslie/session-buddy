@@ -184,44 +184,53 @@ def test_the_system_info_reports_the_skipped_legs(
     assert skipped["other"]["reason"] == "width mismatch"
 
 
-def test_the_shipped_chain_is_direct_openai_at_fleet_width() -> None:
-    """The retired gateway and the different-space local leg are gone."""
+def test_the_shipped_chain_runs_through_oneiric_at_fleet_width() -> None:
+    """The chain delegates to Oneiric's EmbeddingService at fleet width."""
     names = [leg.name for leg in embeddings._PROVIDER_LEGS]
     legs = {leg.name: leg for leg in embeddings._PROVIDER_LEGS}
 
-    assert names == ["openai_direct", "llama_server"]
+    assert names == ["oneiric"]
     assert "openai_gateway" not in names
     assert "llama_embed" not in names
-    assert legs["openai_direct"].width == DEFAULT_EMBEDDING_DIM
-    # The chat server's width does not match, so it is present but
-    # ineligible -- it comes back if the canonical width changes.
-    assert legs["llama_server"].width == 4096
-    assert [leg.name for leg in embeddings._eligible_legs()] == ["openai_direct"]
+    assert legs["oneiric"].width == DEFAULT_EMBEDDING_DIM
+    assert [leg.name for leg in embeddings._eligible_legs()] == ["oneiric"]
 
 
-async def test_openai_direct_sends_fleet_model_and_dimensions(
+async def test_try_oneiric_returns_the_service_vector(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The request body asks for 3-large truncated to the fleet width."""
-    captured: dict[str, Any] = {}
+    """The oneiric leg encodes through the Oneiric EmbeddingService."""
 
-    async def fake_post(
-        url: str, body: dict[str, Any], headers: dict[str, str]
-    ) -> list[float]:
-        captured.update(url=url, body=body, headers=headers)
-        return [0.25] * DEFAULT_EMBEDDING_DIM
+    class _FakeService:
+        async def encode(self, text: str) -> list[float]:
+            assert text == "hello"
+            return [0.25] * DEFAULT_EMBEDDING_DIM
 
-    monkeypatch.setattr(embeddings, "_post_embeddings", fake_post)
-    monkeypatch.setattr(embeddings, "_resolve_openai_key", lambda: "sk-test")
+    async def fake_service() -> Any:
+        return _FakeService()
 
-    vector = await embeddings._try_openai_direct("hello")
+    monkeypatch.setattr(embeddings, "_oneiric_service", fake_service)
+
+    vector = await embeddings._try_oneiric("hello")
 
     assert vector == [0.25] * DEFAULT_EMBEDDING_DIM
-    assert captured["body"]["model"] == "text-embedding-3-large"
-    assert captured["body"]["dimensions"] == DEFAULT_EMBEDDING_DIM
-    assert captured["body"]["dimensions"] == 1024
-    assert captured["body"]["input"] == ["hello"]
-    assert captured["headers"] == {"Authorization": "Bearer sk-test"}
+
+
+def test_oneiric_settings_take_the_voyage_key_from_the_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A launchd process with no shell env still enables the Voyage leg."""
+    monkeypatch.delenv("VOYAGE_API_KEY", raising=False)
+    monkeypatch.setattr(
+        embeddings,
+        "_resolve_secret",
+        lambda name: "pa-test" if name == "VOYAGE_API_KEY" else None,
+    )
+
+    settings = embeddings._oneiric_embedding_settings()
+
+    assert settings.voyage_enabled is True
+    assert settings.voyage_api_key == "pa-test"
 
 
 async def test_verify_provider_reachable_returns_serving_leg(
@@ -303,7 +312,7 @@ def test_system_info_reports_index_space_and_ranker_separately() -> None:
     }
     assert info["active_provider"] is None
     assert info["active_dimension"] is None
-    assert set(info["http_providers"]) == {"openai_direct", "llama_server"}
+    assert set(info["http_providers"]) == {"oneiric"}
 
 
 async def test_the_embedding_span_records_provider_and_dimension(

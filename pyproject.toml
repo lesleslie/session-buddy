@@ -91,8 +91,11 @@ dependencies = [
     # ``session_buddy.llm_providers`` imports ``FallbackChain`` and
     # ``LLMSettings`` from that package, so a lower floor fails at
     # import time.
-    # 0.42.3 is the fleet floor.
-    "oneiric>=0.43.0",
+    # 0.42.3 was the fleet floor. 0.44.0 adds the Voyage embedding leg
+    # (``EmbeddingSettings.voyage_*``) that
+    # ``session_buddy.reflection.embeddings`` configures through Oneiric's
+    # ``EmbeddingService``.
+    "oneiric>=0.44.0",
     # Producer telemetry. mcp-common 0.33.0 moved the OpenTelemetry SDK and
     # the OTLP exporters into its own runtime dependencies, so they now
     # arrive transitively and this project does not repeat them: this one

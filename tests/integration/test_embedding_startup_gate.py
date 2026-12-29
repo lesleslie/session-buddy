@@ -18,7 +18,7 @@ async def test_stubbed_provider_chain_lets_gate_succeed() -> None:
     """The integration conftest's fake legs satisfy the startup gate."""
     result = await embeddings.verify_provider_reachable()
 
-    assert result["provider"] == "openai_direct"
+    assert result["provider"] == "oneiric"
     assert result["width"] == DEFAULT_EMBEDDING_DIM
 
 
@@ -33,7 +33,7 @@ async def test_failure_override_still_reports_required_width(
     monkeypatch.setattr(
         embeddings,
         "_PROVIDER_LEGS",
-        (embeddings.ProviderLeg("openai_direct", DEFAULT_EMBEDDING_DIM, dead_fetch),),
+        (embeddings.ProviderLeg("oneiric", DEFAULT_EMBEDDING_DIM, dead_fetch),),
     )
 
     with pytest.raises(RuntimeError) as exc_info:

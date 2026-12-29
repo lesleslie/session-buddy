@@ -1,29 +1,16 @@
-"""Embedding generation for semantic search via HTTP providers.
+"""Embedding generation for semantic search via Oneiric's embedding chain.
 
-The provider is selected from a **width-aware chain**. Every leg of the
-chain declares the width of the vectors it produces, and only a leg whose
-width matches the canonical dimension is eligible. The chain tries the
-eligible legs in order and returns the first vector that comes back.
+The chain is Oneiric's ``EmbeddingService``, which probes its semantic legs in
+order -- the fleet ``text-embedding-3-large`` OpenAI leg at the canonical
+width, then Voyage AI, then a local llama.cpp server -- and serves the first
+one that answers. Every leg that responds produces a vector at the canonical
+width.
 
 Width matters because the DuckDB embedding columns are fixed-size ARRAY
 columns (``FLOAT[1024]``). A vector of the wrong width cannot be bound
 into one, and the width cannot be negotiated at runtime -- DuckDB
 refuses to widen an existing column ("Cannot cast array of size 4096 to
 array of size 1024").
-
-The legs, in priority order:
-
-1. ``openai_direct``  -- api.openai.com, serving the fleet-standard
-   ``text-embedding-3-large`` shortened to the canonical width via its
-   ``dimensions`` parameter. This is the only eligible leg at the fleet
-   width. The former Bifrost gateway leg is retired and the ``llama_embed``
-   leg was removed because it served a different vector space.
-2. ``llama_server``   -- the chat llama.cpp server (4096 dims for the
-   Qwen3-8B model this host runs), skipped because its width differs.
-
-The last leg is **not deleted**; it is skipped because its width does not
-match. Change the canonical width and it becomes eligible again with no
-code change.
 
 Two independent guards keep the chain honest. *Eligibility* skips a leg
 whose declared width differs from the canonical dimension, without a
@@ -48,7 +35,6 @@ from pathlib import Path
 from typing import Any
 
 from oneiric.observability.embedding_contract import FLEET_EMBEDDING_MODEL
-from oneiric.routing import load_catalogue
 
 from session_buddy.memory.embedding_dim import DEFAULT_EMBEDDING_DIM
 
@@ -60,52 +46,13 @@ logger = logging.getLogger(__name__)
 # fixed-size ARRAY at all (see ``session_buddy.memory.embedding_dim``).
 EMBEDDING_DIM = DEFAULT_EMBEDDING_DIM
 
-# Read timeout for a single embedding request. With the request serialised by
-# the semaphore below, the server serves it immediately, so this only has to
-# cover one request's actual service time.
-EMBEDDING_HTTP_TIMEOUT_S = 60.0
-
-#: Width of the vectors served by the chat llama-server. The model this
-#: host runs (Qwen3-8B) produces 4096-dim embeddings, which is *not* the
-#: canonical width -- so this leg is skipped rather than silently
-#: producing vectors the DuckDB columns would reject. Override with
-#: ``LLAMA_SERVER_EMBEDDING_DIM`` when a differently-sized local model is
-#: installed.
-LLAMA_SERVER_EMBEDDING_DIM = int(
-    os.environ.get("LLAMA_SERVER_EMBEDDING_DIM", "4096") or "4096"
-)
-
-#: Width of the vectors served by OpenAI's ``text-embedding-3-large``.
+#: Width of the fleet vectors served through the Oneiric embedding chain.
 #: The model is Matryoshka-trained, so its ``dimensions`` parameter
 #: shortens it to any width -- which is what lets the cloud leg match the
 #: column whatever width the column happens to use. Bound to the canonical
 #: constant so there is one source of truth for the width.
 OPENAI_EMBEDDING_DIM = DEFAULT_EMBEDDING_DIM
 
-# HTTP provider URLs.
-#
-# llama-server: the fleet convention is the ``LLAMA_SERVER_URL`` env var.
-# ``MAHAVISHNU__LLAMA_SERVER_URL`` is honoured first because it is what
-# this module has always read, and a change of precedence would silently
-# move an operator's endpoint.
-_LLAMA_SERVER_BASE = os.environ.get(
-    "MAHAVISHNU__LLAMA_SERVER_URL",
-    os.environ.get("LLAMA_SERVER_URL", ""),
-)
-
-
-def _catalogue_openai_base() -> str:
-    """Return the routing catalogue's OpenAI base URL."""
-    try:
-        catalogue = load_catalogue()
-    except Exception:  # noqa: BLE001 - keep import healthy if catalogue is unavailable
-        return ""
-    provider = next((p for p in catalogue.providers if p.name == "openai"), None)
-    return str(provider.base_url) if provider and provider.base_url else ""
-
-
-#: The direct OpenAI endpoint, used when a key is present.
-_OPENAI_BASE = _catalogue_openai_base()
 EMBEDDING_PROVIDER = "openai"
 OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", FLEET_EMBEDDING_MODEL)
 
@@ -136,19 +83,6 @@ def _space_id(provider: str, model: str, dimensions: int) -> str:
 #: -- and a parser that requires a bare ``KEY=value`` matches nothing
 #: in it.
 _ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
-
-
-def _get_llama_server_url() -> str:
-    """Compute full llama-server URL, stripping trailing /embeddings if present."""
-    base = _LLAMA_SERVER_BASE.rstrip("/")
-    if base.endswith(("/embeddings", "/v1/embeddings")):
-        base = base.rsplit("/embeddings", 1)[0]
-    return f"{base}/embeddings"
-
-
-def _get_openai_url() -> str:
-    """Compute the direct OpenAI embeddings URL."""
-    return f"{_OPENAI_BASE}/embeddings"
 
 
 def _secret_from_store(name: str) -> str | None:
@@ -214,121 +148,56 @@ def _resolve_secret(*names: str) -> str | None:
     return None
 
 
-def _resolve_openai_key() -> str | None:
-    """Return the direct OpenAI credential, if one is configured."""
-    return _resolve_secret("OPENAI_API_KEY")
+def _oneiric_embedding_settings() -> Any:
+    """Build Oneiric's embedding settings with the fleet credentials supplied.
+
+    ``ONEIRIC__EMBEDDINGS__*`` environment variables win. When the prefixed
+    keys are absent, the fleet's conventional ``OPENAI_API_KEY`` and
+    ``VOYAGE_API_KEY`` (environment, then ``~/.config/secrets.env``) enable
+    their legs, so the chain probes OpenAI, then Voyage, then llama.cpp.
+    """
+    from oneiric.observability.embedding_settings import EmbeddingSettings
+
+    settings = EmbeddingSettings.from_env()
+    updates: dict[str, str] = {}
+    if settings.openai_enabled and not settings.openai_api_key:
+        openai_key = _resolve_secret("OPENAI_API_KEY")
+        if openai_key:
+            updates["openai_api_key"] = openai_key
+    if settings.voyage_enabled and not settings.voyage_api_key:
+        voyage_key = _resolve_secret("VOYAGE_API_KEY")
+        if voyage_key:
+            updates["voyage_api_key"] = voyage_key
+    if updates:
+        settings = settings.model_copy(update=updates)
+    return settings
 
 
-# The llama-server runs with a single slot (``n_parallel`` defaults to 1), so
-# concurrent requests queue *server-side* and each one waits behind the
-# previous. A client-side semaphore serialises them instead: every request is
-# served promptly rather than queueing past the read timeout, which used to
-# drop the vector silently.
-#
-# The semaphore is per event loop: the server entry point uses one
-# ``asyncio.run`` for the whole process, but a few standalone call sites spin
-# their own loop, and an ``asyncio.Semaphore`` is bound to the loop it was
-# first awaited on.
-_EMBEDDING_SEMAPHORES: dict[asyncio.AbstractEventLoop, asyncio.Semaphore] = {}
+# One Oneiric EmbeddingService per event loop: the service owns an async HTTP
+# client bound to the loop that initialized it, and a standalone call site can
+# spin its own loop.
+_ONEIRIC_SERVICES: dict[asyncio.AbstractEventLoop, Any] = {}
 
 
-def _embedding_semaphore() -> asyncio.Semaphore:
-    """Return the semaphore that serialises embedding requests for this loop."""
+async def _oneiric_service() -> Any:
+    """Return this loop's initialized Oneiric ``EmbeddingService``."""
     loop = asyncio.get_running_loop()
-    semaphore = _EMBEDDING_SEMAPHORES.get(loop)
-    if semaphore is None:
-        semaphore = asyncio.Semaphore(1)
-        _EMBEDDING_SEMAPHORES[loop] = semaphore
-    return semaphore
+    service = _ONEIRIC_SERVICES.get(loop)
+    if service is not None:
+        return service
+    from oneiric.observability.embeddings import EmbeddingService
+
+    service = EmbeddingService(settings=_oneiric_embedding_settings())
+    await service.initialize()
+    _ONEIRIC_SERVICES[loop] = service
+    return service
 
 
-def _extract_embedding(payload: Any) -> list[float] | None:
-    """Pull the vector out of an OpenAI-compatible embeddings response.
-
-    Args:
-        payload: The decoded JSON body.
-
-    Returns:
-        The vector, or ``None`` when the body has no usable one.
-    """
-    if not isinstance(payload, dict) or "data" not in payload:
-        return None
-    data = payload["data"]
-    if not isinstance(data, list) or not data:
-        return None
-    first = data[0]
-    if not isinstance(first, dict):
-        return None
-    vector = first.get("embedding")
-    if (
-        vector
-        and isinstance(vector, list)
-        and all(isinstance(x, (int, float)) for x in vector)
-    ):
-        return vector
-    return None
-
-
-async def _post_embeddings(
-    url: str,
-    body: dict[str, Any],
-    headers: dict[str, str],
-) -> list[float] | None:
-    """POST an OpenAI-compatible embeddings request and decode the vector.
-
-    Args:
-        url: The embeddings endpoint.
-        body: The request body.
-        headers: Extra headers (credentials).
-
-    Returns:
-        The vector, or ``None`` when the request failed or the body carried
-        no usable vector.
-    """
-    import httpx2 as httpx
-
-    try:
-        async with (
-            _embedding_semaphore(),
-            httpx.AsyncClient(
-                timeout=httpx.Timeout(EMBEDDING_HTTP_TIMEOUT_S, connect=5.0)
-            ) as client,
-        ):
-            resp = await client.post(url, json=body, headers=headers)
-            if resp.status_code != 200:
-                logger.warning(
-                    "embedding request to %s returned HTTP %s", url, resp.status_code
-                )
-                return None
-            return _extract_embedding(resp.json())
-    except Exception as e:  # noqa: BLE001 - embedding probe: any HTTP/JSON/network failure is logged and yields None so the next provider can be tried
-        logger.warning(f"embedding request to {url} failed: {e}")
-        return None
-
-
-async def _try_openai_direct(text: str) -> list[float] | None:
-    """Try OpenAI directly, when a key is configured."""
-    key = _resolve_openai_key()
-    if not key:
-        return None
-    return await _post_embeddings(
-        _get_openai_url(),
-        {
-            "model": OPENAI_EMBEDDING_MODEL,
-            "input": [text],
-            "dimensions": OPENAI_EMBEDDING_DIM,
-        },
-        {"Authorization": f"Bearer {key}"},
-    )
-
-
-async def _try_llama_server(text: str) -> list[float] | None:
-    """Try the chat llama-server embedding endpoint."""
-    return await _post_embeddings(
-        _get_llama_server_url(),
-        {"input": [text]},
-        {},
-    )
+async def _try_oneiric(text: str) -> list[float] | None:
+    """Embed through Oneiric's ``EmbeddingService`` chain."""
+    service = await _oneiric_service()
+    vector = await service.encode(text)
+    return [float(value) for value in vector]
 
 
 @dataclass(frozen=True)
@@ -346,11 +215,10 @@ class ProviderLeg:
     fetch: Callable[[str], Awaitable[list[float] | None]]
 
 
-#: The chain, in priority order. ``llama_server`` stays declared at its
-#: true 4096 so it is skipped at the canonical width; there is no mock leg.
+#: The chain, in priority order. Oneiric's ``EmbeddingService`` owns the
+#: provider legs (OpenAI -> Voyage -> llama.cpp); there is no mock leg.
 _PROVIDER_LEGS: tuple[ProviderLeg, ...] = (
-    ProviderLeg("openai_direct", OPENAI_EMBEDDING_DIM, _try_openai_direct),
-    ProviderLeg("llama_server", LLAMA_SERVER_EMBEDDING_DIM, _try_llama_server),
+    ProviderLeg("oneiric", OPENAI_EMBEDDING_DIM, _try_oneiric),
 )
 
 #: The leg that served the last vector. Reported by
@@ -659,7 +527,7 @@ def get_embedding_system_info() -> dict[str, Any]:
         - eligible_providers: The legs whose width matches the canonical
           dimension, in chain order
         - skipped_providers: The legs that were skipped, with the reason
-        - http_providers: The URLs the chain may call
+        - http_providers: The provider chain behind each leg
     """
     with _embedding_cache_lock:
         cache_size = len(_embedding_cache)
@@ -701,8 +569,7 @@ def get_embedding_system_info() -> dict[str, Any]:
             if leg.name not in eligible_names
         ],
         "http_providers": {
-            "openai_direct": _get_openai_url(),
-            "llama_server": _get_llama_server_url(),
+            "oneiric": "oneiric.observability.embeddings.EmbeddingService",
         },
     }
 

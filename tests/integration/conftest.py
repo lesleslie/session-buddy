@@ -57,24 +57,14 @@ def _stub_integration_embedding_provider(monkeypatch: pytest.MonkeyPatch):
         return _deterministic_embedding(text, DEFAULT_EMBEDDING_DIM)
 
     monkeypatch.setattr(embeddings_module, "_try_http_embedding_providers", fake_try)
-    # Stub the provider-chain legs themselves so the hard startup gate
+    # Stub the provider-chain leg itself so the hard startup gate
     # (``verify_provider_reachable`` -> ``_probe_eligible_legs`` ->
-    # ``leg.fetch``) never calls a live OpenAI/llama endpoint. The shipped
-    # width split is preserved so ``skipped_providers`` keeps its shape;
+    # ``leg.fetch``) never calls a live Oneiric embedding provider;
     # failure-path tests override ``_PROVIDER_LEGS`` inside the test body.
     monkeypatch.setattr(
         embeddings_module,
         "_PROVIDER_LEGS",
-        (
-            embeddings_module.ProviderLeg(
-                "openai_direct", DEFAULT_EMBEDDING_DIM, fake_fetch
-            ),
-            embeddings_module.ProviderLeg(
-                "llama_server",
-                embeddings_module.LLAMA_SERVER_EMBEDDING_DIM,
-                fake_fetch,
-            ),
-        ),
+        (embeddings_module.ProviderLeg("oneiric", DEFAULT_EMBEDDING_DIM, fake_fetch),),
     )
 
     from session_buddy.mcp.embedding_feed import reset_embedding_feed_state
