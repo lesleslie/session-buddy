@@ -248,6 +248,7 @@ async def test_ingest_writes_provenance_and_chains_turns(
         assert metadata["source_session"] == SESSION_ID
         assert metadata["turn_uuid"] == turn_uuid
         assert metadata["project"] == "demo-project"
+        assert metadata["harness"] == "pax"
         assert metadata["extracted_at"]
         assert "SECRET_TOOL" not in row[1]
         assert "SECRET_TOOL" not in row[7]

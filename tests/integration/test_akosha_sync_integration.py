@@ -556,7 +556,8 @@ def _seed_conversations_v2(reflection_db: Path) -> None:
                 user_id TEXT,
                 searchable_content TEXT,
                 reasoning TEXT,
-                source_type TEXT
+                source_type TEXT,
+                metadata TEXT
             )
             """
         )

@@ -58,6 +58,49 @@ MAX_RETRIES = 3
 # Base delay for exponential backoff (seconds)
 BASE_BACKOFF_DELAY = 1.0
 
+#: Source types that identify the originating harness for a conversation.
+_SOURCE_TYPE_HARNESS: dict[str, str] = {
+    "pax_session": "pax",
+    "claude_code": "claude",
+}
+
+
+def _parse_conversation_metadata(value: Any) -> dict[str, Any]:
+    """Decode the conversations_v2 ``metadata`` JSON column defensively."""
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+    return {}
+
+
+def _conversation_harness(conv: dict[str, Any]) -> str | None:
+    """Resolve the origin harness from metadata, then ``source_type``.
+
+    The shared memory-projection profile does not yet carry a ``harness``
+    field; record it in the payload constructed here so recall can filter by
+    origin. Akosha's lineage-field allowlist must be widened to preserve it
+    across its MCP ingest.
+    """
+    metadata = conv.get("metadata")
+    if isinstance(metadata, str):
+        metadata = _parse_conversation_metadata(metadata)
+    if isinstance(metadata, dict):
+        harness = metadata.get("harness")
+        if isinstance(harness, str) and harness.strip():
+            return harness.strip()
+    explicit = conv.get("harness")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    source_type = conv.get("source_type")
+    if isinstance(source_type, str):
+        return _SOURCE_TYPE_HARNESS.get(source_type)
+    return None
+
 
 def _unsupported_kg_message(entities: int, relationships: int) -> str:
     return (
@@ -561,7 +604,7 @@ class HttpSyncMethod(SyncMethod):
                     id, content, embedding, category, subcategory,
                     importance_score, memory_tier, access_count, last_accessed,
                     project, namespace, timestamp, session_id, user_id,
-                    searchable_content, reasoning, source_type
+                    searchable_content, reasoning, source_type, metadata
                 FROM conversations_v2
                 {where_clause}
                 ORDER BY timestamp DESC
@@ -591,6 +634,7 @@ class HttpSyncMethod(SyncMethod):
                     "searchable_content": row[14],
                     "reasoning": row[15],
                     "source_type": row[16],
+                    "metadata": _parse_conversation_metadata(row[17]),
                 }
                 for row in results
             ]
@@ -628,6 +672,7 @@ class HttpSyncMethod(SyncMethod):
             "importance_score": conv.get("importance_score", 0.5),
             "memory_tier": conv.get("memory_tier", "long_term"),
             "source_type": conv.get("source_type"),
+            "harness": _conversation_harness(conv),
             "project": conv.get("project"),
             "namespace": conv.get("namespace", "default"),
             "session_id": conv.get("session_id"),

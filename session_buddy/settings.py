@@ -489,6 +489,13 @@ class SessionConfig(_BaseConfig):
         default=None,
         description="Default project metadata for ingested Pax turns",
     )
+    pax_session_store_path: str | None = Field(
+        default=None,
+        description=(
+            "Path to Pax's session store (sessions.db), captured as the "
+            "store reference when a Pax hook payload carries no transcript_path"
+        ),
+    )
     enable_auto_commit: bool = Field(
         default=True,
         description="Enable auto-commit on checkpoint",

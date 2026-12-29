@@ -1,0 +1,55 @@
+{
+  "hooks": [
+    {
+      "command": [
+        "{python}",
+        "-m",
+        "session_buddy.hooks.pax",
+        "session_start"
+      ],
+      "event": "session_start",
+      "timeout": 15
+    },
+    {
+      "command": [
+        "{python}",
+        "-m",
+        "session_buddy.hooks.pax",
+        "session_end"
+      ],
+      "event": "session_end",
+      "timeout": 30
+    },
+    {
+      "command": [
+        "{python}",
+        "-m",
+        "session_buddy.hooks.pax",
+        "pre_compact"
+      ],
+      "event": "pre_compact",
+      "timeout": 15
+    },
+    {
+      "command": [
+        "{python}",
+        "-m",
+        "session_buddy.hooks.pax",
+        "user_prompt_submit"
+      ],
+      "event": "user_prompt_submit",
+      "timeout": 15
+    },
+    {
+      "command": [
+        "{python}",
+        "-m",
+        "session_buddy.hooks.pax",
+        "turn_end"
+      ],
+      "event": "turn_end",
+      "timeout": 15
+    }
+  ],
+  "version": 1
+}

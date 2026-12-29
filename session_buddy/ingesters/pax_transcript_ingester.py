@@ -69,6 +69,7 @@ from pathlib import Path
 
 import duckdb
 
+from session_buddy.hooks.pax.contract import PAX_HARNESS
 from session_buddy.stores.reflection_oneiric import (
     ReflectionDatabaseAdapterOneiric,
 )
@@ -468,6 +469,7 @@ class PaxTranscriptIngester:
             "turn_uuid": turn.uuid,
             "parent_uuid_chain": [parent_uuid] if parent_uuid else [],
             "extracted_at": extracted_at,
+            "harness": PAX_HARNESS,
         }
         if turn.timestamp:
             metadata["turn_timestamp"] = turn.timestamp
