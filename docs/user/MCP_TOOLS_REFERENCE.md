@@ -688,7 +688,7 @@ Note: `*_validated` tools are internal validation wrappers used by the server an
 
 - **[AI Integration Patterns](../features/AI_INTEGRATION.md)** - Advanced patterns
 
-- **[CLAUDE.md](../../CLAUDE.md)** - Development guide for contributors
+- **[AGENTS.md](../../AGENTS.md)** - Development guide for contributors
 
 - **[Configuration Reference](CONFIGURATION.md)** - Advanced setup options
 

@@ -990,7 +990,7 @@ ______________________________________________________________________
 
 - **[README.md](../../README.md)**: Project overview and quick start
 - **[QUICKSTART.md](../guides/QUICKSTART.md)**: 5-minute getting started guide
-- **[CLAUDE.md](../../CLAUDE.md)**: Development guidelines for Claude Code
+- **[AGENTS.md](../../AGENTS.md)**: Repository guidelines for contributors and AI assistants
 - **[CONTRIBUTING.md](../../CONTRIBUTING.md)**: Contribution guidelines
 - **[docs/user/MCP_TOOLS_REFERENCE.md](../user/MCP_TOOLS_REFERENCE.md)**: MCP tool documentation
 - **[docs/features/INTELLIGENCE_QUICK_START.md](../features/INTELLIGENCE_QUICK_START.md)**: Intelligence features guide
