@@ -334,10 +334,8 @@ class EntityExtractionEngine:
         start_time = utc_now()
 
         for provider in providers:
+            resp: Any | None = None  # Initialize to prevent "possibly unbound" error
             try:
-                resp: Any | None = (
-                    None  # Initialize to prevent "possibly unbound" error
-                )
                 for attempt in range(max(1, self.retries + 1)):
                     try:
                         resp = await asyncio.wait_for(
@@ -352,26 +350,51 @@ class EntityExtractionEngine:
                             raise
                         continue
                 assert resp is not None  # Type narrowing for pyright
-                pm = ProcessedMemory.model_validate_json(resp.content)
-                extraction_time = (utc_now() - start_time).total_seconds() * 1000
-                return EntityExtractionResult(
-                    processed_memory=pm,
-                    entities_count=len(pm.entities),
-                    relationships_count=len(pm.relationships),
-                    extraction_time_ms=extraction_time,
-                    llm_provider=provider,
-                )
             except Exception:
                 logger.exception(f"{provider} extraction failed")
+                self._log_extraction_outcome(provider, "transport_error")
                 continue
+
+            try:
+                pm = ProcessedMemory.model_validate_json(resp.content)
+            except Exception:
+                logger.exception(f"{provider} extraction returned invalid schema")
+                self._log_extraction_outcome(provider, "schema_error")
+                continue
+
+            extraction_time = (utc_now() - start_time).total_seconds() * 1000
+            self._log_extraction_outcome(provider, "ok")
+            return EntityExtractionResult(
+                processed_memory=pm,
+                entities_count=len(pm.entities),
+                relationships_count=len(pm.relationships),
+                extraction_time_ms=extraction_time,
+                llm_provider=provider,
+            )
 
         # Final fallback: pattern-based
         pm = await self.fallback_extractor.extract_entities(user_input, ai_output)
         extraction_time = (utc_now() - start_time).total_seconds() * 1000
+        self._log_extraction_outcome("pattern", "pattern")
         return EntityExtractionResult(
             processed_memory=pm,
             entities_count=len(pm.entities),
             relationships_count=len(pm.relationships),
             extraction_time_ms=extraction_time,
             llm_provider="pattern",
+        )
+
+    @staticmethod
+    def _log_extraction_outcome(provider: str, outcome: str) -> None:
+        """Log the Phase 2 outcome fields: provider and outcome.
+
+        One line carries both key=value pairs so log scraping can count
+        each distribution: ``entity_extraction.provider=<name>`` and
+        ``entity_extraction.outcome=<ok|schema_error|transport_error|pattern>``.
+        Phase 3 keeps these as its rollback signal.
+        """
+        logger.info(
+            "entity_extraction.provider=%s entity_extraction.outcome=%s",
+            provider,
+            outcome,
         )

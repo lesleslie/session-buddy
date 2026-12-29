@@ -456,6 +456,87 @@ class TestEntityExtractionEngineCascade:
         assert result.llm_provider == "pattern"
 
 
+class TestEntityExtractionOutcomeLogging:
+    """Phase 2 logs ``entity_extraction.provider`` and ``entity_extraction.outcome``."""
+
+    @staticmethod
+    def _valid_content() -> str:
+        return ProcessedMemory(
+            category="facts",
+            importance_score=0.7,
+            summary="LLM summary",
+            searchable_content="content",
+            reasoning="because",
+        ).model_dump_json()
+
+    async def test_outcome_ok_logs_provider_and_outcome(self, caplog) -> None:
+        engine = EntityExtractionEngine()
+
+        class FakeResponse:
+            def __init__(self, content: str) -> None:
+                self.content = content
+
+        fake = FakeResponse(self._valid_content())
+
+        async def fake_generate(messages, provider, temperature):
+            return fake
+
+        engine.manager = MagicMock()
+        engine.manager.generate = fake_generate
+
+        with caplog.at_level("INFO"):
+            result = await engine.extract_entities(user_input="x", ai_output="y")
+
+        assert result.llm_provider == "openai"
+        assert "entity_extraction.provider=openai" in caplog.text
+        assert "entity_extraction.outcome=ok" in caplog.text
+
+    async def test_outcome_transport_error_logs_when_every_provider_raises(
+        self, caplog
+    ) -> None:
+        engine = EntityExtractionEngine()
+        engine.timeout_s = 0.1
+        engine.retries = 0
+
+        async def fake_generate(messages, provider, temperature):
+            raise RuntimeError("provider unavailable")
+
+        engine.manager = MagicMock()
+        engine.manager.generate = fake_generate
+
+        with caplog.at_level("INFO"):
+            result = await engine.extract_entities(user_input="x", ai_output="y")
+
+        assert result.llm_provider == "pattern"
+        assert "entity_extraction.provider=openai" in caplog.text
+        assert "entity_extraction.outcome=transport_error" in caplog.text
+        assert "entity_extraction.provider=pattern" in caplog.text
+        assert "entity_extraction.outcome=pattern" in caplog.text
+
+    async def test_outcome_schema_error_logs_when_response_is_not_the_schema(
+        self, caplog
+    ) -> None:
+        engine = EntityExtractionEngine()
+        engine.timeout_s = 0.1
+        engine.retries = 0
+
+        class FakeResponse:
+            content = "{}"
+
+        async def fake_generate(messages, provider, temperature):
+            return FakeResponse()
+
+        engine.manager = MagicMock()
+        engine.manager.generate = fake_generate
+
+        with caplog.at_level("INFO"):
+            result = await engine.extract_entities(user_input="x", ai_output="y")
+
+        assert result.llm_provider == "pattern"
+        assert "entity_extraction.outcome=schema_error" in caplog.text
+        assert "entity_extraction.outcome=pattern" in caplog.text
+
+
 # ------------------------------------------------------------------
 # ProcessedMemory JSON round-trip
 # ------------------------------------------------------------------
