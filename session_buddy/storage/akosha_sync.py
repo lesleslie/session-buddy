@@ -74,6 +74,80 @@ def _summarize_failure_errors(errors: list[Any]) -> str:
     return f"{len(errors)} upload errors; first: {detail}"
 
 
+#: Statuses a receiver may return for a dry-run tool call that validated
+#: without writing. Akosha's patched tools may use any of these shapes.
+_DRY_RUN_OK_STATUSES = frozenset(
+    {"completed", "partial", "stored", "preview", "dry_run", "validated", "ok"}
+)
+
+
+def _dry_run_succeeded(result: dict[str, Any]) -> bool:
+    """Whether a dry-run tool result validated the rows without writing.
+
+    A receiver that does not understand ``dry_run`` rejects the call through
+    its tool schema (``status == "failed"``), which is treated as a failure
+    rather than a silent write.
+    """
+    status = result.get("status")
+    if status == "failed":
+        return False
+    if status in _DRY_RUN_OK_STATUSES:
+        return True
+    if result.get("error"):
+        return False
+    return any(
+        key in result
+        for key in ("would_write", "would_write_rows", "preview", "preview_rows")
+    )
+
+
+def _dry_run_counts(
+    result: dict[str, Any],
+    fallback_rows: list[dict[str, Any]],
+) -> tuple[int, list[Any]]:
+    """Extract ``(would_write count, preview rows)`` from a dry-run result.
+
+    Accepts the preview/count field names the Akosha receiver may return and
+    falls back to the locally serialized rows when the receiver validated the
+    batch without echoing them back.
+    """
+    preview: list[Any] = []
+    for key in ("preview", "preview_rows", "would_write_rows", "rows"):
+        value = result.get(key)
+        if isinstance(value, list):
+            preview = value
+            break
+
+    would_write: int | None = None
+    for key in ("would_write", "would_write_rows", "would_write_count", "validated"):
+        value = result.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            would_write = value
+            break
+    if would_write is None:
+        stored = result.get("stored")
+        if isinstance(stored, int) and not isinstance(stored, bool) and stored:
+            would_write = stored
+    if would_write is None and preview:
+        would_write = len(preview)
+
+    error_ids = {
+        str(error.get("memory_id") or error.get("id"))
+        for error in result.get("errors") or []
+        if isinstance(error, dict) and (error.get("memory_id") or error.get("id"))
+    }
+    accepted = [
+        row for row in fallback_rows if str(row.get("memory_id")) not in error_ids
+    ]
+    if would_write is None:
+        would_write = len(accepted)
+    if not preview and would_write:
+        preview = [
+            {"memory_id": row.get("memory_id")} for row in accepted[:would_write]
+        ]
+    return would_write, preview
+
+
 class HttpSyncMethod(SyncMethod):
     """HTTP sync method for direct upload to Akosha.
 
@@ -185,6 +259,7 @@ class HttpSyncMethod(SyncMethod):
         self,
         upload_reflections: bool = True,
         upload_knowledge_graph: bool = True,
+        dry_run: bool = False,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Sync memories via HTTP POST to Akosha.
@@ -195,6 +270,10 @@ class HttpSyncMethod(SyncMethod):
         Args:
             upload_reflections: Whether to upload reflections
             upload_knowledge_graph: Whether to upload knowledge graph
+            dry_run: Rehearse the push against the live receiver. The Akosha
+                store tools are called with ``dry_run=True`` so they validate
+                and return what they would write without storing rows; local
+                sync state is not advanced and no rows are written.
             **kwargs: Additional parameters (batch_size, incremental)
 
         Returns:
@@ -219,7 +298,8 @@ class HttpSyncMethod(SyncMethod):
 
         logger.info(f"Starting HTTP sync to Akosha: {akosha_url}")
 
-        stats = self._init_sync_stats()
+        stats = self._init_sync_stats(dry_run=dry_run)
+        previous_sync_state = dict(self._last_sync_timestamp)
 
         try:
             async with AkoshaMCPClient(
@@ -234,21 +314,30 @@ class HttpSyncMethod(SyncMethod):
                     upload_reflections,
                     upload_knowledge_graph,
                     stats,
+                    dry_run=dry_run,
                 )
 
-            self._update_sync_state()
+            if not dry_run:
+                self._update_sync_state()
 
             duration = time.monotonic() - start_time
 
-            logger.info(
-                f"HTTP sync completed: {stats['memories_uploaded']} memories, "
-                f"{stats['reflections_uploaded']} reflections, "
-                f"{stats['entities_uploaded']} entities, "
-                f"{stats['relationships_uploaded']} relationships, "
-                f"{stats['bytes_transferred']} bytes in {duration:.2f}s"
-            )
+            if dry_run:
+                logger.info(
+                    f"HTTP sync dry run completed: "
+                    f"{stats.get('would_write', 0)} rows would be written "
+                    f"in {duration:.2f}s"
+                )
+            else:
+                logger.info(
+                    f"HTTP sync completed: {stats['memories_uploaded']} memories, "
+                    f"{stats['reflections_uploaded']} reflections, "
+                    f"{stats['entities_uploaded']} entities, "
+                    f"{stats['relationships_uploaded']} relationships, "
+                    f"{stats['bytes_transferred']} bytes in {duration:.2f}s"
+                )
 
-            return self._build_sync_result(stats, duration)
+            return self._build_sync_result(stats, duration, dry_run=dry_run)
 
         except (
             MCPClientError,
@@ -270,11 +359,14 @@ class HttpSyncMethod(SyncMethod):
                 method="http",
                 original=e,
             ) from e
+        finally:
+            if dry_run:
+                self._last_sync_timestamp = previous_sync_state
 
-    def _init_sync_stats(self) -> dict[str, Any]:
+    def _init_sync_stats(self, dry_run: bool = False) -> dict[str, Any]:
         """Initialize sync statistics dictionary."""
         errors: list[dict[str, Any]] = []
-        return {
+        stats: dict[str, Any] = {
             "memories_uploaded": 0,
             "reflections_uploaded": 0,
             "entities_uploaded": 0,
@@ -282,6 +374,10 @@ class HttpSyncMethod(SyncMethod):
             "bytes_transferred": 0,
             "errors": errors,
         }
+        if dry_run:
+            stats["would_write"] = 0
+            stats["preview"] = []
+        return stats
 
     async def _sync_with_client(
         self,
@@ -292,6 +388,7 @@ class HttpSyncMethod(SyncMethod):
         upload_reflections: bool,
         upload_knowledge_graph: bool,
         stats: dict[str, Any],
+        dry_run: bool = False,
     ) -> None:
         """Execute all sync operations with HTTP client."""
         memories_result = await self._sync_conversations(
@@ -299,10 +396,14 @@ class HttpSyncMethod(SyncMethod):
             akosha_url=akosha_url,
             batch_size=batch_size,
             incremental=incremental,
+            dry_run=dry_run,
         )
         stats["memories_uploaded"] = memories_result["count"]
         stats["bytes_transferred"] += memories_result["bytes"]
         stats["errors"].extend(memories_result.get("errors", []))
+        if dry_run:
+            stats["would_write"] += memories_result.get("would_write", 0)
+            stats["preview"].extend(memories_result.get("preview", []))
 
         if upload_reflections:
             reflections_result = await self._sync_reflections(
@@ -310,10 +411,14 @@ class HttpSyncMethod(SyncMethod):
                 akosha_url=akosha_url,
                 batch_size=batch_size,
                 incremental=incremental,
+                dry_run=dry_run,
             )
             stats["reflections_uploaded"] = reflections_result["count"]
             stats["bytes_transferred"] += reflections_result["bytes"]
             stats["errors"].extend(reflections_result.get("errors", []))
+            if dry_run:
+                stats["would_write"] += reflections_result.get("would_write", 0)
+                stats["preview"].extend(reflections_result.get("preview", []))
 
         if upload_knowledge_graph:
             kg_result = await self._sync_knowledge_graph(
@@ -334,7 +439,10 @@ class HttpSyncMethod(SyncMethod):
         self._save_sync_state()
 
     def _build_sync_result(
-        self, stats: dict[str, Any], duration: float
+        self,
+        stats: dict[str, Any],
+        duration: float,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Build final sync result dictionary."""
         errors: list[dict[str, Any]] = stats["errors"]
@@ -355,6 +463,10 @@ class HttpSyncMethod(SyncMethod):
             "duration_seconds": duration,
             "errors": errors or None,
         }
+        if dry_run:
+            result["dry_run"] = True
+            result["would_write"] = stats.get("would_write", 0)
+            result["preview"] = stats.get("preview", [])
         if not success:
             result["error"] = _summarize_failure_errors(failure_errors)
         return result
@@ -365,6 +477,7 @@ class HttpSyncMethod(SyncMethod):
         akosha_url: str,
         batch_size: int,
         incremental: bool,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Sync conversations from DuckDB to Akosha.
 
@@ -373,9 +486,11 @@ class HttpSyncMethod(SyncMethod):
             akosha_url: Akosha MCP endpoint URL
             batch_size: Number of records per batch
             incremental: Only sync records modified since last sync
+            dry_run: Rehearse against the receiver without writing rows
 
         Returns:
-            Dict with count, bytes, and errors
+            Dict with count, bytes, and errors (plus would_write/preview on
+            dry runs)
         """
         conversations = await self._fetch_conversations(
             incremental=incremental, batch_size=batch_size
@@ -383,7 +498,11 @@ class HttpSyncMethod(SyncMethod):
 
         if not conversations:
             logger.debug("No conversations to sync")
-            return {"count": 0, "bytes": 0, "errors": []}
+            summary: dict[str, Any] = {"count": 0, "bytes": 0, "errors": []}
+            if dry_run:
+                summary["would_write"] = 0
+                summary["preview"] = []
+            return summary
 
         # Convert to Akosha format
         memories = [self._serialize_conversation(conv) for conv in conversations]
@@ -394,6 +513,7 @@ class HttpSyncMethod(SyncMethod):
             akosha_url=akosha_url,
             memories=memories,
             batch_size=batch_size,
+            dry_run=dry_run,
         )
 
         return result
@@ -536,6 +656,7 @@ class HttpSyncMethod(SyncMethod):
         akosha_url: str,
         batch_size: int,
         incremental: bool,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Sync reflections from DuckDB to Akosha.
 
@@ -544,9 +665,11 @@ class HttpSyncMethod(SyncMethod):
             akosha_url: Akosha MCP endpoint URL
             batch_size: Number of records per batch
             incremental: Only sync records modified since last sync
+            dry_run: Rehearse against the receiver without writing rows
 
         Returns:
-            Dict with count, bytes, and errors
+            Dict with count, bytes, and errors (plus would_write/preview on
+            dry runs)
         """
         reflections = await self._fetch_reflections(
             incremental=incremental, batch_size=batch_size
@@ -554,25 +677,47 @@ class HttpSyncMethod(SyncMethod):
 
         if not reflections:
             logger.debug("No reflections to sync")
-            return {"count": 0, "bytes": 0, "errors": []}
+            summary: dict[str, Any] = {"count": 0, "bytes": 0, "errors": []}
+            if dry_run:
+                summary["would_write"] = 0
+                summary["preview"] = []
+            return summary
 
         # Upload reflections one at a time via akosha_store_memory (Akosha has
         # no separate reflection tool).
         uploaded = 0
         total_bytes = 0
+        would_write = 0
+        preview_rows: list[Any] = []
         errors: list[dict[str, Any]] = []
 
         for reflection in reflections:
             try:
                 serialized = self._serialize_reflection(reflection)
+                arguments: dict[str, Any] = dict(serialized)
+                if dry_run:
+                    arguments["dry_run"] = True
                 result = await self._call_mcp_tool(
                     client=client,
                     akosha_url=akosha_url,
                     tool_name=AKOSHA_STORE_MEMORY_TOOL,
-                    arguments=serialized,
+                    arguments=arguments,
                 )
 
-                if result.get("status") == "stored":
+                if dry_run:
+                    if _dry_run_succeeded(result):
+                        count, preview = _dry_run_counts(result, [serialized])
+                        would_write += count
+                        preview_rows.extend(preview)
+                        total_bytes += len(json.dumps(serialized))
+                    else:
+                        errors.append(
+                            {
+                                "id": reflection["id"],
+                                "error": result.get("error", "Unknown error"),
+                            }
+                        )
+                elif result.get("status") == "stored":
                     uploaded += 1
                     total_bytes += len(json.dumps(serialized))
                 else:
@@ -592,7 +737,11 @@ class HttpSyncMethod(SyncMethod):
             ) as e:
                 errors.append({"id": reflection["id"], "error": str(e)})
 
-        return {"count": uploaded, "bytes": total_bytes, "errors": errors}
+        summary = {"count": uploaded, "bytes": total_bytes, "errors": errors}
+        if dry_run:
+            summary["would_write"] = would_write
+            summary["preview"] = preview_rows
+        return summary
 
     async def _fetch_reflections(
         self,
@@ -912,6 +1061,7 @@ class HttpSyncMethod(SyncMethod):
         akosha_url: str,
         memories: list[dict[str, Any]],
         batch_size: int,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Upload memories in batches to Akosha.
 
@@ -920,12 +1070,17 @@ class HttpSyncMethod(SyncMethod):
             akosha_url: Akosha MCP endpoint URL
             memories: List of serialized memories
             batch_size: Number of memories per batch
+            dry_run: Pass ``dry_run=True`` to the receiver so it validates and
+                returns what it would write without storing rows
 
         Returns:
-            Dict with count, bytes, and errors
+            Dict with count, bytes, and errors (plus would_write/preview on
+            dry runs)
         """
         total_uploaded = 0
         total_bytes = 0
+        total_would_write = 0
+        preview_rows: list[Any] = []
         all_errors: list[dict[str, Any]] = []
 
         # Process in batches
@@ -937,15 +1092,28 @@ class HttpSyncMethod(SyncMethod):
             # Retry logic with exponential backoff
             for attempt in range(MAX_RETRIES):
                 try:
+                    arguments: dict[str, Any] = {"memories": batch}
+                    if dry_run:
+                        arguments["dry_run"] = True
                     result = await self._call_mcp_tool(
                         client=client,
                         akosha_url=akosha_url,
                         tool_name=AKOSHA_BATCH_STORE_MEMORIES_TOOL,
-                        arguments={"memories": batch},
+                        arguments=arguments,
                     )
 
-                    if result.get("status") in ("completed", "partial"):
-                        total_uploaded += result.get("stored", 0)
+                    if dry_run:
+                        succeeded = _dry_run_succeeded(result)
+                    else:
+                        succeeded = result.get("status") in ("completed", "partial")
+
+                    if succeeded:
+                        if dry_run:
+                            count, preview = _dry_run_counts(result, batch)
+                            total_would_write += count
+                            preview_rows.extend(preview)
+                        else:
+                            total_uploaded += result.get("stored", 0)
                         total_bytes += batch_bytes
 
                         # Collect errors from partial success
@@ -993,7 +1161,15 @@ class HttpSyncMethod(SyncMethod):
                     )
                     break
 
-        return {"count": total_uploaded, "bytes": total_bytes, "errors": all_errors}
+        summary: dict[str, Any] = {
+            "count": total_uploaded,
+            "bytes": total_bytes,
+            "errors": all_errors,
+        }
+        if dry_run:
+            summary["would_write"] = total_would_write
+            summary["preview"] = preview_rows
+        return summary
 
     async def _call_mcp_tool(
         self,
@@ -1095,16 +1271,23 @@ class HybridAkoshaSync:
         force_method: Literal["auto", "cloud", "http"] = "auto",
         upload_reflections: bool = True,
         upload_knowledge_graph: bool = True,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Sync memories using the configured method.
 
         In auto mode, cloud is tried when configured (with no HTTP
         fallback), and HTTP is used only when no cloud is configured.
 
+        With ``dry_run=True``, only the HTTP Akosha receiver path can be
+        rehearsed: cloud sync has no preview, so it is skipped in auto mode
+        and rejected when forced. No rows are written and no sync state is
+        advanced.
+
         Args:
             force_method: Force specific method ("auto", "cloud", "http")
             upload_reflections: Whether to upload reflection database
             upload_knowledge_graph: Whether to upload knowledge graph database
+            dry_run: Rehearse against the live Akosha receiver without writing
 
         Returns:
             Sync result dictionary with method, success status, and metadata
@@ -1123,6 +1306,20 @@ class HybridAkoshaSync:
         """
         # If method forced, use only that method
         if force_method != "auto":
+            if dry_run and force_method != "http":
+                raise HybridSyncError(
+                    message=(
+                        f"Requested method '{force_method}' does not support "
+                        "dry_run; only the http Akosha receiver can preview"
+                    ),
+                    method="hybrid",
+                    errors=[
+                        {
+                            "method": force_method,
+                            "error": "dry_run is only supported for http sync",
+                        }
+                    ],
+                )
             method = self._get_method(force_method)
             if method is None:
                 raise HybridSyncError(
@@ -1132,6 +1329,12 @@ class HybridAkoshaSync:
                 )
 
             logger.info(f"Using forced method: {force_method}")
+            if dry_run:
+                return await method.sync(
+                    upload_reflections=upload_reflections,
+                    upload_knowledge_graph=upload_knowledge_graph,
+                    dry_run=True,
+                )
             return await method.sync(
                 upload_reflections=upload_reflections,
                 upload_knowledge_graph=upload_knowledge_graph,
@@ -1143,10 +1346,16 @@ class HybridAkoshaSync:
         for method in self.methods:
             method_name = method.get_method_name()
 
-            if method_name == "cloud" and not self.config.should_use_cloud:
-                continue
-            if method_name == "http" and not self.config.should_use_http:
-                continue
+            if dry_run:
+                # Cloud cannot rehearse; only the Akosha receiver HTTP path
+                # has dry-run validation.
+                if method_name != "http":
+                    continue
+            else:
+                if method_name == "cloud" and not self.config.should_use_cloud:
+                    continue
+                if method_name == "http" and not self.config.should_use_http:
+                    continue
 
             # Check if method is available
             if not method.is_available():
@@ -1157,10 +1366,17 @@ class HybridAkoshaSync:
             try:
                 logger.info(f"Trying sync method: {method_name}")
 
-                result = await method.sync(
-                    upload_reflections=upload_reflections,
-                    upload_knowledge_graph=upload_knowledge_graph,
-                )
+                if dry_run:
+                    result = await method.sync(
+                        upload_reflections=upload_reflections,
+                        upload_knowledge_graph=upload_knowledge_graph,
+                        dry_run=True,
+                    )
+                else:
+                    result = await method.sync(
+                        upload_reflections=upload_reflections,
+                        upload_knowledge_graph=upload_knowledge_graph,
+                    )
 
                 if result.get("success"):
                     logger.info(f"Sync successful using method: {method_name}")

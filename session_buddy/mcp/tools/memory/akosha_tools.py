@@ -26,6 +26,7 @@ logger = _get_logger()
 async def session_buddy_sync_to_akosha(
     method: Literal["auto", "cloud", "http"] = "auto",
     enable_fallback: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Sync memories to Akosha using the configured method.
 
@@ -41,6 +42,10 @@ async def session_buddy_sync_to_akosha(
             - "http": Force HTTP sync only (dev/testing)
         enable_fallback: Deprecated compatibility flag; cloud failures do not
             fall back to HTTP
+        dry_run: Rehearse the push against the live Akosha receiver with the
+            store tools' ``dry_run=True``. Returns a preview and
+            ``would_write`` count without writing rows or advancing sync state.
+            Only the HTTP receiver path supports this.
 
     Returns:
         Sync result dictionary with:
@@ -96,8 +101,11 @@ async def session_buddy_sync_to_akosha(
         sync = HybridAkoshaSync(config)
 
         # Perform sync
-        logger.info(f"Manual sync triggered: method={method}")
-        result = await sync.sync_memories(force_method=method)
+        logger.info(f"Manual sync triggered: method={method}, dry_run={dry_run}")
+        if dry_run:
+            result = await sync.sync_memories(force_method=method, dry_run=True)
+        else:
+            result = await sync.sync_memories(force_method=method)
 
         # Add metadata
         result["triggered_by"] = "manual"
