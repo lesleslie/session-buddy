@@ -275,6 +275,10 @@ class TestEmbeddingHealthFeed:
 
         route_body = json.loads(route_response.body)
         assert tool_status_code == route_response.status_code == 503
+        # The tool_annotations feed stamps each probe with its own
+        # timestamp; drop it so the two snapshots compare on feed state.
+        for surface in (body, route_body):
+            surface["checks"]["tool_annotations"].pop("last_updated_timestamp", None)
         assert body == route_body
 
 
@@ -413,7 +417,7 @@ class TestStartupGateLifespan:
         assert state.reachable is False
         assert state.errors_total == 1
 
-        body = so._build_health_snapshot()
+        body = await so._build_health_snapshot()
         assert body["checks"]["embedding"]["status"] == "failed"
         assert body["checks"]["_aggregate"]["data_feeds_ok"] is False
         assert body["status"] == "failed"

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
@@ -352,6 +353,12 @@ class TestGetHealthMatchesHttpRoute:
         route_response: JSONResponse = await so.health_check(request=None)
         route_body = _json_body(route_response)
 
+        # The tool_annotations feed stamps each probe with its own
+        # ``last_updated_timestamp``; drop it so the two snapshots taken
+        # microseconds apart compare on feed state.
+        for surface in (tool_body, route_body):
+            surface["checks"]["tool_annotations"].pop("last_updated_timestamp", None)
+
         # The HTTP body omits the synthetic status_code field; the
         # MCP body carries it. After popping, the dicts must match.
         assert tool_body == route_body
@@ -370,6 +377,9 @@ class TestGetHealthMatchesHttpRoute:
 
         route_response = await so.health_check(request=None)
         route_body = _json_body(route_response)
+
+        for surface in (tool_body, route_body):
+            surface["checks"]["tool_annotations"].pop("last_updated_timestamp", None)
 
         assert tool_body == route_body
         assert tool_status_code == route_response.status_code
@@ -415,3 +425,184 @@ class TestHealthFeedHalflifeOverride:
         finally:
             if prior is not None:
                 os.environ["HEALTH_FEED_HALFLIFE_SECONDS"] = prior
+
+
+_ANNOTATION_HINTS: dict[str, bool] = {
+    "read_only_hint": True,
+    "destructive_hint": False,
+    "idempotent_hint": True,
+    "open_world_hint": False,
+}
+
+
+def _served_tool(name: str, *, annotated: bool) -> Any:
+    """A tool object as ``tools/list`` carries it, annotated or bare."""
+    annotations = SimpleNamespace(**_ANNOTATION_HINTS) if annotated else None
+    return SimpleNamespace(name=name, annotations=annotations)
+
+
+def _stable_feed(check: dict[str, Any]) -> dict[str, Any]:
+    """Drop the point-in-time timestamp so two calls can be compared."""
+    return {
+        key: value for key, value in check.items() if key != "last_updated_timestamp"
+    }
+
+
+class TestToolAnnotationsHealthFeed:
+    """The ``tool_annotations`` feed (mcp-common 0.41.0, REQ-FLEETMEM-004)."""
+
+    async def test_healthy_when_every_tool_is_annotated(
+        self, halflife: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """All served tools annotated → healthy entry with full coverage."""
+        from session_buddy import server_optimized as so
+
+        _install_signer_snapshot(cycles_total=10, errors_total=0)
+        _install_publisher_snapshot(cycles_total=10, errors_total=0)
+
+        async def _list_tools(*_args: Any, **_kwargs: Any) -> list[Any]:
+            return [
+                _served_tool("session_buddy_get_health", annotated=True),
+                _served_tool("session_buddy_list_sessions", annotated=True),
+            ]
+
+        monkeypatch.setattr(so.mcp, "list_tools", _list_tools)
+
+        body = await so.get_health()
+        check = body["checks"]["tool_annotations"]
+
+        assert check["status"] == "healthy"
+        assert check["ok"] is True
+        assert check["healthy"] is True
+        assert check["annotated_count"] == check["total_count"] == 2
+        assert check["missing_count"] == 0
+        assert check["reason_codes"] == []
+        assert check["feed"] == "tool_annotations"
+        assert check["source"] == (
+            "mcp_common.health.tool_annotations.collect_tool_annotations_health"
+        )
+        for field in (
+            "entities_count",
+            "last_updated_timestamp",
+            "cycles_total",
+            "errors_total",
+        ):
+            assert field in check
+        assert body["status"] == "healthy"
+        assert body["checks"]["_aggregate"]["data_feeds_ok"] is True
+
+    async def test_degraded_when_a_tool_is_unannotated(
+        self, halflife: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One unannotated tool → degraded entry with a non-zero missing count."""
+        from session_buddy import server_optimized as so
+
+        _install_signer_snapshot(cycles_total=10, errors_total=0)
+        _install_publisher_snapshot(cycles_total=10, errors_total=0)
+
+        async def _list_tools(*_args: Any, **_kwargs: Any) -> list[Any]:
+            return [
+                _served_tool("session_buddy_get_health", annotated=True),
+                _served_tool("session_buddy_unannotated", annotated=False),
+            ]
+
+        monkeypatch.setattr(so.mcp, "list_tools", _list_tools)
+
+        body = await so.get_health()
+        check = body["checks"]["tool_annotations"]
+
+        assert check["ok"] is False
+        assert check["status"] == "degraded"
+        assert check["healthy"] is False
+        assert check["missing_count"] == 1
+        assert check["missing_count"] > 0
+        assert check["annotated_count"] == 1
+        assert check["total_count"] == 2
+        assert check["reason_codes"]
+        assert check["errors_total"] == 1
+        assert body["status"] == "degraded"
+        assert body["status_code"] == 503
+        assert body["checks"]["_aggregate"]["data_feeds_ok"] is False
+        assert body["checks"]["_aggregate"]["status"] == "degraded"
+
+    async def test_listing_failure_degrades_entry_without_breaking_health(
+        self, halflife: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A tools/list failure records degraded instead of raising."""
+        from session_buddy import server_optimized as so
+
+        _install_signer_snapshot(cycles_total=10, errors_total=0)
+        _install_publisher_snapshot(cycles_total=10, errors_total=0)
+
+        async def _failing_list_tools(*_args: Any, **_kwargs: Any) -> list[Any]:
+            msg = "tools/list unavailable"
+            raise RuntimeError(msg)
+
+        monkeypatch.setattr(so.mcp, "list_tools", _failing_list_tools)
+
+        body = await so.get_health()
+        check = body["checks"]["tool_annotations"]
+
+        assert check["ok"] is False
+        assert check["status"] == "degraded"
+        assert check["healthy"] is False
+        assert check["reason_codes"] == ["tool_listing_failed"]
+        assert check["feed"] == "tool_annotations"
+        assert check["source"]
+        assert body["status_code"] == 503
+
+    async def test_missing_annotation_increments_counter(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The ``mcp_common.tool.annotation_missing`` counter records misses."""
+        from session_buddy import server_optimized as so
+        from session_buddy.mcp.metrics import get_metrics
+
+        async def _list_tools(*_args: Any, **_kwargs: Any) -> list[Any]:
+            return [_served_tool("session_buddy_unannotated", annotated=False)]
+
+        monkeypatch.setattr(so.mcp, "list_tools", _list_tools)
+        registry = get_metrics().registry
+        labels = {"repo": "session-buddy"}
+        before = (
+            registry.get_sample_value(
+                "mcp_common_tool_annotation_missing_total", labels
+            )
+            or 0.0
+        )
+
+        await so._tool_annotations_check(so.mcp)
+
+        after = registry.get_sample_value(
+            "mcp_common_tool_annotation_missing_total", labels
+        )
+        assert after is not None
+        assert after > before
+
+    async def test_entry_agrees_between_http_and_mcp(
+        self, halflife: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An unannotated tool degrades both surfaces identically."""
+        from session_buddy import server_optimized as so
+
+        _install_signer_snapshot(cycles_total=10, errors_total=0)
+        _install_publisher_snapshot(cycles_total=10, errors_total=0)
+
+        async def _list_tools(*_args: Any, **_kwargs: Any) -> list[Any]:
+            return [_served_tool("session_buddy_unannotated", annotated=False)]
+
+        monkeypatch.setattr(so.mcp, "list_tools", _list_tools)
+
+        tool_body = await so.get_health()
+        tool_status_code = tool_body.pop("status_code")
+        route_response = await so.health_check(request=None)
+        route_body = _json_body(route_response)
+
+        http_check = route_body["checks"]["tool_annotations"]
+        mcp_check = tool_body["checks"]["tool_annotations"]
+        assert http_check["status"] == "degraded"
+        assert http_check["missing_count"] > 0
+        assert http_check["reason_codes"]
+        assert _stable_feed(mcp_check) == _stable_feed(http_check)
+        assert tool_status_code == route_response.status_code == 503
+        assert tool_body["status"] == route_body["status"]

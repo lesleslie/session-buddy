@@ -176,7 +176,7 @@ async def test_health_snapshot_reads_healthy_after_the_lifespan(
     async with cm:
         pass
 
-    body = server_optimized._build_health_snapshot()
+    body = await server_optimized._build_health_snapshot()
     checks = body["checks"]
     bodai = checks["bodai_events"]
 

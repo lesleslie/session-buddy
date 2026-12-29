@@ -6,6 +6,8 @@ This is the refactored, modular version of the session management server.
 It's organized into focused modules for better maintainability and performance.
 """
 
+from __future__ import annotations
+
 import asyncio
 import inspect
 import os
@@ -626,6 +628,67 @@ def _emit_health_metrics(
         )
 
 
+#: Producer behind the ``tool_annotations`` health feed. The /health body
+#: carries this as the feed's ``source`` so an operator can name what
+#: populates it.
+_TOOL_ANNOTATIONS_SOURCE = (
+    "mcp_common.health.tool_annotations.collect_tool_annotations_health"
+)
+
+
+async def _tool_annotations_check(server: Any) -> dict[str, object]:
+    """Report the ``tool_annotations`` feed for the served ``tools/list``.
+
+    Phase 4 of the fleet memory retrieval quality plan (REQ-FLEETMEM-004):
+    every served tool should carry the four ``ToolAnnotations`` hints.
+    The measurement lists through the live FastMCP server so its
+    ``ToolAnnotationsTransform`` has applied, and the
+    ``mcp_common.tool.annotation_missing`` counter lands on the private
+    health registry the ``/metrics`` route already scrapes.
+
+    A listing failure must not break ``/health``: it records a degraded
+    entry with a reason code instead of raising.
+    """
+    from mcp_common.health.tool_annotations import (
+        collect_tool_annotations_health,
+    )
+
+    from session_buddy.mcp.metrics import get_metrics
+
+    try:
+        entry = await collect_tool_annotations_health(
+            server,
+            registry=get_metrics().registry,
+            repo="session-buddy",
+        )
+    except Exception:  # health probe must never break /health
+        logger.exception("tool_annotations health measurement failed")
+        return {
+            "ok": False,
+            "status": "degraded",
+            "healthy": False,
+            "reason_codes": ["tool_listing_failed"],
+            "feed": "tool_annotations",
+            "source": _TOOL_ANNOTATIONS_SOURCE,
+            "entities_count": 0,
+            "last_updated_timestamp": None,
+            "cycles_total": 0,
+            "errors_total": 1,
+            "annotated_count": 0,
+            "total_count": 0,
+            "missing_count": 0,
+        }
+    status = str(entry.get("status", ""))
+    return {
+        **entry,
+        # warming_up (an empty, not-yet-populated listing) is operational
+        # on /health, matching the other MCP-local feeds.
+        "ok": bool(entry.get("healthy")) or status == "warming_up",
+        "feed": "tool_annotations",
+        "source": _TOOL_ANNOTATIONS_SOURCE,
+    }
+
+
 def _apply_embedding_health_details(
     check: dict[str, object],
     embedding_feed: Any,
@@ -695,6 +758,7 @@ def _build_health_checks(
     signer_state_snapshot: Any,
     publisher_state_snapshot: Any,
     embedding_check: dict[str, object],
+    tool_annotations_check: dict[str, object],
 ) -> dict[str, dict[str, object]]:
     return {
         "skills_signer": {
@@ -720,6 +784,7 @@ def _build_health_checks(
             "errors_total": publisher_state_snapshot.errors_total,
         },
         "embedding": embedding_check,
+        "tool_annotations": tool_annotations_check,
     }
 
 
@@ -742,20 +807,36 @@ def _build_aggregate_health_check(
     publisher_verdict: Any,
     embedding_verdict: Any,
     halflife_seconds: float,
+    tool_annotations_check: dict[str, object] | None = None,
 ) -> dict[str, object]:
+    tool_annotations_ok = (
+        True
+        if tool_annotations_check is None
+        else bool(tool_annotations_check.get("ok"))
+    )
+    status = snap["status"].value
+    reason_codes = [c.value for c in snap["reason_codes"]]
+    if not tool_annotations_ok:
+        if _STATUS_SEVERITY.get(status, 0) < _STATUS_SEVERITY["degraded"]:
+            status = "degraded"
+        if tool_annotations_check is not None:
+            raw_codes = tool_annotations_check.get("reason_codes") or []
+            if isinstance(raw_codes, list):
+                reason_codes.extend(str(code) for code in raw_codes)
     return {
-        "status": snap["status"].value,
-        "reason_codes": [c.value for c in snap["reason_codes"]],
+        "status": status,
+        "reason_codes": reason_codes,
         "data_feeds_ok": (
             verdict["healthy"]
             and publisher_verdict["healthy"]
             and embedding_verdict["healthy"]
+            and tool_annotations_ok
         ),
         "halflife_seconds": halflife_seconds,
     }
 
 
-def _build_health_snapshot() -> dict[str, object]:
+async def _build_health_snapshot() -> dict[str, object]:
     """Return the canonical Session-Buddy health snapshot body.
 
     Phase 1.3 (mcp-health-check-enrichment): both the ``GET /health``
@@ -765,6 +846,10 @@ def _build_health_snapshot() -> dict[str, object]:
     ``mcp_common.health.aggregator.aggregate_feed_states`` and emits
     the canonical health metrics into the shared Prometheus
     registry via ``mcp_common.health.metrics.update_health_metrics``.
+
+    The ``tool_annotations`` feed is measured through the live FastMCP
+    server (mcp-common 0.41.0, REQ-FLEETMEM-004) so the body reports
+    annotated-count / total-count alongside the four feed fields.
 
     The returned ``body`` dict always carries the canonical
     ``HealthSnapshot`` envelope (``status``, ``checks``,
@@ -819,19 +904,27 @@ def _build_health_snapshot() -> dict[str, object]:
         embedding_info,
         embedding_healthy_capable,
     )
+    tool_annotations_check = await _tool_annotations_check(mcp)
     checks = _build_health_checks(
         verdict,
         publisher_verdict,
         signer_state_snapshot,
         publisher_state_snapshot,
         embedding_check,
+        tool_annotations_check,
     )
     _apply_signer_manifest_fields(checks, state)
 
-    worst_status = snap["status"].value
-    checks["_aggregate"] = _build_aggregate_health_check(
-        snap, verdict, publisher_verdict, embedding_verdict, halflife_seconds
+    aggregate_check = _build_aggregate_health_check(
+        snap,
+        verdict,
+        publisher_verdict,
+        embedding_verdict,
+        halflife_seconds,
+        tool_annotations_check,
     )
+    worst_status = str(aggregate_check["status"])
+    checks["_aggregate"] = aggregate_check
     body: dict[str, object] = {
         "status": worst_status,
         "service": "session-buddy",
@@ -888,7 +981,7 @@ async def health_check(request: Any) -> Any:
     """
     from starlette.responses import JSONResponse
 
-    body = _build_health_snapshot()
+    body = await _build_health_snapshot()
     worst_status = str(body["status"])
     return JSONResponse(body, status_code=_http_status_for(worst_status))
 
@@ -918,7 +1011,7 @@ async def get_health() -> dict[str, object]:
         served by the ``/health`` HTTP route plus a synthetic
         ``status_code`` field for orchestrator convenience.
     """
-    body = _build_health_snapshot()
+    body = await _build_health_snapshot()
     worst_status = str(body["status"])
     body["status_code"] = _http_status_for(worst_status)
     return body
