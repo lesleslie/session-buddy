@@ -718,6 +718,26 @@ def _check_for_changes(directory: Path) -> tuple[list[str], list[str], list[str]
     return modified_files, untracked_files, output
 
 
+def _normalize_explicit_files(
+    explicit_files: list[str] | None,
+) -> list[str] | None:
+    """Keep only repository-relative, non-escaping explicit paths; `None` if none remain."""
+    if not explicit_files:
+        return None
+    cleaned: list[str] = []
+    for raw in explicit_files:
+        if not isinstance(raw, str):
+            continue
+        path = raw.strip()
+        if not path or "\x00" in path or Path(path).is_absolute():
+            continue
+        if any(part == ".." for part in Path(path).parts):
+            continue
+        if path not in cleaned:
+            cleaned.append(path)
+    return cleaned or None
+
+
 def _perform_staging_and_commit(
     directory: Path,
     project: str,
@@ -733,6 +753,7 @@ def _perform_staging_and_commit(
     to ``git add -A`` (which is safe there). On main, an empty list
     refuses (see ``stage_files`` policy).
     """
+    explicit_files = _normalize_explicit_files(explicit_files)
     output = []
 
     # Create commit message
@@ -751,7 +772,7 @@ def _perform_staging_and_commit(
     in_git_repo = is_git_repository(directory)
     is_worktree = _is_worktree(directory) if in_git_repo else False
     if explicit_files:
-        stage_cmd = ["git", "add", "--", *explicit_files]
+        stage_cmd = ["git", "add", "-A", "--", *explicit_files]
     elif in_git_repo and is_worktree:
         stage_cmd = ["git", "add", "-A"]
     elif in_git_repo and not explicit_files:
@@ -842,6 +863,7 @@ def create_checkpoint_commit(
     valid, error, output = _validate_git_repository(directory)
     if not valid:
         return False, error, output
+    explicit_files = _normalize_explicit_files(explicit_files)
 
     try:
         # Check for changes
@@ -850,6 +872,18 @@ def create_checkpoint_commit(
 
         if not modified_files and not untracked_files:
             return True, "clean", output
+
+        # Explicit paths may include new (untracked) files, which the
+        # modified-only branch below would otherwise refuse.
+        if explicit_files:
+            success, result, commit_output = _perform_staging_and_commit(
+                directory,
+                project,
+                quality_score,
+                explicit_files=explicit_files,
+            )
+            output.extend(commit_output)
+            return success, result, output
 
         # Handle modified files
         if modified_files:

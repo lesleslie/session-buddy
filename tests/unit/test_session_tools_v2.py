@@ -637,6 +637,45 @@ class TestCheckpointImpl:
             result = await session_tools._checkpoint_impl("/test/dir")
             assert "failed" in result.lower()
 
+    @pytest.mark.asyncio
+    async def test_checkpoint_impl_forwards_explicit_files(
+        self, mock_session_lifecycle_manager
+    ):
+        """explicit_files reaches session_manager.checkpoint_session."""
+        checkpoint = AsyncMock(
+            return_value={
+                "success": True,
+                "quality_score": 80,
+                "quality_data": {"total_score": 80, "breakdown": {}, "recommendations": []},
+                "quality_output": ["Quality: GOOD"],
+                "git_output": ["Git checkpoint created"],
+                "timestamp": "2024-01-01T12:00:00Z",
+            }
+        )
+        with (
+            patch.object(
+                session_tools,
+                "_get_session_manager",
+                return_value=mock_session_lifecycle_manager,
+            ),
+            patch.object(
+                mock_session_lifecycle_manager,
+                "checkpoint_session",
+                new=checkpoint,
+            ),
+            patch.object(
+                session_tools, "_handle_auto_store_reflection", new_callable=AsyncMock
+            ),
+            patch.object(session_tools, "_handle_auto_compaction", new_callable=AsyncMock),
+        ):
+            result = await session_tools._checkpoint_impl(
+                "/test/dir", explicit_files=["src/a.py"]
+            )
+        assert isinstance(result, str)
+        checkpoint.assert_awaited_once_with(
+            "/test/dir", is_manual=True, explicit_files=["src/a.py"]
+        )
+
 
 class TestEndImpl:
     """Tests for _end_impl function."""

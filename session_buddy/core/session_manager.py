@@ -552,6 +552,8 @@ class SessionLifecycleManager:
         self,
         current_dir: Path,
         quality_score: int,
+        *,
+        explicit_files: list[str] | None = None,
     ) -> list[str]:
         """Handle git operations for checkpoint commit using the new git utilities."""
         output: list[str] = []
@@ -568,6 +570,7 @@ class SessionLifecycleManager:
                 current_dir,
                 self.current_project or "Unknown",
                 quality_score,
+                explicit_files=explicit_files,
             )
 
             output.extend(git_output)
@@ -598,6 +601,7 @@ class SessionLifecycleManager:
         phase: t.Any,
         current_dir: Path,
         quality_score: int,
+        explicit_files: list[str] | None = None,
     ) -> list[str]:
         """Capture a defensive snapshot before the end-of-task commit.
 
@@ -652,7 +656,9 @@ class SessionLifecycleManager:
             mode_cfg, "enable_auto_checkpoint", True
         ):
             # Lite-mode bypass: no orchestrator instantiation.
-            return await self.perform_git_checkpoint(current_dir, quality_score)
+            return await self.perform_git_checkpoint(
+                current_dir, quality_score, explicit_files=explicit_files
+            )
 
         # Coerce string phases into the enum (the brief's tests pass the raw
         # string ``"end_of_task"`` while the production call site passes the
@@ -676,6 +682,7 @@ class SessionLifecycleManager:
             git_output = await self.perform_git_checkpoint(
                 current_dir,
                 quality_score,
+                explicit_files=explicit_files,
             )
             git_output.append(
                 "checkpoint_orchestrator_decision: safety_capture_skipped "
@@ -722,7 +729,11 @@ class SessionLifecycleManager:
         # Always run the legacy commit after the orchestrator captures
         # (or fails to capture) the snapshot. The orchestrator's job is
         # safety; the commit is the user's explicit end-of-task request.
-        git_output.extend(await self.perform_git_checkpoint(current_dir, quality_score))
+        git_output.extend(
+            await self.perform_git_checkpoint(
+                current_dir, quality_score, explicit_files=explicit_files
+            )
+        )
 
         summary = (
             f"checkpoint_orchestrator_decision: phase={phase_enum.value} "
@@ -1391,12 +1402,15 @@ class SessionLifecycleManager:
         self,
         working_directory: str | None = None,
         is_manual: bool = False,
+        explicit_files: list[str] | None = None,
     ) -> dict[str, t.Any]:
         """Perform a comprehensive session checkpoint.
 
         Args:
             working_directory: Optional working directory override
             is_manual: Whether this is a manually-triggered checkpoint
+            explicit_files: Repository-relative paths to commit when the
+                checkout is not a linked worktree (main checkout requires them)
 
         Returns:
             Dictionary containing checkpoint results and auto-store decision
@@ -1507,6 +1521,7 @@ class SessionLifecycleManager:
                 phase=CheckpointPhase.END_OF_TASK,
                 current_dir=current_dir,
                 quality_score=quality_score,
+                explicit_files=explicit_files,
             )
 
             # Cross-repo accounting (Task 11c). Active pull path that

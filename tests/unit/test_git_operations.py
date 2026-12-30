@@ -358,6 +358,61 @@ class TestCheckpointCommitCreation:
         assert success is False or result == "clean"
         assert any("untracked" in msg.lower() for msg in output)
 
+    def test_explicit_files_scopes_the_main_checkout_commit(
+        self, tmp_git_repo: Path
+    ):
+        """Only the explicit files are committed; another dirty file stays so."""
+        (tmp_git_repo / "README.md").write_text("# ours\n")
+        (tmp_git_repo / "OTHER.txt").write_text("# theirs\n")
+
+        success, commit_hash, _output = create_checkpoint_commit(
+            tmp_git_repo, "test-project", 85, explicit_files=["README.md"]
+        )
+
+        assert success is True
+        assert len(commit_hash) == 8
+        committed = subprocess.run(
+            ["git", "show", "--name-only", "--format=", "HEAD"],
+            cwd=tmp_git_repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        assert committed == ["README.md"]
+        status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=tmp_git_repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        assert "OTHER.txt" in status
+
+    def test_explicit_files_commits_new_untracked_file(self, tmp_git_repo: Path):
+        """An explicit path may be a new file the status summary calls untracked."""
+        (tmp_git_repo / "new.txt").write_text("new\n")
+
+        success, commit_hash, _output = create_checkpoint_commit(
+            tmp_git_repo, "test-project", 85, explicit_files=["new.txt"]
+        )
+
+        assert success is True
+        assert len(commit_hash) == 8
+
+    def test_explicit_files_reject_paths_that_escape_the_repo(
+        self, tmp_git_repo: Path, caplog: pytest.LogCaptureFixture
+    ):
+        """A path with `..` is dropped, so main checkout still refuses to sweep."""
+        (tmp_git_repo / "README.md").write_text("# refuse\n")
+
+        with caplog.at_level("WARNING"):
+            success, result, _output = create_checkpoint_commit(
+                tmp_git_repo, "test-project", 85, explicit_files=["../README.md"]
+            )
+
+        assert success is False
+        assert result == "staging failed"
+
     def test_create_checkpoint_commit_with_non_repo(self, tmp_path: Path):
         """create_checkpoint_commit returns error for non-git directory."""
         success, error, output = create_checkpoint_commit(tmp_path, "test-project", 85)

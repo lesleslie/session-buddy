@@ -866,22 +866,28 @@ async def _start_impl(
 # Reference: mahavishnu followup 2026-07-16-multi-session-mcp-contention
 # and session-buddy plan 2026-07-16-checkpoint-async-refactor.
 
-_in_flight_checkpoints: dict[tuple[str | None, bool], asyncio.Future[str]] = {}
+_in_flight_checkpoints: dict[
+    tuple[str | None, bool, tuple[str, ...] | None], asyncio.Future[str]
+] = {}
 
 
-async def _single_flight_checkpoint(working_directory: str | None = None) -> str:
+async def _single_flight_checkpoint(
+    working_directory: str | None = None,
+    explicit_files: list[str] | None = None,
+) -> str:
     """Single-flight wrapper around ``_checkpoint_impl``.
 
     Concurrent identical requests coalesce into one underlying execution.
     The key includes the (possibly auto-detected) ``working_directory``
-    so distinct projects do NOT coalesce.
+    and ``explicit_files`` set, so distinct projects or file sets do NOT
+    coalesce.
     """
     # The tool always invokes ``_checkpoint_impl`` with ``is_manual=True``
     # via this path. Other callers (the session_manager API, tests) bypass
     # this guard and call ``_checkpoint_impl`` directly. Including
     # ``is_manual=True`` in the key keeps tool-driven calls distinct from
     # any future programmatic callers.
-    key = (working_directory, True)
+    key = (working_directory, True, tuple(explicit_files) if explicit_files else None)
 
     # Fast path: existing identical request in flight — coalesce onto it.
     # Atomic w.r.t. other coroutines (single-threaded asyncio, no await
@@ -895,7 +901,12 @@ async def _single_flight_checkpoint(working_directory: str | None = None) -> str
     _in_flight_checkpoints[key] = future
 
     try:
-        result = await _checkpoint_impl(working_directory)
+        if explicit_files:
+            result = await _checkpoint_impl(
+                working_directory, explicit_files=explicit_files
+            )
+        else:
+            result = await _checkpoint_impl(working_directory)
         future.set_result(result)
         return result
     except BaseException as exc:
@@ -908,7 +919,10 @@ async def _single_flight_checkpoint(working_directory: str | None = None) -> str
         _in_flight_checkpoints.pop(key, None)
 
 
-async def _checkpoint_impl(working_directory: str | None = None) -> str:
+async def _checkpoint_impl(
+    working_directory: str | None = None,
+    explicit_files: list[str] | None = None,
+) -> str:
     """Implementation for checkpoint tool."""
     # Auto-detect client working directory if not provided
     if not working_directory:
@@ -924,10 +938,17 @@ async def _checkpoint_impl(working_directory: str | None = None) -> str:
 
     try:
         # Determine if this is a manual checkpoint (always true for explicit tool calls)
-        result = await _get_session_manager().checkpoint_session(
-            working_directory,
-            is_manual=True,
-        )
+        if explicit_files:
+            result = await _get_session_manager().checkpoint_session(
+                working_directory,
+                is_manual=True,
+                explicit_files=explicit_files,
+            )
+        else:
+            result = await _get_session_manager().checkpoint_session(
+                working_directory,
+                is_manual=True,
+            )
 
         # Normalize minimal fixture results into the richer structure used by the
         # full session manager implementation.
@@ -1190,9 +1211,12 @@ def register_session_tools(mcp_server: FastMCP) -> None:
         return prose
 
     @mcp_server.tool()
-    async def session_buddy_checkpoint(working_directory: str | None = None) -> str:
-        """Perform mid-session quality checkpoint with workflow analysis and optimization recommendations."""
-        return await _single_flight_checkpoint(working_directory)
+    async def session_buddy_checkpoint(
+        working_directory: str | None = None,
+        explicit_files: list[str] | None = None,
+    ) -> str:
+        """Mid-session quality checkpoint with workflow analysis and optimization; ``explicit_files`` scopes the main-checkout git commit."""
+        return await _single_flight_checkpoint(working_directory, explicit_files)
 
     @mcp_server.tool()
     async def session_buddy_end(
