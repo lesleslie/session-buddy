@@ -14,12 +14,17 @@ T12 wires ``register_tasks_tools(mcp)`` into the FastMCP server.
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import contextlib
 import hashlib
 import json
 import logging
 import re
-from datetime import UTC, datetime
+import secrets
+import time
+from collections.abc import AsyncGenerator
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, cast
 
 from mcp_common.auth.permissions import Permission
@@ -40,21 +45,6 @@ from sqlalchemy.engine import Engine
 # Sidecar module imported into the module namespace so tests can patch the
 # ``find_tasks_by_metadata`` / ``get_engine`` pair without round-tripping
 # through ``session_buddy.mcp.tools.tasks_storage``.
-from session_buddy.mcp.tools import tasks_storage
-from session_buddy.mcp.tools.tasks_events import (
-    _CONTROL_CHARS,
-    TaskCompletedPayload,
-    TaskCreatedPayload,
-    TaskUpdatedPayload,
-    publish_task_event,
-)
-from session_buddy.mcp.tools.tasks_identity import derive_caller_identity
-from session_buddy.mcp.tools.tasks_link_storage import (
-    LINK_OUTCOME_ALREADY_LINKED,
-    LINK_OUTCOME_NOT_FOUND,
-    link_task_workflow,
-)
-
 # Phase 5 of the UUID7-only migration plan (2026-10-11) deleted
 # ``session_buddy.mcp.tools.tasks_legacy`` (the legacy-ULID-vs-UUID7 split
 # exists only because ULID existed; with UUID7 only, ``tasks_models`` is
@@ -67,7 +57,28 @@ from session_buddy.mcp.tools.tasks_link_storage import (
 # Compatibility line 696-706: ``id`` is the reflection ID (NOT a
 # synthetic ``t-{32hex}``; legacy rows predate UUID7) and ``coerced``
 # marker is set by the ``LegacyTaskRow`` default.
+from session_buddy.mcp.tools import tasks_metrics, tasks_storage
+from session_buddy.mcp.tools.tasks_events import (
+    _CONTROL_CHARS,
+    TaskCompletedPayload,
+    TaskCreatedPayload,
+    TaskUpdatedPayload,
+    publish_task_event,
+)
+from session_buddy.mcp.tools.tasks_identity import derive_caller_identity
+from session_buddy.mcp.tools.tasks_link_storage import (
+    LINK_OUTCOME_ALREADY_LINKED,
+    LINK_OUTCOME_CONFLICT,
+    LINK_OUTCOME_NOT_FOUND,
+    link_task_workflow,
+)
 from session_buddy.mcp.tools.tasks_models import (
+    COMMIT_SHA_PATTERN,
+    DEFAULT_LEASE_TTL_SECONDS,
+    HISTORY_MAX_BYTES,
+    HISTORY_MAX_ENTRIES,
+    MAX_LEASE_TTL_SECONDS,
+    MIN_LEASE_TTL_SECONDS,
     TASK_ID_PATTERN,
     WORKFLOW_ID_FORBIDDEN_SEGMENTS,
     WORKFLOW_ID_PATTERN,
@@ -141,6 +152,240 @@ def _get_update_limiter() -> RateLimiter:
 
 
 # ---------------------------------------------------------------------------
+# Per-task write lock + claim-lease helpers
+# ---------------------------------------------------------------------------
+#
+# Every task metadata mutator (update / complete / link_workflow / claim /
+# renew / release / comment) takes the same per-task asyncio.Lock keyed by
+# reflection_id, plus the conditional dual-store CAS implemented in
+# ``_persist_task_update`` / ``tasks_storage.persist_task_metadata`` /
+# ``ReflectionDatabaseAdapter.update_reflection``. The lock serializes
+# writers in this process; the revision CAS covers cross-process writers.
+_task_locks: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}
+
+#: Generation counter for the ``tasks_next`` scan cache. Every mutator
+#: bumps it so repeated polls with no writes reuse one scan.
+_tasks_cache_generation = 0
+_next_scan_cache: dict[str, Any] = {}
+
+#: Seconds a cached ``tasks_next`` scan stays valid. The generation counter
+#: only observes THIS process's writes, and lease expiry happens with no
+#: write at all, so the cache also needs a wall-clock deadline. Bounded by
+#: ``MIN_LEASE_TTL_SECONDS`` so a lease can never expire and stay hidden for
+#: longer than its shortest possible lifetime (req: REQ-TASKLEASE-002).
+_NEXT_SCAN_CACHE_TTL_SECONDS = float(MIN_LEASE_TTL_SECONDS)
+
+#: Bounded memo of the read-path screen, keyed by reflection id. A cold
+#: ``tasks_next`` scan re-reads every non-terminal task; without this memo
+#: it also re-screened every task's merged document (up to 200 history
+#: entries / 200 KiB each) after every local mutation. The signature covers
+#: both stores' revision + updated_at + history length, so any write that
+#: changes the merged document misses the memo and is screened again.
+_READ_SCREEN_CACHE_MAX = 512
+_read_screen_cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
+
+
+def _invalidate_tasks_cache() -> None:
+    """Drop the cached ``tasks_next`` scan (called after every mutation)."""
+    global _tasks_cache_generation
+    _tasks_cache_generation += 1
+    _next_scan_cache.clear()
+
+
+def _task_lock(reflection_id: str) -> asyncio.Lock:
+    """Return the per-task lock for ``reflection_id`` bound to this loop."""
+    loop = asyncio.get_running_loop()
+    entry = _task_locks.get(reflection_id)
+    if entry is None or entry[0] is not loop:
+        lock = asyncio.Lock()
+        _task_locks[reflection_id] = (loop, lock)
+        return lock
+    return entry[1]
+
+
+@contextlib.asynccontextmanager
+async def _task_write_lock(reflection_id: str) -> AsyncGenerator[None]:
+    """Serialize task metadata mutations for ``reflection_id``."""
+    lock = _task_lock(reflection_id)
+    loop = asyncio.get_running_loop()
+    async with lock:
+        yield
+    # Prune an idle lock so the registry does not grow without bound. Skip
+    # when waiters are already queued: popping here would let the next
+    # caller create a second lock while the waiter still holds the old one.
+    if (
+        not lock.locked()
+        and not getattr(lock, "_waiters", None)
+        and _task_locks.get(reflection_id) == (loop, lock)
+    ):
+        _task_locks.pop(reflection_id, None)
+
+
+def _error_envelope(
+    error_code: str,
+    message: str,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    envelope: dict[str, Any] = {
+        "status": "error",
+        "error_code": error_code,
+        "message": message,
+    }
+    if details is not None:
+        envelope["details"] = details
+    return envelope
+
+
+def _not_found_envelope(task_id: str) -> dict[str, Any]:
+    return _error_envelope("not_found", f"No task with id {task_id}")
+
+
+def _rate_limit_envelope(
+    caller: str,
+    limiter: RateLimiter,
+    exc: Exception,
+) -> dict[str, Any]:
+    return _error_envelope(
+        "rate_limited",
+        str(exc),
+        {
+            "limit": limiter.limit,
+            "window_seconds": limiter.window_seconds,
+            "caller": caller,
+        },
+    )
+
+
+def _diff_map(diff_events: list[FieldDiff]) -> dict[str, list[Any]]:
+    """Convert field diffs to a JSON-friendly ``{field: [before, after]}`` map."""
+    return {
+        diff.field: [_jsonify_value(diff.before), _jsonify_value(diff.after)]
+        for diff in diff_events
+    }
+
+
+def _hash_lease_token(token: str) -> str:
+    """Hash a per-claim secret lease token (only the hash is stored)."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _lease_token_matches(task: Task, lease_token: str | None) -> bool:
+    """True when ``lease_token`` hashes to the task's stored claim token hash."""
+    if not lease_token or not task.lease_token_hash:
+        return False
+    return secrets.compare_digest(_hash_lease_token(lease_token), task.lease_token_hash)
+
+
+def _has_active_lease(task: Task) -> bool:
+    """True when the task carries a lease that has not expired."""
+    return task.claimed_by is not None and not task.lease_expired
+
+
+def _caller_holds_lease(task: Task, caller: str, lease_token: str | None) -> bool:
+    """True when ``caller`` has proven possession of the task's lease.
+
+    Under the default loopback deployment every caller derives the same
+    ``user:<local>`` identity (see ``docs/task-claim-leases.md``), so
+    ``claimed_by == caller`` is NOT holder proof. Whenever the lease carries
+    a token hash the matching one-time ``lease_token`` is required. Identity
+    equality is only a fallback for legacy lease records that have no hash
+    to check against. (req: REQ-TASKLEASE-001)
+    """
+    if task.claimed_by is None:
+        return False
+    if task.lease_token_hash:
+        return _lease_token_matches(task, lease_token)
+    return task.claimed_by == caller
+
+
+def _active_lease_conflict(
+    caller: str,
+    task: Task,
+    lease_token: str | None,
+) -> dict[str, Any] | None:
+    """Return ``already_claimed`` when another caller holds the live lease.
+
+    Only a proven holder (the matching lease token, or identity on a legacy
+    hash-less lease) is exempt from the conflict.
+    """
+    if not _has_active_lease(task):
+        return None
+    if _caller_holds_lease(task, caller, lease_token):
+        return None
+    holder = "redacted" if task.visibility in ("public", "team") else task.claimed_by
+    expiry = (
+        task.lease_expires_at.isoformat() if task.lease_expires_at is not None else None
+    )
+    return _error_envelope(
+        "already_claimed",
+        f"Task {task.id} is held under an active lease",
+        {"claimed_by": holder, "lease_expires_at": expiry},
+    )
+
+
+def _is_expired_in_progress(task: Task) -> bool:
+    """True when a task is stuck ``in_progress`` on an expired lease."""
+    return (
+        task.status == "in_progress"
+        and task.claimed_by is not None
+        and task.lease_expired
+    )
+
+
+def _is_claimable(task: Task, caller: str) -> bool:
+    """True when ``caller`` may claim ``task`` (req: REQ-TASKLEASE-002).
+
+    Claimable = visible per visibility rules AND status in {open, blocked}
+    (or ``in_progress`` whose lease has expired — lazy reclaim) AND no active
+    lease AND (owner is None OR owner == caller OR visibility is
+    public/queue).
+    """
+    if not enforce_visibility_filter(caller, task):
+        return False
+    if task.status not in ("open", "blocked") and not _is_expired_in_progress(task):
+        return False
+    if _has_active_lease(task):
+        return False
+    # ``owner`` set by a previous claim is claim provenance, not a real
+    # owner: ``_apply_claim_fields`` clears it before assigning the new
+    # claim, so it must not block reclaiming an expired lease.
+    owner = None if task.owner_set_by_claim else task.owner
+    return owner in (None, caller) or task.visibility in ("public", "queue")
+
+
+async def _load_task_and_meta(
+    engine: Engine,
+    reflection_id: str,
+) -> tuple[Task | None, dict[str, Any] | None, int]:
+    """Read the reflection row + sidecar blob; return (task, sidecar, revision).
+
+    The returned revision is the snapshot revision the task was built from,
+    carried into ``_persist_task_update`` as the CAS expectation.
+    """
+    reflection = await _read_reflection(reflection_id)
+    sidecar_meta = tasks_storage.read_task_metadata(
+        engine=engine,
+        reflection_id=reflection_id,
+    )
+    merged = _read_task_metadata(reflection, sidecar_meta, cache_key=reflection_id)
+    task = _build_task(reflection, merged)
+    return task, sidecar_meta, _doc_revision(merged)
+
+
+def _screen_text(value: str) -> str:
+    """Screen arbitrary caller text (comment body) via MemoryGuard.
+
+    When the guard drops the value (prompt injection) the safe result is
+    the empty string, never the raw text.
+    """
+    from session_buddy.security.memory_guard import MemoryGuardAdapter
+
+    screened = MemoryGuardAdapter().screen_metadata({"text": value}).metadata
+    result = screened.get("text") if isinstance(screened, dict) else None
+    return result if isinstance(result, str) else ""
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -202,8 +447,13 @@ async def session_buddy_tasks_create(
     effort: Literal["xs", "s", "m", "l", "xl"] | None = None,
     parent_task_id: Annotated[str | None, Field(pattern=TASK_ID_PATTERN)] = None,
     metadata: dict[str, JsonValue] | None = None,
+    visibility: Literal["private", "team", "public", "queue"] = "private",
+    unowned: bool = False,
 ) -> Task | dict[str, Any]:
     """Create a new task. ``owner`` / ``created_by`` are server-derived from caller identity.
+
+    ``visibility="queue"`` (or ``unowned=True``) creates an unowned,
+    shared task that any caller may see and claim (req: REQ-TASKLEASE-001).
 
     Returns either a :class:`Task` envelope on success or a
     ``{"status": "error", ...}`` envelope when the caller has exceeded
@@ -238,11 +488,22 @@ async def session_buddy_tasks_create(
     # ``parent_task_id`` pattern. ValidationError intentionally propagates
     # (caller bug, not an internal failure).
     now = datetime.now(UTC)
+    # An unowned task cannot carry a visibility that only the owner can
+    # see: ``team`` is treated as private in v1 (no team ACL yet), so an
+    # unowned private OR team task is invisible to every caller, unclaimable
+    # and absent from tasks_list — a permanent dead row. Any ownerless
+    # non-public visibility lives on the shared queue instead.
+    # (req: REQ-TASKLEASE-001)
+    if unowned and visibility in ("private", "team"):
+        visibility = "queue"
+    # Unowned/queue tasks are claimable by any visible caller; every other
+    # task is owned by its creator (caller-supplied owner stays ignored).
+    task_owner = None if (unowned or visibility == "queue") else caller
     task = Task(
         id=new_task_id(),
         content=content,
-        owner=caller,  # server-set; caller-supplied ``owner`` silently overwritten
-        visibility="private",  # default per spec §Authz Model
+        owner=task_owner,
+        visibility=visibility,
         priority=priority,
         effort=effort,
         tags=tags,
@@ -271,6 +532,7 @@ async def session_buddy_tasks_create(
         metadata={
             "kind": "task",
             "owner": task.owner,
+            "visibility": visibility,
             "task_id": task.id,
             "uuid_alias": uuid_alias,
             "priority": priority,
@@ -279,6 +541,8 @@ async def session_buddy_tasks_create(
             "parent_task_id": parent_task_id,
             "workflow_id": None,
             "created_at": now.isoformat(),
+            # Optimistic-concurrency revision; every mutator increments it.
+            "revision": 1,
             # The caller's own metadata rides in its own blob key so it
             # survives the round trip -- ``_build_task`` reads it back
             # from here. It was previously accepted by the request model
@@ -287,6 +551,7 @@ async def session_buddy_tasks_create(
         },
         tags=task.tags,
     )
+    _invalidate_tasks_cache()
 
     # Emit ``task.created`` with a typed payload per T2.
     content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
@@ -295,13 +560,12 @@ async def session_buddy_tasks_create(
     # optional in the type system but is never None at this point.
     # ``cast`` documents the runtime invariant for ty without changing
     # the public model shape.
-    owner_str = cast("str", task.owner)
     await publish_task_event(
         "task.created",
         TaskCreatedPayload(
             task_id=task.id,
-            owner=owner_str,
-            actor=owner_str,
+            owner=task.owner,
+            actor=caller,
             created_at=now,
             content_hash=content_hash,
         ),
@@ -387,9 +651,22 @@ def _parse_iso_optional(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def _doc_revision(meta: dict[str, Any] | None) -> int:
+    """Return the document's integer revision (0 when absent/invalid)."""
+    if not isinstance(meta, dict):
+        return 0
+    raw = meta.get("revision")
+    if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0:
+        return raw
+    return 0
+
+
 def _read_task_metadata(
     reflection: dict[str, Any] | None,
     sidecar_meta: dict[str, Any] | None,
+    *,
+    screen: bool = True,
+    cache_key: str | None = None,
 ) -> dict[str, Any]:
     """Return the task metadata for a reflection, merging both stores.
 
@@ -421,13 +698,26 @@ def _read_task_metadata(
     history".
     """
     merged: dict[str, Any] = {}
-    if isinstance(sidecar_meta, dict):
-        merged.update(sidecar_meta)
     reflection_meta = (
         reflection.get("metadata") if isinstance(reflection, dict) else None
     )
-    if isinstance(reflection_meta, dict):
+    # If the sidecar carries a strictly newer revision than the reflection
+    # document (a mirror write failed after a sidecar-first operation such as
+    # the workflow link), the sidecar is the fresher copy and wins per key.
+    # With equal/absent revisions the reflection store stays authoritative.
+    sidecar_ahead = (
+        isinstance(sidecar_meta, dict)
+        and isinstance(reflection_meta, dict)
+        and 0 < _doc_revision(reflection_meta) < _doc_revision(sidecar_meta)
+    )
+    if sidecar_ahead:
         merged.update(reflection_meta)
+        merged.update(sidecar_meta)
+    else:
+        if isinstance(sidecar_meta, dict):
+            merged.update(sidecar_meta)
+        if isinstance(reflection_meta, dict):
+            merged.update(reflection_meta)
     if isinstance(sidecar_meta, dict) and sidecar_meta.get("workflow_id") is not None:
         for key in ("workflow_id", "workflow_linked_at", "workflow_linked_by"):
             if key in sidecar_meta:
@@ -442,6 +732,18 @@ def _read_task_metadata(
     if freshest_history:
         merged["history"] = freshest_history
 
+    if not screen:
+        # The caller is about to screen the mutated document itself (the
+        # write path in ``_persist_task_update``) — screening here as well
+        # would screen the same document twice per mutation.
+        return merged
+
+    signature = _screen_signature(reflection_meta, sidecar_meta)
+    if cache_key is not None:
+        cached = _read_screen_cache.get(cache_key)
+        if cached is not None and cached[0] == signature:
+            return dict(cached[1])
+
     # The MERGED document is screened on the read path too. The merge
     # fills gaps from the sidecar, so a store that still holds a value
     # the screen dropped (written before the screen existed, or by a
@@ -449,7 +751,31 @@ def _read_task_metadata(
     # read path is where that resurrection would happen.
     from session_buddy.security.memory_guard import MemoryGuardAdapter
 
-    return MemoryGuardAdapter().screen_metadata(merged).metadata
+    screened = MemoryGuardAdapter().screen_metadata(merged).metadata
+    if cache_key is not None:
+        if len(_read_screen_cache) >= _READ_SCREEN_CACHE_MAX:
+            _read_screen_cache.clear()
+        _read_screen_cache[cache_key] = (signature, screened)
+    return screened
+
+
+def _screen_signature(
+    reflection_meta: Any,
+    sidecar_meta: Any,
+) -> tuple[Any, ...]:
+    """Cheap fingerprint of the inputs that determine the merged document."""
+    reflection_doc = reflection_meta if isinstance(reflection_meta, dict) else {}
+    sidecar_doc = sidecar_meta if isinstance(sidecar_meta, dict) else {}
+    reflection_history = reflection_doc.get("history")
+    sidecar_history = sidecar_doc.get("history")
+    return (
+        _doc_revision(reflection_doc),
+        _doc_revision(sidecar_doc),
+        reflection_doc.get("updated_at"),
+        sidecar_doc.get("updated_at"),
+        len(reflection_history) if isinstance(reflection_history, list) else 0,
+        len(sidecar_history) if isinstance(sidecar_history, list) else 0,
+    )
 
 
 def _freshest_history(
@@ -511,7 +837,10 @@ def _coerce_task_tags(
     turn wins over the type defaults. Values outside the validated sets are
     ignored, so the caller only ever sees valid members.
     """
-    status: str = "open"
+    sidecar_status = sidecar_meta.get("status")
+    status: str = (
+        sidecar_status if sidecar_status in _TAG_PREFIX_STATUS_VALUES else "open"
+    )
     priority: str = sidecar_meta.get("priority") or "normal"
     effort: str | None = sidecar_meta.get("effort")
     for tag in tags_in:
@@ -596,6 +925,38 @@ def _build_task(
     workflow_linked_at = _parse_iso_optional(sidecar_meta.get("workflow_linked_at"))
     workflow_linked_by = sidecar_meta.get("workflow_linked_by")
 
+    # Claim/lease fields (req: REQ-TASKLEASE-001). Old task records lack
+    # these keys; every one defaults to None/False so they still deserialize.
+    claimed_by = _optional_str(sidecar_meta.get("claimed_by"))
+    claimed_at = _parse_iso_optional(sidecar_meta.get("claimed_at"))
+    lease_expires_at = _parse_iso_optional(sidecar_meta.get("lease_expires_at"))
+    lease_ttl_raw = sidecar_meta.get("lease_ttl_seconds")
+    lease_ttl_seconds = (
+        lease_ttl_raw
+        if isinstance(lease_ttl_raw, int)
+        and not isinstance(lease_ttl_raw, bool)
+        and MIN_LEASE_TTL_SECONDS <= lease_ttl_raw <= MAX_LEASE_TTL_SECONDS
+        else None
+    )
+    claimed_from_status_raw = sidecar_meta.get("claimed_from_status")
+    claimed_from_status = (
+        claimed_from_status_raw
+        if claimed_from_status_raw in ("open", "blocked")
+        else None
+    )
+    owner_set_by_claim_raw = sidecar_meta.get("owner_set_by_claim")
+    owner_set_by_claim = (
+        owner_set_by_claim_raw if isinstance(owner_set_by_claim_raw, bool) else False
+    )
+    lease_token_hash = _optional_str(sidecar_meta.get("lease_token_hash"))
+    completion_commit_raw = sidecar_meta.get("completion_commit")
+    completion_commit = (
+        completion_commit_raw
+        if isinstance(completion_commit_raw, str)
+        and re.fullmatch(COMMIT_SHA_PATTERN, completion_commit_raw)
+        else None
+    )
+
     resolved_id = _resolve_task_id(sidecar_meta, reflection_id)
 
     try:
@@ -633,6 +994,16 @@ def _build_task(
             completed_at=_parse_iso_optional(sidecar_meta.get("completed_at")),
             completed_by=_optional_str(sidecar_meta.get("completed_by")),
             result_notes=_optional_str(sidecar_meta.get("result_notes")),
+            claimed_by=claimed_by,
+            claimed_at=claimed_at,
+            lease_expires_at=lease_expires_at,
+            lease_ttl_seconds=lease_ttl_seconds,
+            claimed_from_status=cast(
+                "Literal['open', 'blocked'] | None", claimed_from_status
+            ),
+            owner_set_by_claim=owner_set_by_claim,
+            lease_token_hash=lease_token_hash,
+            completion_commit=completion_commit,
             metadata=cast("dict[str, JsonValue]", task_metadata),
         )
     except ValueError, TypeError:
@@ -806,7 +1177,9 @@ async def session_buddy_tasks_list(
             )
             or {}
         )
-        task = _build_task(reflection, _read_task_metadata(reflection, sidecar_meta))
+        task = _build_task(
+            reflection, _read_task_metadata(reflection, sidecar_meta, cache_key=rid)
+        )
         if task is None:
             continue
         if not enforce_visibility_filter(caller, task):
@@ -872,29 +1245,52 @@ def _find_reflection_id_by_task_id(engine: Engine, task_id: str) -> str | None:
     """Return the reflection_id whose sidecar metadata carries ``task_id``.
 
     The full 32-hex ``task_id`` is persisted in the sidecar metadata at
-    ``tasks_create`` time (T5 fix round 1); we filter on it directly so
-    the lookup is unambiguous even when many task rows exist for the
-    same owner. The defensive fallback scans all task rows in case a
-    pre-T5-fix row lacks the ``task_id`` sidecar key (zero in practice
-    — kept so a stray legacy writer cannot crash ``tasks_get``).
+    ``tasks_create`` time (T5 fix round 1); the indexed
+    ``json_extract`` lookup is unambiguous even when many task rows exist
+    for the same owner. The defensive fallback scans all task rows in one
+    query in case a pre-T5-fix row lacks the ``task_id`` sidecar key (zero
+    in practice — kept so a stray legacy writer cannot crash ``tasks_get``).
     """
-    candidate_ids = tasks_storage.find_tasks_by_metadata(
-        engine=engine,
-        metadata_filter={"kind": "task", "task_id": task_id},
+    candidate_id = tasks_storage.find_reflection_id_by_task_id(engine, task_id)
+    if candidate_id is not None:
+        return candidate_id
+    # A stray task row that lost its ``kind="task"`` discriminator still
+    # resolves through the same indexed ``task_id`` lookup — the old
+    # fallback loaded every task metadata document (histories included)
+    # into Python just to read one id.
+    return tasks_storage.find_reflection_id_by_task_id(
+        engine, task_id, require_kind=False
     )
-    if candidate_ids:
-        return candidate_ids[0]
-    all_task_ids = tasks_storage.find_tasks_by_metadata(
-        engine=engine,
-        metadata_filter={"kind": "task"},
-    )
-    for rid in all_task_ids:
-        sidecar_meta = tasks_storage.read_task_metadata(
-            engine=engine, reflection_id=rid
+
+
+async def _find_reflection_id_in_store(task_id: str) -> str | None:
+    """Fallback lookup in the canonical reflection store (DuckDB).
+
+    ``tasks_next`` surfaces task rows whose sidecar was lost across a
+    restart; every by-id tool must still resolve them so a claim can
+    re-create the missing sidecar row. Failures (store unavailable)
+    resolve to ``None``, the same answer as not found.
+    """
+    from session_buddy.reflection_tools import get_reflection_database
+
+    try:
+        db = await get_reflection_database()
+        return await db.find_reflection_id_by_metadata("task_id", task_id)
+    except Exception:
+        logger.debug(
+            "task id lookup in reflection store unavailable for %s",
+            task_id,
+            exc_info=True,
         )
-        if sidecar_meta and sidecar_meta.get("task_id") == task_id:
-            return rid
-    return None
+        return None
+
+
+async def _resolve_reflection_id(engine: Engine, task_id: str) -> str | None:
+    """Resolve ``task_id`` to its reflection id via sidecar, then DuckDB."""
+    rid = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    if rid is not None:
+        return rid
+    return await _find_reflection_id_in_store(task_id)
 
 
 def _compute_diff(before: dict[str, Any], after: dict[str, Any]) -> list[FieldDiff]:
@@ -946,18 +1342,43 @@ async def _update_reflection(
     The task system passes the full task metadata blob so the reflection
     store stays authoritative; the sidecar write is the transition
     fallback until the sidecar is retired.
+
+    Every caller has already screened (and bounded) the document and added
+    any quarantine tag, so the adapter is told not to screen it a second
+    time: one write screens the document once, not at every layer.
     """
     from session_buddy.reflection_tools import get_reflection_database
 
     db = await get_reflection_database()
     assert db is not None  # get_reflection_database() never returns None
-    updated = await db.update_reflection(
-        reflection_id,
-        content=content,
-        tags=tags,
-        metadata=metadata,
-    )
+    expected_revision: int | None = None
+    if isinstance(metadata, dict):
+        rev = metadata.get("revision")
+        if isinstance(rev, int) and not isinstance(rev, bool) and rev > 0:
+            expected_revision = rev - 1
+    if expected_revision is None:
+        updated = await db.update_reflection(
+            reflection_id,
+            content=content,
+            tags=tags,
+            metadata=metadata,
+            metadata_prescreened=True,
+        )
+    else:
+        updated = await db.update_reflection(
+            reflection_id,
+            content=content,
+            tags=tags,
+            metadata=metadata,
+            expected_revision=expected_revision,
+            metadata_prescreened=True,
+        )
     if not updated:
+        if expected_revision is not None:
+            raise tasks_storage.TaskWriteConflictError(
+                f"_update_reflection: reflection_id={reflection_id!r} changed "
+                f"(expected revision {expected_revision})"
+            )
         raise RuntimeError(
             f"_update_reflection: reflection_id={reflection_id!r} not found"
         )
@@ -998,6 +1419,8 @@ async def _persist_task_update(
     sidecar_meta: dict[str, Any] | None,
     diff_events: list[FieldDiff],
     actor: str,
+    extra_history_entries: list[dict[str, Any]] | None = None,
+    expected_revision: int | None = None,
 ) -> None:
     """Persist an updated task to the sidecar + sync tag-prefix + history entry.
 
@@ -1034,7 +1457,27 @@ async def _persist_task_update(
     # The reflection row's metadata document is authoritative; the sidecar
     # blob fills the gaps for rows written before the backfill.
     reflection = await _read_reflection(reflection_id)
-    new_meta = _read_task_metadata(reflection, sidecar_base)
+    # This re-read merges the freshest stored document only to rebuild the
+    # write base; ``_screen_and_bound_with_decision`` below screens the
+    # mutated result once, so the read-time screen is skipped here.
+    new_meta = _read_task_metadata(reflection, sidecar_base, screen=False)
+    # Optimistic-concurrency revision: the expectation is the revision of the
+    # snapshot the mutation was computed from, NOT this fresh read. If the
+    # fresh document has moved ahead, another writer won and this persist must
+    # not overwrite it. Both stores also enforce the same condition.
+    fresh_revision = _doc_revision(new_meta)
+    if expected_revision is not None and fresh_revision > expected_revision:
+        raise tasks_storage.TaskWriteConflictError(
+            f"task metadata changed since snapshot (expected revision "
+            f"{expected_revision}, stored {fresh_revision})"
+        )
+    base_revision = (
+        max(expected_revision, fresh_revision)
+        if expected_revision is not None
+        else fresh_revision
+    )
+    new_meta["revision"] = base_revision + 1
+    new_meta["status"] = task.status
     new_meta["priority"] = task.priority
     new_meta["effort"] = task.effort
     if getattr(task, "visibility", None) is not None:
@@ -1054,13 +1497,29 @@ async def _persist_task_update(
         new_meta["completed_by"] = task.completed_by
     if task.result_notes is not None:
         new_meta["result_notes"] = task.result_notes
+    # Owner + claim/lease fields. Written unconditionally (including None) so
+    # releasing or completing a lease clears the stored claim rather than
+    # leaving stale values behind. req: REQ-TASKLEASE-001
+    new_meta["owner"] = task.owner
+    new_meta["claimed_by"] = task.claimed_by
+    new_meta["claimed_at"] = (
+        task.claimed_at.isoformat() if task.claimed_at is not None else None
+    )
+    new_meta["lease_expires_at"] = (
+        task.lease_expires_at.isoformat() if task.lease_expires_at is not None else None
+    )
+    new_meta["lease_ttl_seconds"] = task.lease_ttl_seconds
+    new_meta["claimed_from_status"] = task.claimed_from_status
+    new_meta["owner_set_by_claim"] = task.owner_set_by_claim
+    new_meta["lease_token_hash"] = task.lease_token_hash
+    new_meta["completion_commit"] = task.completion_commit
     # Caller-supplied metadata is part of the task contract -- it is
     # accepted by the request model and was then dropped on the floor.
     # It is stored under its own blob key, never merged into the top
     # level, so it cannot forge a server-set field such as ``kind`` or
-    # ``owner``.
-    if task.metadata:
-        new_meta["metadata"] = task.metadata.copy()
+    # ``owner``. Written unconditionally: an update to ``metadata={}``
+    # must clear the stored bag, not leave the old values behind.
+    new_meta["metadata"] = task.metadata.copy()
 
     synced_tags = task.tags.copy()
     for diff in diff_events:
@@ -1080,9 +1539,20 @@ async def _persist_task_update(
     # ``history`` is append-only: extend the STORED list with this
     # update's entries. The base above already carries the stored
     # history, so the new entries are appended to it.
+    now_iso = datetime.now(UTC).isoformat()
     history = list(new_meta.get("history") or [])
-    history.extend(_history_entries(diff_events, actor, datetime.now(UTC).isoformat()))
+    history.extend(_history_entries(diff_events, actor, now_iso))
+    if extra_history_entries:
+        history.extend(extra_history_entries)
     new_meta["history"] = history
+    # Screen the merged document (comments/history are arbitrary caller
+    # text) and apply the bounded-history policy before EITHER store write,
+    # so both stores receive the same screened, bounded document. This is
+    # the ONE screen of the mutation: both store writers are told the
+    # document is prescreened.
+    new_meta, quarantined, screen_hash = _screen_and_bound_with_decision(new_meta)
+    if quarantined:
+        synced_tags = _quarantine_tags(synced_tags, screen_hash)
 
     # The AUTHORITATIVE store is written first, the fallback second.
     #
@@ -1107,11 +1577,30 @@ async def _persist_task_update(
         tags=synced_tags,
         metadata=new_meta,
     )
-    tasks_storage.persist_task_metadata(
-        tasks_storage.get_engine(),
-        reflection_id,
-        new_meta,
-    )
+    engine = tasks_storage.get_engine()
+    try:
+        tasks_storage.persist_task_metadata(
+            engine, reflection_id, new_meta, already_screened=True
+        )
+    except tasks_storage.TaskWriteConflictError:
+        # The authoritative reflection write already landed and passed its
+        # own CAS. A sidecar revision conflict here means the mirror holds
+        # a diverged revision; heal it to the committed document instead
+        # of reporting failure for a mutation that committed (a claim
+        # would otherwise hide its own lease token).
+        logger.warning(
+            "tasks sidecar revision conflict after authoritative write for "
+            "reflection_id=%s; resyncing the mirror",
+            reflection_id,
+        )
+        tasks_storage.persist_task_metadata(
+            engine,
+            reflection_id,
+            new_meta,
+            ignore_revision=True,
+            already_screened=True,
+        )
+    _invalidate_tasks_cache()
 
 
 def _history_entries(
@@ -1136,6 +1625,115 @@ def _history_entries(
         }
         for diff in diff_events
     ]
+
+
+def _screen_and_bound_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    """Screen the task metadata document and bound its history list.
+
+    Screens comment/history text before both the DuckDB reflection write and
+    the SQLite sidecar write (both stores hold the same document). Trims the
+    oldest history entries first until the list is at most
+    ``HISTORY_MAX_ENTRIES`` entries and ``HISTORY_MAX_BYTES`` bytes, and the
+    whole document fits under ``MAX_METADATA_BYTES``.
+    """
+    return _screen_and_bound_with_decision(metadata)[0]
+
+
+def _screen_and_bound_with_decision(
+    metadata: dict[str, Any],
+) -> tuple[dict[str, Any], bool, str | None]:
+    """Screen + bound ``metadata``; return ``(doc, quarantined, hash)``.
+
+    One screen per mutation: the caller passes the resulting document to
+    both store writers with the prescreened flag, and adds the quarantine
+    tags itself when the screen quarantined it (parity with what the
+    reflection adapter did when it screened).
+    """
+    from session_buddy.security.memory_guard import (
+        MAX_METADATA_BYTES,
+        GuardAction,
+        MemoryGuardAdapter,
+    )
+
+    decision = MemoryGuardAdapter().screen_metadata(metadata)
+    quarantined = decision.action == GuardAction.QUARANTINE
+    screened = decision.metadata
+    if not isinstance(screened, dict):
+        return metadata, quarantined, decision.content_hash
+    history = screened.get("history")
+    if not isinstance(history, list) or not history:
+        return screened, quarantined, decision.content_hash
+    if len(history) > HISTORY_MAX_ENTRIES:
+        history = history[-HISTORY_MAX_ENTRIES:]
+    # Compute each entry's serialized size ONCE so trimming is O(n) rather
+    # than re-serializing the whole list per dropped entry.
+    sizes = [len(json.dumps(entry).encode("utf-8")) + 2 for entry in history]
+    total = sum(sizes)
+    start = 0
+    while start < len(history) and total > HISTORY_MAX_BYTES:
+        total -= sizes[start]
+        start += 1
+    history = history[start:]
+    sizes = sizes[start:]
+    screened["history"] = history
+    doc_bytes = len(json.dumps(screened).encode("utf-8"))
+    if doc_bytes > MAX_METADATA_BYTES and history:
+        excess = doc_bytes - MAX_METADATA_BYTES
+        drop = 0
+        removed = 0
+        while drop < len(history) and removed < excess:
+            removed += sizes[drop]
+            drop += 1
+        history = history[drop:]
+        screened["history"] = history
+        # Safety net for non-history content at the cap (rare): trim in
+        # chunks of 8 entries instead of one-at-a-time re-serialization.
+        while (
+            history and len(json.dumps(screened).encode("utf-8")) > MAX_METADATA_BYTES
+        ):
+            history = history[min(8, len(history)) :]
+            screened["history"] = history
+    return screened, quarantined, decision.content_hash
+
+
+def _quarantine_tags(tags: list[str], content_hash: str | None) -> list[str]:
+    """Mark a task row quarantined with the same tags the adapter adds."""
+    if "quarantine" in tags:
+        return tags
+    return ["quarantine", f"hash:{content_hash or ''}", *tags]
+
+
+def _task_snapshot(task: Task) -> dict[str, Any]:
+    """Serialize a task for diffing, excluding computed/secret fields.
+
+    ``lease_expired`` is computed from the clock (not a stored field), and
+    ``lease_token``/``lease_token_hash`` are claim credentials that must not
+    appear in history or event diffs.
+    """
+    return task.model_dump(exclude={"lease_expired", "lease_token", "lease_token_hash"})
+
+
+def _event_history_entry(
+    event_type: str,
+    actor: str,
+    timestamp: str,
+    notes: str | None = None,
+    diff: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a new-style history entry shape for claim/comment/completion.
+
+    Stored history entries for the new flows use
+    ``{"event_type", "actor", "timestamp", "notes", "diff"}``; existing
+    ``{"field", "before", "after", "actor", "at"}`` entries keep mapping to
+    ``updated`` in ``tasks_history``.
+    """
+    return {
+        "event_type": event_type,
+        "actor": actor,
+        "timestamp": timestamp,
+        "notes": notes,
+        "diff": diff,
+    }
 
 
 def _apply_update_request(task: Task, request: UpdateTaskRequest) -> None:
@@ -1216,7 +1814,7 @@ def _sidecar_visible_to(caller: str, sidecar_meta: dict[str, Any] | None) -> boo
     """
     if not sidecar_meta:
         return False
-    if sidecar_meta.get("visibility", "private") == "public":
+    if sidecar_meta.get("visibility", "private") in ("public", "queue"):
         return True
     return caller == sidecar_meta.get("owner")
 
@@ -1240,7 +1838,7 @@ async def session_buddy_tasks_get(
         }
 
     engine = tasks_storage.get_engine()
-    target = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
     if target is None:
         return {
             "status": "error",
@@ -1277,7 +1875,9 @@ async def session_buddy_tasks_get(
             "details": {"task_id": task_id, "reflection_id": target},
         }
 
-    task = _build_task(reflection, _read_task_metadata(reflection, sidecar_meta))
+    task = _build_task(
+        reflection, _read_task_metadata(reflection, sidecar_meta, cache_key=target)
+    )
     if task is None:
         return {
             "status": "error",
@@ -1310,6 +1910,7 @@ async def session_buddy_tasks_update(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     request: UpdateTaskRequest,
+    lease_token: str | None = None,
 ) -> Task | dict[str, Any]:
     """Update mutable fields on a task. Server rejects owner mutation; 120/min per caller."""
     caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
@@ -1358,7 +1959,7 @@ async def session_buddy_tasks_update(
 
     # Locate + load the task (same lookup path as tasks_get).
     engine = tasks_storage.get_engine()
-    target = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
     if target is None:
         return {
             "status": "error",
@@ -1366,40 +1967,45 @@ async def session_buddy_tasks_update(
             "message": f"No task with id {task_id}",
         }
 
-    reflection = await _read_reflection(target)
-    sidecar_meta = tasks_storage.read_task_metadata(engine=engine, reflection_id=target)
-    task = _build_task(reflection, _read_task_metadata(reflection, sidecar_meta))
-    if task is None or not enforce_visibility_filter(caller, task):
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            return _not_found_envelope(task_id)
 
-    # Snapshot before-state for the diff.
-    before = task.model_dump()
+        # A live lease blocks any other writer (including the owner) from
+        # mutating a leased public/queue task.
+        conflict = _active_lease_conflict(caller, task, lease_token)
+        if conflict is not None:
+            return conflict
 
-    # Apply caller-supplied changes (extracted to keep this function under
-    # the 15-branch pylint limit).
-    _apply_update_request(task, request)
-    task.updated_at = datetime.now(UTC)
+        # Snapshot before-state for the diff.
+        before = _task_snapshot(task)
 
-    after = task.model_dump()
-    diff_events = _compute_diff(before, after)
+        # Apply caller-supplied changes (extracted to keep this function under
+        # the 15-branch pylint limit).
+        _apply_update_request(task, request)
+        task.updated_at = datetime.now(UTC)
 
-    # Persist + sync tag-prefix + append history.
-    await _persist_task_update(
-        reflection_id=target,
-        task=task,
-        sidecar_meta=sidecar_meta,
-        diff_events=diff_events,
-        actor=caller,
-    )
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
 
-    # Emit one task.updated per diff field (T2 payload contract).
-    await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+        # Persist + sync tag-prefix + append history under the dual-store CAS.
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=diff_events,
+                actor=caller,
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            return _error_envelope("write_conflict", str(exc))
 
-    return task
+        # Emit one task.updated per diff field (T2 payload contract).
+        await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+
+        return task
 
 
 # ---------------------------------------------------------------------------
@@ -1425,13 +2031,16 @@ def _apply_complete_fields(
     completed_by: str,
     now: datetime,
     result_notes: str | None,
+    commit: str | None = None,
 ) -> None:
     """Mutate ``task`` in place to mark it done.
 
     Server-set fields only: ``status``, ``completed_at``, ``completed_by``,
-    ``updated_at``, and (optionally) ``result_notes``. ``workflow_id`` is
-    NEVER touched — it is server-set by T17's ``tasks_handoff_to_workflow``
-    only and ``tasks_complete`` MUST NOT mutate it.
+    ``updated_at``, and (optionally) ``result_notes`` / ``completion_commit``.
+    Completing clears any active lease fields and restores the owner per
+    claim provenance. ``workflow_id`` is NEVER touched — it is server-set by
+    T17's ``tasks_handoff_to_workflow`` only and ``tasks_complete`` MUST NOT
+    mutate it.
     """
     task.status = "done"
     task.completed_at = now
@@ -1439,110 +2048,225 @@ def _apply_complete_fields(
     task.updated_at = now
     if result_notes is not None:
         task.result_notes = result_notes
+    if commit is not None:
+        task.completion_commit = commit
+    # Completing clears the lease; a claim-set owner is restored (None).
+    task.claimed_by = None
+    task.claimed_at = None
+    task.lease_expires_at = None
+    task.lease_ttl_seconds = None
+    task.claimed_from_status = None
+    task.lease_token_hash = None
+    task.lease_token = None
+    if task.owner_set_by_claim:
+        task.owner = None
+    task.owner_set_by_claim = False
+
+
+def _may_complete(caller: str, task: Task, lease_token: str | None) -> bool:
+    """Owner or the proven active lease holder may complete.
+
+    An active lease held by another caller blocks the owner too (the lease
+    cannot be wiped from under its holder). Holding the lease requires the
+    matching token whenever the lease carries a hash — caller identity alone
+    is not proof under the loopback deployment.
+    """
+    holds_lease = _has_active_lease(task) and _caller_holds_lease(
+        task, caller, lease_token
+    )
+    if task.owner == caller:
+        return not _has_active_lease(task) or holds_lease
+    if task.visibility not in ("public", "queue"):
+        return False
+    if task.lease_expired:
+        return False
+    return holds_lease
 
 
 async def session_buddy_tasks_complete(
     ctx: Context,
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
     result_notes: Annotated[str | None, Field(max_length=4096)] = None,
+    commit: str | None = None,
+    lease_token: str | None = None,
 ) -> Task | dict[str, Any]:
     """Mark a task as done. Server-sets completed_by from caller identity.
 
     Strictly a state mutation: ``status='done'``, ``completed_at=now``,
-    ``completed_by=caller``, optionally ``result_notes``. Does NOT inspect
-    ``result_notes`` for any dispatch trigger — the only dispatch edge in
-    the system is ``tasks_handoff_to_workflow`` (T17, mahavishnu PR #2).
-    Returns the updated :class:`Task`, or an error envelope on rate
-    limit / pattern mismatch / not_found / not_visible.
+    ``completed_by=caller``, optionally ``result_notes`` and a validated
+    ``commit`` SHA (req: REQ-TASKLEASE-004). Does NOT inspect
+    ``result_notes`` or ``commit`` for any dispatch trigger — the only
+    dispatch edge in the system is ``tasks_handoff_to_workflow`` (T17,
+    mahavishnu PR #2). Returns the updated :class:`Task`, or an error
+    envelope on invalid commit / rate limit / pattern mismatch /
+    not_found / not_visible.
     """
     caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
 
     if not re.match(TASK_ID_PATTERN, task_id):
-        return {
-            "status": "error",
-            "error_code": "invalid_id_format",
-            "message": f"task_id {task_id!r} does not match TASK_ID_PATTERN",
-        }
+        return _error_envelope(
+            "invalid_id_format",
+            f"task_id {task_id!r} does not match TASK_ID_PATTERN",
+        )
+
+    # Validate the commit before any mutation (req: REQ-TASKLEASE-004).
+    if commit is not None and not re.fullmatch(COMMIT_SHA_PATTERN, commit):
+        return _error_envelope(
+            "invalid_commit",
+            f"commit {commit!r} must match {COMMIT_SHA_PATTERN}",
+        )
 
     limiter = _get_update_limiter()
     try:
         limiter.check(caller)
     except RateLimitError as exc:
-        return {
-            "status": "error",
-            "error_code": "rate_limited",
-            "message": str(exc),
-            "details": {
-                "limit": limiter.limit,
-                "window_seconds": limiter.window_seconds,
-                "caller": caller,
-            },
-        }
+        return _rate_limit_envelope(caller, limiter, exc)
 
     engine = tasks_storage.get_engine()
-    target = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
     if target is None:
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+        return _not_found_envelope(task_id)
 
-    reflection = await _read_reflection(target)
-    sidecar_meta = tasks_storage.read_task_metadata(engine=engine, reflection_id=target)
-    task = _build_task(reflection, _read_task_metadata(reflection, sidecar_meta))
-    if task is None or not enforce_visibility_filter(caller, task):
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            return _not_found_envelope(task_id)
 
-    # Authz: only the owner can complete a task (spec §Error Handling line
-    # 565). The 404 envelope hides existence from non-owners.
-    if task.owner != caller:
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+        # Authz: owner, or the active lease holder on a public/queue task.
+        # The 404 envelope hides existence from everyone else; an owner
+        # blocked by someone else's live lease gets already_claimed.
+        if not _may_complete(caller, task, lease_token):
+            if task.owner == caller:
+                conflict = _active_lease_conflict(caller, task, lease_token)
+                if conflict is not None:
+                    return conflict
+            return _not_found_envelope(task_id)
 
-    before = task.model_dump()
+        before = _task_snapshot(task)
 
-    # Server-set mutation; ``workflow_id`` is intentionally untouched.
-    now = datetime.now(UTC)
-    _apply_complete_fields(
-        task=task,
-        completed_by=caller,
-        now=now,
-        result_notes=result_notes,
-    )
+        # Server-set mutation; ``workflow_id`` is intentionally untouched.
+        now = datetime.now(UTC)
+        _apply_complete_fields(
+            task=task,
+            completed_by=caller,
+            now=now,
+            result_notes=result_notes,
+            commit=commit,
+        )
 
-    after = task.model_dump()
-    diff_events = _compute_diff(before, after)
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
+        completed_entry = _event_history_entry(
+            "completed",
+            caller,
+            now.isoformat(),
+            notes=result_notes,
+            diff=_diff_map(diff_events),
+        )
+        if commit is not None:
+            completed_entry["commit"] = commit
 
-    await _persist_task_update(
-        reflection_id=target,
-        task=task,
-        sidecar_meta=sidecar_meta,
-        diff_events=diff_events,
-        actor=caller,
-    )
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=diff_events,
+                actor=caller,
+                extra_history_entries=[completed_entry],
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            return _error_envelope("write_conflict", str(exc))
 
-    await publish_task_event(
-        "task.completed",
-        TaskCompletedPayload(
-            task_id=task.id,
-            actor=caller,
-            # ``_apply_complete_fields`` set ``task.completed_at = now``
-            # before this event is emitted, so the field is non-None at
-            # runtime. ``cast`` documents the invariant for ty.
-            completed_at=cast("datetime", task.completed_at),
-            has_workflow_id=task.workflow_id is not None,
-        ),
-    )
+        await publish_task_event(
+            "task.completed",
+            TaskCompletedPayload(
+                task_id=task.id,
+                actor=caller,
+                # ``_apply_complete_fields`` set ``task.completed_at = now``
+                # before this event is emitted, so the field is non-None at
+                # runtime. ``cast`` documents the invariant for ty.
+                completed_at=cast("datetime", task.completed_at),
+                has_workflow_id=task.workflow_id is not None,
+            ),
+        )
 
-    return task
+        return task
+
+
+async def session_buddy_tasks_comment(
+    ctx: Context,
+    task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
+    body: str,
+    lease_token: str | None = None,
+) -> Task | dict[str, Any]:
+    """Append a bounded comment to a task's history (req: REQ-TASKLEASE-003).
+
+    ``body`` is 1..2000 chars after stripping. Visibility is inherited from
+    the task (no visibility parameter). Caller must be the owner or the
+    active claimant (or present the active claim's lease token); others get
+    the existing ``not_found`` convention. Comment bodies are screened and
+    never published on the task event bus.
+    """
+    caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
+
+    if not re.match(TASK_ID_PATTERN, task_id):
+        return _error_envelope(
+            "invalid_id_format",
+            f"task_id {task_id!r} does not match TASK_ID_PATTERN",
+        )
+    stripped = body.strip() if isinstance(body, str) else ""
+    if not 1 <= len(stripped) <= 2000:
+        return _error_envelope(
+            "invalid_body",
+            "comment body must be 1..2000 characters after stripping",
+        )
+
+    limiter = _get_update_limiter()
+    try:
+        limiter.check(caller)
+    except RateLimitError as exc:
+        return _rate_limit_envelope(caller, limiter, exc)
+
+    engine = tasks_storage.get_engine()
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
+    if target is None:
+        return _not_found_envelope(task_id)
+
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            return _not_found_envelope(task_id)
+        active_claimant = not task.lease_expired and _caller_holds_lease(
+            task, caller, lease_token
+        )
+        if task.owner != caller and not active_claimant:
+            return _not_found_envelope(task_id)
+
+        now = datetime.now(UTC)
+        screened_body = _screen_text(stripped)
+        task.updated_at = now
+        entry = _event_history_entry(
+            "commented",
+            caller,
+            now.isoformat(),
+            notes=screened_body,
+        )
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=[],
+                actor=caller,
+                extra_history_entries=[entry],
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            return _error_envelope("write_conflict", str(exc))
+
+        return task
 
 
 # ---------------------------------------------------------------------------
@@ -1655,7 +2379,7 @@ async def session_buddy_tasks_link_workflow(
         }
 
     engine = tasks_storage.get_engine()
-    target = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
     if target is None:
         return {
             "status": "error",
@@ -1663,150 +2387,761 @@ async def session_buddy_tasks_link_workflow(
             "message": f"No task with id {task_id}",
         }
 
-    reflection = await _read_reflection(target)
-    # ``read_task_metadata`` returns ``None`` when the sidecar row carries no
-    # blob. Normalize it here so the reads below are on a dict: the target row
-    # was located *through* the sidecar, so the row exists, but the blob on it
-    # may not.
-    sidecar_meta = (
-        tasks_storage.read_task_metadata(engine=engine, reflection_id=target)
-        or dict[str, Any]()
-    )
-    merged_meta = _read_task_metadata(reflection, sidecar_meta)
-    task = _build_task(reflection, merged_meta)
-    if task is None:
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+    async with _task_write_lock(target):
+        reflection = await _read_reflection(target)
+        # ``read_task_metadata`` returns ``None`` when the sidecar row carries no
+        # blob. Normalize it here so the reads below are on a dict: the target row
+        # was located *through* the sidecar, so the row exists, but the blob on it
+        # may not.
+        sidecar_meta = (
+            tasks_storage.read_task_metadata(engine=engine, reflection_id=target)
+            or dict[str, Any]()
+        )
+        merged_meta = _read_task_metadata(reflection, sidecar_meta, cache_key=target)
+        task = _build_task(reflection, merged_meta)
+        if task is None:
+            return _not_found_envelope(task_id)
 
-    # Owner-scoped. A non-owner gets the same 404-shaped envelope as a
-    # task that does not exist, so neither the task nor its existing
-    # binding is disclosed.
-    #
-    # This gate REPLACES the visibility filter rather than adding to it:
-    # the filter lets anyone read (and write) a PUBLIC task, which would
-    # let a stranger bind it to a workflow it never dispatched. An
-    # allow-listed service principal is deliberately able to see and link
-    # a task it does not own — that is the orphan sweeper's recovery
-    # path.
-    if not _may_link(caller, task):
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
+        # Owner-scoped. A non-owner gets the same 404-shaped envelope as a
+        # task that does not exist, so neither the task nor its existing
+        # binding is disclosed.
+        #
+        # This gate REPLACES the visibility filter rather than adding to it:
+        # the filter lets anyone read (and write) a PUBLIC task, which would
+        # let a stranger bind it to a workflow it never dispatched. An
+        # allow-listed service principal is deliberately able to see and link
+        # a task it does not own — that is the orphan sweeper's recovery
+        # path.
+        if not _may_link(caller, task):
+            return _not_found_envelope(task_id)
 
-    # Idempotent re-link to the SAME workflow: no write, no event. The
-    # caller is authorized at this point, so returning the task (and
-    # therefore its existing link) discloses nothing new.
-    if task.workflow_id == workflow_id:
+        # Idempotent re-link to the SAME workflow: no write, no event. The
+        # caller is authorized at this point, so returning the task (and
+        # therefore its existing link) discloses nothing new.
+        if task.workflow_id == workflow_id:
+            return task
+
+        before = _task_snapshot(task)
+
+        now = datetime.now(UTC)
+        task.workflow_id = workflow_id
+        task.workflow_linked_at = now
+        task.workflow_linked_by = caller
+        task.updated_at = now
+
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
+
+        base_revision_raw = merged_meta.get("revision")
+        base_revision = (
+            base_revision_raw
+            if isinstance(base_revision_raw, int)
+            and not isinstance(base_revision_raw, bool)
+            else 0
+        )
+        new_revision = base_revision + 1
+
+        # The history the link appends to. Merge-patch replaces the array,
+        # so the patch must carry the FULL list.
+        #
+        # The list comes from the MERGED document: the history is append-only
+        # and the reflection document is the authoritative copy, so an entry
+        # that never reached the sidecar must not be dropped by the write
+        # that carries it forward.
+        history = list(merged_meta.get("history") or [])
+        history.extend(_history_entries(diff_events, caller, now.isoformat()))
+        bounded, quarantined, screen_hash = _screen_and_bound_with_decision(
+            {"history": history}
+        )
+        history = cast("list[dict[str, Any]]", bounded.get("history") or [])
+        if quarantined:
+            task.tags = _quarantine_tags(task.tags, screen_hash)
+
+        outcome = link_task_workflow(
+            engine,
+            target,
+            workflow_id,
+            linked_at=now.isoformat(),
+            linked_by=caller,
+            updated_at=task.updated_at.isoformat(),
+            history=history,
+            revision=new_revision,
+            expected_revision=base_revision,
+        )
+        if outcome == LINK_OUTCOME_NOT_FOUND:
+            return _not_found_envelope(task_id)
+        if outcome == LINK_OUTCOME_CONFLICT:
+            return _error_envelope(
+                "write_conflict",
+                f"Task {task_id} changed while the link was in flight; retry",
+            )
+        if outcome == LINK_OUTCOME_ALREADY_LINKED:
+            # A different workflow was linked between our read and our write.
+            # The atomic update refused the write, so the first binding
+            # stands. The existing id is NOT echoed: the caller is
+            # authorized, but the binding is not needed to act on the error.
+            return {
+                "status": "error",
+                "error_code": "workflow_already_linked",
+                "message": (
+                    f"Task {task_id} is already linked to a different workflow; "
+                    f"a task binds to exactly one workflow."
+                ),
+                "details": {"task_id": task_id},
+            }
+
+        # Dual-write: the link must reach the reflection store too.
+        #
+        # The read path prefers the reflection row's ``metadata`` document
+        # over the sidecar blob, so a link that lives only in the sidecar is
+        # invisible to every reader — and the next ``tasks_update`` merges
+        # that stale document back over the sidecar, destroying the binding
+        # permanently. The sidecar write above stays the authority for the
+        # link-once invariant (it is the atomic conditional UPDATE); this
+        # write mirrors the result into the reflection store.
+        #
+        # The mirrored document is built from the MERGED document, not from
+        # the reflection row's own. The reflection row's document may be
+        # PARTIAL — a row written before the metadata column existed, or by
+        # a writer that only set the link keys. Mirroring that subset would
+        # persist a document without ``owner`` / ``visibility`` / ``task_id``
+        # into the authoritative store, and the backfill skips any row whose
+        # document is non-empty — so the row would never be completed, and
+        # the task would lose its identity when the sidecar is retired.
+        reflection_meta = merged_meta.copy()
+        reflection_meta.update(
+            {
+                "workflow_id": workflow_id,
+                "workflow_linked_at": now.isoformat(),
+                "workflow_linked_by": caller,
+                "updated_at": task.updated_at.isoformat(),
+                "revision": new_revision,
+                "history": history,
+            }
+        )
+        try:
+            await _update_reflection(
+                reflection_id=target,
+                content=task.content,
+                tags=task.tags,
+                metadata=reflection_meta,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            return _error_envelope("write_conflict", str(exc))
+        except Exception:
+            # The sidecar write above is the authority for link-once and it
+            # already succeeded, so the link is NOT lost. The reflection
+            # document is now stale, which the reconciler reports as drift
+            # and the next task update repairs. Failing the tool here would
+            # tell the caller the link did not happen when it did.
+            logger.exception(
+                "tasks_link_workflow: mirrored workflow_id %r into the "
+                "reflection store for reflection_id=%r failed; the sidecar "
+                "link stands",
+                workflow_id,
+                target,
+            )
+
+        _invalidate_tasks_cache()
+        await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+
         return task
 
-    before = task.model_dump()
 
-    now = datetime.now(UTC)
-    task.workflow_id = workflow_id
-    task.workflow_linked_at = now
-    task.workflow_linked_by = caller
+# ---------------------------------------------------------------------------
+# Claim leases: tasks_claim / tasks_renew / tasks_release / tasks_next
+# req: REQ-TASKLEASE-001, REQ-TASKLEASE-002
+# ---------------------------------------------------------------------------
+
+
+def _claim_precondition_error(
+    task: Task,
+    caller: str,
+    lease_token: str | None = None,
+) -> dict[str, Any] | None:
+    """Return the error envelope blocking ``caller``'s claim, or None."""
+    if _has_active_lease(task) and not _caller_holds_lease(task, caller, lease_token):
+        # Details only describe a task the caller can already see; the holder
+        # identity is redacted for public/team tasks.
+        holder = (
+            "redacted" if task.visibility in ("public", "team") else task.claimed_by
+        )
+        expiry = (
+            task.lease_expires_at.isoformat()
+            if task.lease_expires_at is not None
+            else None
+        )
+        return _error_envelope(
+            "already_claimed",
+            f"Task {task.id} is already claimed",
+            {"claimed_by": holder, "lease_expires_at": expiry},
+        )
+    if task.status not in ("open", "blocked") and not _is_expired_in_progress(task):
+        return _error_envelope(
+            "invalid_state",
+            f"Task {task.id} is {task.status} and cannot be claimed",
+        )
+    # A claim-set owner is provenance from a previous claim, not a real
+    # owner; ``_apply_claim_fields`` clears it before assigning the new
+    # claim, so it must not block a reclaim after the lease expired.
+    owner = None if task.owner_set_by_claim else task.owner
+    if owner not in (None, caller) and task.visibility not in ("public", "queue"):
+        return _error_envelope(
+            "not_owner",
+            f"Task {task.id} is owned by someone else",
+        )
+    return None
+
+
+def _apply_claim_fields(
+    task: Task,
+    caller: str,
+    ttl_seconds: int,
+    now: datetime,
+    token_hash: str,
+) -> str | None:
+    """Mutate ``task`` to carry a fresh claim lease; return displaced holder."""
+    prior_holder = task.claimed_by if task.lease_expired else None
+    # Restore/clear a claim-set owner before assigning the new claim.
+    if task.owner_set_by_claim:
+        task.owner = None
+        task.owner_set_by_claim = False
+    # Reclaiming an expired in_progress lease keeps the underlying status the
+    # previous claim recorded (open or blocked) so release still restores it.
+    if task.status in ("open", "blocked"):
+        prior_status = task.status
+    elif task.claimed_from_status in ("open", "blocked"):
+        prior_status = task.claimed_from_status
+    else:
+        prior_status = "open"
+    task.claimed_by = caller
+    task.claimed_at = now
+    task.lease_expires_at = now + timedelta(seconds=ttl_seconds)
+    task.lease_ttl_seconds = ttl_seconds
+    task.claimed_from_status = prior_status
+    task.lease_token_hash = token_hash
+    if task.owner is None:
+        task.owner = caller
+        task.owner_set_by_claim = True
+    if task.status == "open":
+        task.status = "in_progress"
+    task.updated_at = now
+    return prior_holder
+
+
+def _release_claim_fields(task: Task, now: datetime) -> None:
+    """Clear claim fields, restoring status and claim-set owner provenance."""
+    restored = task.claimed_from_status
+    if task.status == "in_progress" and restored in ("open", "blocked"):
+        task.status = restored
+    if task.owner_set_by_claim:
+        task.owner = None
+    task.claimed_by = None
+    task.claimed_at = None
+    task.lease_expires_at = None
+    task.lease_ttl_seconds = None
+    task.lease_token_hash = None
+    task.lease_token = None
+    task.claimed_from_status = None
+    task.owner_set_by_claim = False
     task.updated_at = now
 
-    after = task.model_dump()
-    diff_events = _compute_diff(before, after)
 
-    # The history the link appends to. Merge-patch replaces the array,
-    # so the patch must carry the FULL list.
-    #
-    # The list comes from the MERGED document: the history is append-only
-    # and the reflection document is the authoritative copy, so an entry
-    # that never reached the sidecar must not be dropped by the write
-    # that carries it forward.
-    history = list(merged_meta.get("history") or [])
-    history.extend(_history_entries(diff_events, caller, now.isoformat()))
+async def session_buddy_tasks_claim(
+    ctx: Context,
+    task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
+    ttl_seconds: Annotated[
+        int,
+        Field(ge=MIN_LEASE_TTL_SECONDS, le=MAX_LEASE_TTL_SECONDS),
+    ] = DEFAULT_LEASE_TTL_SECONDS,
+) -> Task | dict[str, Any]:
+    """Claim a task with a bounded TTL lease (req: REQ-TASKLEASE-001).
 
-    outcome = link_task_workflow(
-        engine,
-        target,
-        workflow_id,
-        linked_at=now.isoformat(),
-        linked_by=caller,
-        updated_at=task.updated_at.isoformat(),
-        history=history,
-    )
-    if outcome == LINK_OUTCOME_NOT_FOUND:
-        return {
-            "status": "error",
-            "error_code": "not_found",
-            "message": f"No task with id {task_id}",
-        }
-    if outcome == LINK_OUTCOME_ALREADY_LINKED:
-        # A different workflow was linked between our read and our write.
-        # The atomic update refused the write, so the first binding
-        # stands. The existing id is NOT echoed: the caller is
-        # authorized, but the binding is not needed to act on the error.
-        return {
-            "status": "error",
-            "error_code": "workflow_already_linked",
-            "message": (
-                f"Task {task_id} is already linked to a different workflow; "
-                f"a task binds to exactly one workflow."
-            ),
-            "details": {"task_id": task_id},
-        }
+    Runs under the per-task write lock, re-reads and re-checks claimability
+    inside the lock, and persists through the dual-store CAS. Returns the
+    task (carrying the one-time ``lease_token``) or a structured error
+    envelope (``already_claimed``, ``not_owner``, ``invalid_state``,
+    ``not_found``, ``write_conflict``).
+    """
+    caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
 
-    # Dual-write: the link must reach the reflection store too.
-    #
-    # The read path prefers the reflection row's ``metadata`` document
-    # over the sidecar blob, so a link that lives only in the sidecar is
-    # invisible to every reader — and the next ``tasks_update`` merges
-    # that stale document back over the sidecar, destroying the binding
-    # permanently. The sidecar write above stays the authority for the
-    # link-once invariant (it is the atomic conditional UPDATE); this
-    # write mirrors the result into the reflection store.
-    #
-    # The mirrored document is built from the MERGED document, not from
-    # the reflection row's own. The reflection row's document may be
-    # PARTIAL — a row written before the metadata column existed, or by
-    # a writer that only set the link keys. Mirroring that subset would
-    # persist a document without ``owner`` / ``visibility`` / ``task_id``
-    # into the authoritative store, and the backfill skips any row whose
-    # document is non-empty — so the row would never be completed, and
-    # the task would lose its identity when the sidecar is retired.
-    reflection_meta = merged_meta.copy()
-    reflection_meta.update(
-        {
-            "workflow_id": workflow_id,
-            "workflow_linked_at": now.isoformat(),
-            "workflow_linked_by": caller,
-            "updated_at": task.updated_at.isoformat(),
-            "history": history,
-        }
-    )
+    if not re.match(TASK_ID_PATTERN, task_id):
+        return _error_envelope(
+            "invalid_id_format",
+            f"task_id {task_id!r} does not match TASK_ID_PATTERN",
+        )
+    if not MIN_LEASE_TTL_SECONDS <= ttl_seconds <= MAX_LEASE_TTL_SECONDS:
+        return _error_envelope(
+            "invalid_ttl",
+            f"ttl_seconds must be between {MIN_LEASE_TTL_SECONDS} and "
+            f"{MAX_LEASE_TTL_SECONDS}",
+        )
+
+    limiter = _get_update_limiter()
     try:
-        await _update_reflection(
-            reflection_id=target,
-            content=task.content,
-            tags=task.tags,
-            metadata=reflection_meta,
+        limiter.check(caller)
+    except RateLimitError as exc:
+        return _rate_limit_envelope(caller, limiter, exc)
+
+    engine = tasks_storage.get_engine()
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
+    if target is None:
+        tasks_metrics.record_claim_outcome("not_found")
+        return _not_found_envelope(task_id)
+
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            tasks_metrics.record_claim_outcome("not_found")
+            return _not_found_envelope(task_id)
+        if _has_active_lease(task) and _caller_holds_lease(task, caller, None):
+            # Idempotent reclaim only for a proven holder. A token-hashed
+            # lease cannot be proven from this call (claim takes no token),
+            # so a second agent sharing the loopback identity falls through
+            # to ``already_claimed`` below.
+            tasks_metrics.record_claim_outcome("claimed")
+            return task
+        error = _claim_precondition_error(task, caller)
+        if error is not None:
+            tasks_metrics.record_claim_outcome(str(error["error_code"]))
+            return error
+
+        now = datetime.now(UTC)
+        before = _task_snapshot(task)
+        token = secrets.token_urlsafe(32)
+        prior_holder = _apply_claim_fields(
+            task,
+            caller,
+            ttl_seconds,
+            now,
+            _hash_lease_token(token),
         )
+        task.lease_token = token
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
+        notes = f"reclaimed expired lease from {prior_holder}" if prior_holder else None
+        entry = _event_history_entry(
+            "claimed",
+            caller,
+            now.isoformat(),
+            notes=notes,
+            diff=_diff_map(diff_events),
+        )
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=diff_events,
+                actor=caller,
+                extra_history_entries=[entry],
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            # Another writer won the race. Re-read and re-check claimability
+            # so a concurrent claimant gets already_claimed, not write_conflict.
+            fresh_task, _, _ = await _load_task_and_meta(engine, target)
+            if fresh_task is not None and enforce_visibility_filter(caller, fresh_task):
+                if _has_active_lease(fresh_task) and _lease_token_matches(
+                    fresh_task, token
+                ):
+                    # Our own claim landed despite the conflict report
+                    # (e.g. the authoritative write committed and the
+                    # sidecar mirror lagged). Hand back the token instead
+                    # of locking the caller out as already_claimed.
+                    fresh_task.lease_token = token
+                    tasks_metrics.record_claim_outcome("claimed")
+                    return fresh_task
+                if _has_active_lease(fresh_task) and _caller_holds_lease(
+                    fresh_task, caller, None
+                ):
+                    tasks_metrics.record_claim_outcome("claimed")
+                    return fresh_task
+                recheck = _claim_precondition_error(fresh_task, caller)
+                if recheck is not None:
+                    tasks_metrics.record_claim_outcome(str(recheck["error_code"]))
+                    return recheck
+            tasks_metrics.record_claim_outcome("write_conflict")
+            return _error_envelope("write_conflict", str(exc))
+
+        await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+        tasks_metrics.record_claim_outcome("claimed")
+        return task
+
+
+async def session_buddy_tasks_renew(
+    ctx: Context,
+    task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
+    ttl_seconds: Annotated[
+        int,
+        Field(ge=MIN_LEASE_TTL_SECONDS, le=MAX_LEASE_TTL_SECONDS),
+    ] = DEFAULT_LEASE_TTL_SECONDS,
+    lease_token: str | None = None,
+) -> Task | dict[str, Any]:
+    """Renew the caller's active claim lease (req: REQ-TASKLEASE-001)."""
+    caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
+
+    if not re.match(TASK_ID_PATTERN, task_id):
+        return _error_envelope(
+            "invalid_id_format",
+            f"task_id {task_id!r} does not match TASK_ID_PATTERN",
+        )
+    if not MIN_LEASE_TTL_SECONDS <= ttl_seconds <= MAX_LEASE_TTL_SECONDS:
+        return _error_envelope(
+            "invalid_ttl",
+            f"ttl_seconds must be between {MIN_LEASE_TTL_SECONDS} and "
+            f"{MAX_LEASE_TTL_SECONDS}",
+        )
+
+    limiter = _get_update_limiter()
+    try:
+        limiter.check(caller)
+    except RateLimitError as exc:
+        return _rate_limit_envelope(caller, limiter, exc)
+
+    engine = tasks_storage.get_engine()
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
+    if target is None:
+        tasks_metrics.record_lease_renew_outcome("not_found")
+        return _not_found_envelope(task_id)
+
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            tasks_metrics.record_lease_renew_outcome("not_found")
+            return _not_found_envelope(task_id)
+        if task.claimed_by is None:
+            tasks_metrics.record_lease_renew_outcome("invalid_state")
+            return _error_envelope(
+                "invalid_state",
+                f"Task {task_id} has no active lease to renew",
+            )
+        if task.lease_expired:
+            tasks_metrics.record_lease_renew_outcome("lease_expired")
+            return _error_envelope(
+                "lease_expired",
+                f"Task {task_id} has an expired lease; claim it again",
+            )
+        if not _caller_holds_lease(task, caller, lease_token):
+            tasks_metrics.record_lease_renew_outcome("not_owner")
+            return _error_envelope(
+                "not_owner",
+                f"Caller does not hold the lease on task {task_id}",
+            )
+
+        now = datetime.now(UTC)
+        before = _task_snapshot(task)
+        task.lease_expires_at = now + timedelta(seconds=ttl_seconds)
+        task.lease_ttl_seconds = ttl_seconds
+        task.updated_at = now
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
+        entry = _event_history_entry(
+            "lease_renewed",
+            caller,
+            now.isoformat(),
+            diff=_diff_map(diff_events),
+        )
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=diff_events,
+                actor=caller,
+                extra_history_entries=[entry],
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            tasks_metrics.record_lease_renew_outcome("write_conflict")
+            return _error_envelope("write_conflict", str(exc))
+
+        await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+        tasks_metrics.record_lease_renew_outcome("renewed")
+        return task
+
+
+async def session_buddy_tasks_release(
+    ctx: Context,
+    task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)],
+    lease_token: str | None = None,
+) -> Task | dict[str, Any]:
+    """Release a task claim lease (req: REQ-TASKLEASE-001)."""
+    caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.WRITE)
+
+    if not re.match(TASK_ID_PATTERN, task_id):
+        return _error_envelope(
+            "invalid_id_format",
+            f"task_id {task_id!r} does not match TASK_ID_PATTERN",
+        )
+
+    limiter = _get_update_limiter()
+    try:
+        limiter.check(caller)
+    except RateLimitError as exc:
+        return _rate_limit_envelope(caller, limiter, exc)
+
+    engine = tasks_storage.get_engine()
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
+    if target is None:
+        return _not_found_envelope(task_id)
+
+    async with _task_write_lock(target):
+        task, sidecar_meta, base_revision = await _load_task_and_meta(engine, target)
+        if task is None or not enforce_visibility_filter(caller, task):
+            return _not_found_envelope(task_id)
+        if task.claimed_by is None:
+            return _error_envelope(
+                "invalid_state",
+                f"Task {task_id} has no active lease to release",
+            )
+        # The owner may clear an EXPIRED lease (cleanup), but not a live one
+        # held by someone else — a live lease needs the holder's proof.
+        authorized = _caller_holds_lease(task, caller, lease_token) or (
+            caller == task.owner and task.lease_expired
+        )
+        if not authorized:
+            return _error_envelope(
+                "not_owner",
+                f"Caller cannot release the lease on task {task_id}",
+            )
+
+        now = datetime.now(UTC)
+        before = _task_snapshot(task)
+        _release_claim_fields(task, now)
+        after = _task_snapshot(task)
+        diff_events = _compute_diff(before, after)
+        entry = _event_history_entry(
+            "lease_released",
+            caller,
+            now.isoformat(),
+            diff=_diff_map(diff_events),
+        )
+        try:
+            await _persist_task_update(
+                reflection_id=target,
+                task=task,
+                sidecar_meta=sidecar_meta,
+                diff_events=diff_events,
+                actor=caller,
+                extra_history_entries=[entry],
+                expected_revision=base_revision,
+            )
+        except tasks_storage.TaskWriteConflictError as exc:
+            return _error_envelope("write_conflict", str(exc))
+
+        await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
+        return task
+
+
+async def _list_store_task_rows(limit: int = 1000) -> list[dict[str, Any]]:
+    """Task-tagged rows from the canonical reflection store (DuckDB).
+
+    This is how DuckDB-only tasks (whose sidecar metadata was lost across a
+    restart) surface. An unavailable store returns ``[]``.
+    """
+    from session_buddy.reflection_tools import get_reflection_database
+
+    try:
+        db = await get_reflection_database()
+        rows = await db.list_reflections_by_tag("task", limit=limit)
     except Exception:
-        # The sidecar write above is the authority for link-once and it
-        # already succeeded, so the link is NOT lost. The reflection
-        # document is now stale, which the reconciler reports as drift
-        # and the next task update repairs. Failing the tool here would
-        # tell the caller the link did not happen when it did.
-        logger.exception(
-            "tasks_link_workflow: mirrored workflow_id %r into the "
-            "reflection store for reflection_id=%r failed; the sidecar "
-            "link stands",
-            workflow_id,
-            target,
+        logger.debug(
+            "tasks_next: reflection store task scan unavailable", exc_info=True
         )
+        return []
+    return [row for row in rows or [] if isinstance(row, dict)]
 
-    await _emit_update_events(task=task, diff_events=diff_events, actor=caller)
 
-    return task
+async def _read_reflections_batched(
+    ids: list[str],
+) -> dict[str, dict[str, Any]]:
+    """Read reflection rows by id as ONE batch query.
+
+    The DuckDB adapter fetches all ids in one query. When that query succeeds,
+    an id it did not return does not exist — re-reading it row by row would
+    be the N+1 the batch exists to avoid. Only when the batch read itself is
+    unavailable do we fall back to the single-row reader (so tests patching
+    ``_read_reflection`` keep working), and that fallback is bounded and
+    swallows a store outage: it returns the rows it already has instead of
+    failing the whole scan.
+    """
+    if not ids:
+        return {}
+    from session_buddy.reflection_tools import get_reflection_database
+
+    rows: list[dict[str, Any]] | None = None
+    try:
+        db = await get_reflection_database()
+        rows = await db.get_reflections_by_ids(ids)
+    except Exception:
+        logger.debug("tasks_next: batch reflection read unavailable", exc_info=True)
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows or []:
+        if isinstance(row, dict) and isinstance(row.get("id"), str):
+            out[row["id"]] = row
+    if rows is not None:
+        return out
+    for rid in ids:
+        if rid in out:
+            continue
+        try:
+            reflection = await _read_reflection(rid)
+        except Exception:
+            logger.debug(
+                "tasks_next: per-id reflection read unavailable; keeping %d row(s)",
+                len(out),
+                exc_info=True,
+            )
+            return out
+        if reflection is not None:
+            out[rid] = reflection
+    return out
+
+
+async def _scan_tasks_for_next() -> list[Task]:
+    """Return every task row (sidecar + DuckDB-only), built and screened.
+
+    Scans ``kind=task`` WITHOUT the forced-owner filter used by
+    ``tasks_list`` so public/queue/unowned tasks created by other callers are
+    visible, and includes DuckDB-only rows whose sidecar was lost across a
+    restart. Results are cached per engine + mutation generation for at most
+    ``_NEXT_SCAN_CACHE_TTL_SECONDS`` so repeated polls without writes do not
+    repeat the scan while a lease expiring (or another process's claim) still
+    becomes visible within one minimum lease TTL.
+
+    Sidecar metadata is fetched in one filtered query and the reflection
+    rows are listed/batched from the store (no per-id reads on a cold scan).
+    Only terminal (``done``/``cancelled``) rows are skipped. Leased rows are
+    NOT prefiltered: an active lease can expire while the scan sits in the
+    cache, and ``tasks_next`` needs those rows so the expired-in-progress
+    gauge and lazy reclaim still see them.
+    """
+    engine = tasks_storage.get_engine()
+    cached_tasks = _next_scan_cache.get("tasks")
+    cached_at = _next_scan_cache.get("cached_at")
+    now_mono = time.monotonic()
+    if (
+        _next_scan_cache.get("engine") is engine
+        and _next_scan_cache.get("generation") == _tasks_cache_generation
+        and isinstance(cached_tasks, list)
+        and isinstance(cached_at, float)
+        and now_mono - cached_at < _NEXT_SCAN_CACHE_TTL_SECONDS
+    ):
+        return list(cached_tasks)
+
+    sidecar_rows = tasks_storage.read_all_task_metadata(
+        engine,
+        {"kind": "task"},
+    )
+    ids = list(sidecar_rows)
+    seen = set(ids)
+    reflections: dict[str, dict[str, Any]] = {}
+    for row in await _list_store_task_rows():
+        rid = row.get("id")
+        row_tags = cast("list[str]", row.get("tags") or [])
+        if isinstance(rid, str) and rid and "task" in row_tags:
+            reflections[rid] = row
+            if rid not in seen:
+                ids.append(rid)
+                seen.add(rid)
+    # Any sidecar task row the store listing did not include (store
+    # unavailable, list truncated, or row missing from DuckDB) is read in
+    # one batch with a per-id fallback.
+    missing_ids = [
+        rid
+        for rid in ids
+        if rid not in reflections
+        and (sidecar_rows.get(rid) or {}).get("status") not in ("done", "cancelled")
+    ]
+    if missing_ids:
+        reflections.update(await _read_reflections_batched(missing_ids))
+
+    tasks: list[Task] = []
+    for rid in ids:
+        sidecar_meta = sidecar_rows.get(rid) or {}
+        # Cheap sidecar prefilter: terminal tasks are never claimable and
+        # cannot be stuck in_progress. No lease or expiry check here — see
+        # the docstring.
+        if sidecar_meta.get("status") in ("done", "cancelled"):
+            continue
+        reflection = reflections.get(rid)
+        if reflection is None:
+            continue
+        task = _build_task(
+            reflection, _read_task_metadata(reflection, sidecar_meta, cache_key=rid)
+        )
+        if task is not None:
+            tasks.append(task)
+    _next_scan_cache["engine"] = engine
+    _next_scan_cache["generation"] = _tasks_cache_generation
+    _next_scan_cache["tasks"] = list(tasks)
+    _next_scan_cache["cached_at"] = time.monotonic()
+    return tasks
+
+
+async def session_buddy_tasks_next(
+    ctx: Context,
+    k: int = 1,
+    cursor: str | None = None,
+    status: Literal["open", "in_progress", "blocked", "done", "cancelled"]
+    | None = None,
+    owner: str | None = None,
+    tag: str | None = None,
+    parent_task_id: Annotated[str | None, Field(pattern=TASK_ID_PATTERN)] = None,
+    include_legacy: bool = False,
+    limit: int | None = None,
+) -> TaskListResult:
+    """Return visible, claimable open/blocked tasks in priority order.
+
+    Read-only: publishes no event (req: REQ-TASKLEASE-002). Ordered by
+    priority (critical < high < normal < low) then ``created_at``.
+    """
+    caller = derive_caller_identity(await _ctx_to_auth_context(ctx), Permission.READ)
+    _ = include_legacy  # accepted for tasks_list filter parity; legacy rows are not claimable
+
+    if owner is not None and owner != caller:
+        return TaskListResult(items=[], next_cursor=None, total=0)
+
+    tasks = await _scan_tasks_for_next()
+    expired_in_progress = sum(
+        1
+        for t in tasks
+        if t.status == "in_progress" and t.claimed_by is not None and t.lease_expired
+    )
+    tasks_metrics.set_expired_in_progress(expired_in_progress)
+
+    claimable: list[Task] = []
+    for task in tasks:
+        if not _is_claimable(task, caller):
+            continue
+        if status is not None and task.status != status:
+            continue
+        if owner is not None and task.owner != owner:
+            continue
+        if tag is not None and tag not in task.tags:
+            continue
+        if parent_task_id is not None and task.parent_task_id != parent_task_id:
+            continue
+        claimable.append(task)
+
+    priority_rank = {"critical": 0, "high": 1, "normal": 2, "low": 3}
+    claimable.sort(key=lambda t: (priority_rank.get(t.priority, 2), t.created_at))
+
+    page_size = limit if limit is not None else k
+    page_size = max(1, page_size)
+    offset = _decode_cursor(cursor)
+    page = claimable[offset : offset + page_size]
+    next_cursor = (
+        _encode_cursor(offset + page_size)
+        if offset + page_size < len(claimable)
+        else None
+    )
+    return TaskListResult(
+        items=cast("list[Task | LegacyTaskRow]", page),
+        next_cursor=next_cursor,
+        total=len(claimable),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1977,7 +3312,7 @@ async def session_buddy_tasks_history(
     # / tasks_complete). Visibility check fires AFTER the lookup so a
     # missing reflection and an invisible row look identical to the caller.
     engine = tasks_storage.get_engine()
-    target = _find_reflection_id_by_task_id(engine=engine, task_id=task_id)
+    target = await _resolve_reflection_id(engine=engine, task_id=task_id)
     if target is None:
         return {
             "status": "error",
@@ -2011,35 +3346,61 @@ async def session_buddy_tasks_history(
     page = history_list[offset:end]
     next_cursor = _encode_cursor(end) if end < len(history_list) else None
 
-    # Map each dict entry to a TaskEvent. event_type="updated" for v1;
-    # the Literal enum reserves other types for future T17 handoff events.
+    # Map each dict entry to a TaskEvent. New-flow entries carry their
+    # stored ``event_type`` (claimed / lease_renewed / lease_released /
+    # commented / completed) and timestamp; legacy diff entries
+    # (``{field, before, after, actor, at}``) keep mapping to ``updated``.
+    valid_types = {
+        "created",
+        "updated",
+        "completed",
+        "cancelled",
+        "handoff_started",
+        "handoff_completed",
+        "handoff_orphan",
+        "claimed",
+        "lease_renewed",
+        "lease_released",
+        "commented",
+    }
     items: list[TaskEvent] = []
     for entry in page:
         if not isinstance(entry, dict):
             continue
-        at_raw = entry.get("at")
+        at_raw = entry.get("timestamp", entry.get("at"))
         try:
             timestamp = _parse_iso_optional(at_raw) or datetime.now(UTC)
         except TypeError, ValueError:
             timestamp = datetime.now(UTC)
 
-        # diff is ``{field: (before, after)}`` per TaskEvent contract. When
-        # the history entry has no ``field`` key (e.g. a future created /
-        # completed event source) we leave ``diff`` as ``None`` so the
-        # consumer can render a no-diff event distinctly.
-        field = entry.get("field")
+        stored_type = entry.get("event_type")
+        event_type = stored_type if stored_type in valid_types else "updated"
         diff: dict[str, tuple[Any, Any]] | None = None
-        if isinstance(field, str) and field:
-            diff = {field: (entry.get("before"), entry.get("after"))}
+        notes: str | None = None
+        if isinstance(stored_type, str) and stored_type in valid_types:
+            notes_raw = entry.get("notes")
+            notes = str(notes_raw) if notes_raw is not None else None
+            raw_diff = entry.get("diff")
+            if isinstance(raw_diff, dict) and raw_diff:
+                diff = {
+                    str(key): (value[0], value[1])
+                    if isinstance(value, (list, tuple)) and len(value) == 2
+                    else (None, value)
+                    for key, value in raw_diff.items()
+                }
+        else:
+            field = entry.get("field")
+            if isinstance(field, str) and field:
+                diff = {field: (entry.get("before"), entry.get("after"))}
 
         items.append(
             TaskEvent(
                 task_id=task_id,
-                event_type="updated",
+                event_type=cast("Any", event_type),
                 actor=str(entry.get("actor") or caller),
                 timestamp=timestamp,
                 diff=diff,
-                notes=None,
+                notes=notes,
             )
         )
 
@@ -2100,8 +3461,14 @@ def register_tasks_tools(mcp: Any) -> None:
     mcp.tool()(session_buddy_tasks_link_workflow)
     mcp.tool()(session_buddy_tasks_search)
     mcp.tool()(session_buddy_tasks_history)
+    mcp.tool()(session_buddy_tasks_claim)
+    mcp.tool()(session_buddy_tasks_renew)
+    mcp.tool()(session_buddy_tasks_release)
+    mcp.tool()(session_buddy_tasks_next)
+    mcp.tool()(session_buddy_tasks_comment)
     logger.info(
         "Registered task-system tools: tasks_create, tasks_list, tasks_get, "
         "tasks_update, tasks_complete, tasks_link_workflow, tasks_search, "
-        "tasks_history"
+        "tasks_history, tasks_claim, tasks_renew, tasks_release, tasks_next, "
+        "tasks_comment"
     )

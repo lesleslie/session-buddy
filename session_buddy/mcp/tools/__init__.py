@@ -125,7 +125,7 @@ from .skills.phase4_tools import register_phase4_tools
 # <working_dir>/.session-buddy/subagent.lock).
 from .subagent_marker import register_subagent_marker_tools
 
-# Task-system tools (T12 wiring). Exposes the seven ``tasks_*`` MCP tools
+# Task-system tools (T12 wiring). Exposes the thirteen ``tasks_*`` MCP tools
 # defined in ``session_buddy/mcp/tools/tasks_tools.py``.
 from .tasks_tools import register_tasks_tools
 

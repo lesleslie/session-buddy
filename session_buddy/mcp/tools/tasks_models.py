@@ -21,11 +21,12 @@ Required exports (per Task 1 brief):
 from __future__ import annotations
 
 import json
-from datetime import datetime
+import re
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import uuid7
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from pydantic import JsonValue as _PydanticJsonValue
 
 # ---------------------------------------------------------------------------
@@ -63,6 +64,31 @@ WORKFLOW_ID_PATTERN = r"^[A-Za-z0-9._-]{1,128}$"
 #: produced and consumed. See
 #: ``mahavishnu/mcp/tools/_workflow_id_guard.py``.
 WORKFLOW_ID_FORBIDDEN_SEGMENTS = frozenset({".", ".."})
+
+#: Commit SHA accepted by ``tasks_complete`` — short or full SHA-1/SHA-256.
+#: req: REQ-TASKLEASE-004
+COMMIT_SHA_PATTERN = r"^[0-9a-fA-F]{7,64}$"
+
+#: Default claim lease TTL (seconds). Matches the dispatch worktree TTL
+#: so a claimed task does not expire while a dispatched workflow runs.
+#: req: REQ-TASKLEASE-001
+DEFAULT_LEASE_TTL_SECONDS = 86400
+
+#: Minimum / maximum negotiated lease TTL. req: REQ-TASKLEASE-001
+MIN_LEASE_TTL_SECONDS = 1
+MAX_LEASE_TTL_SECONDS = 86400
+
+#: Bounded task-history policy: newest 200 entries or 200 KiB, trimming
+#: the oldest entries first so the whole metadata document stays under
+#: ``MAX_METADATA_BYTES`` (262_144).
+HISTORY_MAX_ENTRIES = 200
+HISTORY_MAX_BYTES = 200 * 1024
+
+
+def _utc_now() -> datetime:
+    """Return the current UTC time. Single patchable clock for lease expiry."""
+    return datetime.now(UTC)
+
 
 # Recursive JSON value type. ``dict[str, JsonValue]`` keys must be ``str``;
 # values may be any JSON scalar, list, or nested object. Used for ``metadata``
@@ -118,7 +144,7 @@ class Task(BaseModel):
     id: Annotated[str, Field(pattern=TASK_ID_PATTERN)]
     content: Annotated[str, Field(min_length=1, max_length=4096)]
     owner: Annotated[str | None, Field(pattern=OWNER_PATTERN)] = None
-    visibility: Literal["private", "team", "public"] = "private"
+    visibility: Literal["private", "team", "public", "queue"] = "private"
     status: Literal["open", "in_progress", "blocked", "done", "cancelled"] = "open"
     priority: Literal["critical", "high", "normal", "low"] = "normal"
     effort: Literal["xs", "s", "m", "l", "xl"] | None = None
@@ -134,6 +160,25 @@ class Task(BaseModel):
     completed_at: datetime | None = None
     completed_by: str | None = None
     result_notes: Annotated[str | None, Field(max_length=4096)] = None
+    # Claim/lease fields. All optional with defaults so old task records and
+    # old clients remain valid; persisted in the existing task metadata
+    # document, never a new table. req: REQ-TASKLEASE-001
+    claimed_by: Annotated[str | None, Field(pattern=OWNER_PATTERN)] = None
+    claimed_at: datetime | None = None
+    lease_expires_at: datetime | None = None
+    lease_ttl_seconds: Annotated[
+        int | None,
+        Field(ge=MIN_LEASE_TTL_SECONDS, le=MAX_LEASE_TTL_SECONDS),
+    ] = None
+    claimed_from_status: Literal["open", "blocked"] | None = None
+    owner_set_by_claim: bool = False
+    #: Hash of the one-time claim token; kept off serialized API responses.
+    lease_token_hash: str | None = Field(default=None, exclude=True)
+    # Response-only secret lease token. Never persisted: only the hash above
+    # is stored. req: REQ-TASKLEASE-001
+    lease_token: str | None = None
+    # Completion commit SHA. req: REQ-TASKLEASE-004
+    completion_commit: Annotated[str | None, Field(pattern=COMMIT_SHA_PATTERN)] = None
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
 
     @field_validator("due_at")
@@ -142,6 +187,39 @@ class Task(BaseModel):
         if value is not None and value.tzinfo is None:
             raise ValueError("due_at must be timezone-aware (ISO 8601 with offset)")
         return value
+
+    @field_validator("claimed_at", "lease_expires_at")
+    @classmethod
+    def lease_timestamps_must_be_tz_aware(
+        cls, value: datetime | None
+    ) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError(
+                "claimed_at/lease_expires_at must be timezone-aware "
+                "(ISO 8601 with offset)"
+            )
+        return value
+
+    @field_validator("completion_commit")
+    @classmethod
+    def completion_commit_must_match_pattern(cls, value: str | None) -> str | None:
+        # ``fullmatch`` rejects a trailing newline that ``re.match`` with an
+        # end-anchored pattern would accept.
+        if value is not None and not re.fullmatch(COMMIT_SHA_PATTERN, value):
+            raise ValueError(
+                f"completion_commit {value!r} must match {COMMIT_SHA_PATTERN}"
+            )
+        return value
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def lease_expired(self) -> bool:
+        """True when an active lease's expiry has passed.
+
+        Computed at read time (lazy expiry — no background sweeper) and
+        never stored. req: REQ-TASKLEASE-001
+        """
+        return self.lease_expires_at is not None and _utc_now() >= self.lease_expires_at
 
     @field_validator("tags")
     @classmethod
@@ -176,7 +254,7 @@ class UpdateTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=False)
 
     content: str | None = None
-    visibility: Literal["private", "team", "public"] | None = None
+    visibility: Literal["private", "team", "public", "queue"] | None = None
     status: Literal["open", "in_progress", "blocked", "done", "cancelled"] | None = None
     priority: Literal["critical", "high", "normal", "low"] | None = None
     effort: Literal["xs", "s", "m", "l", "xl"] | None = None
@@ -239,6 +317,10 @@ class TaskEvent(BaseModel):
         "handoff_started",
         "handoff_completed",
         "handoff_orphan",
+        "claimed",
+        "lease_renewed",
+        "lease_released",
+        "commented",
     ]
     actor: str | None = None
     timestamp: datetime

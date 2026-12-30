@@ -60,7 +60,7 @@ class TaskCreatedPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     task_id: Annotated[str, Field(pattern=TASK_ID_PATTERN)]
-    owner: str
+    owner: str | None = None
     actor: str  # == owner for create; auth-derived on server side
     created_at: datetime
     content_hash: str  # sha256 hex digest of content for log dedup

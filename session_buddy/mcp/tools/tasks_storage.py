@@ -31,13 +31,26 @@ is orphaned and ignored by ``find_tasks_by_metadata`` consumers.
 from __future__ import annotations
 
 import json
+import re
+import weakref
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import event, func, inspect, text, update
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import JSON, Field, Session, SQLModel, create_engine, select
+
+
+class TaskWriteConflictError(RuntimeError):
+    """The metadata document changed between this writer's read and write.
+
+    Raised by the conditional (CAS) write when the stored ``revision`` is
+    ahead of the revision the writer based its change on. Callers re-read and
+    re-check (e.g. claimability) before retrying.
+    """
 
 
 class ReflectionMetadata(SQLModel, table=True):
@@ -115,12 +128,57 @@ def create_metadata_engine(db_path: str | Path | None = None) -> Engine:
 
     Pass ``db_path=None`` for an in-memory engine (used by tests).
     Pass ``db_path=":memory:"`` for the same effect via SQLAlchemy URL.
+
+    File-backed engines enable SQLite WAL mode and a 5 s ``busy_timeout`` so
+    concurrent writers (the asyncio lock covers one process; CAS covers
+    cross-process) wait for the write lock instead of failing with
+    ``database is locked``.
     """
     if db_path is None or str(db_path) == ":memory:":
         url = "sqlite:///:memory:"
     else:
         url = f"sqlite:///{Path(db_path)}"
-    return create_engine(url, echo=False)
+    engine = create_engine(url, echo=False, connect_args={"timeout": 5})
+
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.close()
+
+    return engine
+
+
+#: Engines whose schema this process has already bootstrapped. ``create_all``
+#: reflects the database on every call, and the sidecar is read on hot paths
+#: (every task tool call, every row of a scan), so remember per engine.
+#: ``WeakSet`` keyed on the engine object itself (not ``id``) so a garbage
+#: collected engine whose address is reused is never mistaken for a checked
+#: one.
+_SCHEMA_BOOTSTRAPPED: weakref.WeakSet[Engine] = weakref.WeakSet()
+
+#: JSON keys interpolated into ``json_extract`` paths must be plain
+#: identifiers (values stay bound parameters).
+_METADATA_FILTER_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _ensure_task_id_index(engine: Engine) -> None:
+    """Create the ``task_id`` expression index if absent (idempotent).
+
+    Every by-id mutation path resolves the reflection row by ``task_id``;
+    without this index SQLite parses every sidecar JSON document on each
+    lookup.
+    """
+    table = inspect(ReflectionMetadata).local_table
+    metadata_col = table.c["metadata"].name
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                f"CREATE INDEX IF NOT EXISTS idx_{table.name}_task_id "
+                f"ON {table.name} (json_extract({metadata_col}, '$.task_id'))"
+            )
+        )
 
 
 def ensure_metadata_schema(engine: Engine) -> None:
@@ -132,14 +190,24 @@ def ensure_metadata_schema(engine: Engine) -> None:
     (``create_all`` for dev/test) — option (c) (idempotent
     ``ALTER TABLE``) is unnecessary here because the sidecar schema
     starts empty.
+
+    Once an engine has been bootstrapped in this process the work is
+    recorded in ``_SCHEMA_BOOTSTRAPPED`` and later calls return without
+    re-running ``create_all``.
     """
+    if engine in _SCHEMA_BOOTSTRAPPED:
+        return
     SQLModel.metadata.create_all(engine)
+    _ensure_task_id_index(engine)
+    _SCHEMA_BOOTSTRAPPED.add(engine)
 
 
 def persist_task_metadata(
     engine: Engine,
     reflection_id: str,
     metadata: dict[str, Any],
+    ignore_revision: bool = False,
+    already_screened: bool = False,
 ) -> None:
     """Upsert the metadata JSON blob for a stored reflection.
 
@@ -154,13 +222,21 @@ def persist_task_metadata(
     document at the adapter, and a sidecar that kept the raw copy
     would hold a value the screen removed — and the read path merges
     the sidecar into the document, so it would come back.
+
+    ``already_screened=True`` is an internal-contract fast path: the
+    caller (the task mutation path, after ``_screen_and_bound_metadata``)
+    already ran the screen over the exact document it is handing over, so
+    the same document is not screened again at every layer of one write.
+    The size bound is still enforced.
     """
     from session_buddy.security.memory_guard import (
         MAX_METADATA_BYTES,
         MemoryGuardAdapter,
     )
 
-    screened = MemoryGuardAdapter().screen_metadata(metadata).metadata
+    screened: dict[str, Any] = metadata
+    if not already_screened:
+        screened = MemoryGuardAdapter().screen_metadata(metadata).metadata
     serialized = json.dumps(screened)
     size = len(serialized.encode("utf-8", errors="replace"))
     if size > MAX_METADATA_BYTES:
@@ -168,6 +244,19 @@ def persist_task_metadata(
             f"metadata document is {size} bytes; the limit is "
             f"{MAX_METADATA_BYTES} bytes",
         )
+
+    # Conditional write (CAS): when the document carries a revision, the
+    # update applies only when the stored revision is not AHEAD of the one
+    # this write was based on (stored <= expected allows a lagging mirror to
+    # heal; stored > expected means another writer won and we must re-read).
+    desired_revision = screened.get("revision") if isinstance(screened, dict) else None
+    expected_revision = (
+        desired_revision - 1
+        if isinstance(desired_revision, int)
+        and not isinstance(desired_revision, bool)
+        and desired_revision > 0
+        else None
+    )
 
     ensure_metadata_schema(engine)
     with Session(engine) as session:
@@ -184,11 +273,43 @@ def persist_task_metadata(
                     updated_at=datetime.now(tz=UTC),
                 ),
             )
-        else:
-            existing.metadata_json = screened
-            existing.updated_at = datetime.now(tz=UTC)
-            session.add(existing)
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                # A concurrent writer inserted this reflection_id between
+                # our SELECT and this INSERT. That is the same lost race
+                # the revision CAS reports on the update branch: the
+                # primary key refused the write, so this writer lost. Map
+                # it to the CAS error the callers already handle rather
+                # than leaking a raw SQLAlchemy IntegrityError.
+                session.rollback()
+                raise TaskWriteConflictError(
+                    f"metadata row for reflection_id={reflection_id!r} was "
+                    f"created concurrently",
+                ) from exc
+            return
+        table = inspect(ReflectionMetadata).local_table
+        metadata_col = table.c["metadata"]
+        stmt = update(table).where(table.c.id == reflection_id)
+        if expected_revision is not None and not ignore_revision:
+            stmt = stmt.where(
+                func.coalesce(func.json_extract(metadata_col, "$.revision"), 0)
+                <= expected_revision,
+            )
+        stmt = stmt.values(
+            {
+                metadata_col: screened,
+                table.c.updated_at: datetime.now(tz=UTC),
+            },
+        )
+        result = session.exec(stmt)
         session.commit()
+        affected = result.rowcount or 0
+        if not affected:
+            raise TaskWriteConflictError(
+                f"metadata revision conflict for reflection_id={reflection_id!r}: "
+                f"expected revision {expected_revision}",
+            )
 
 
 def read_task_metadata(
@@ -202,6 +323,90 @@ def read_task_metadata(
             select(ReflectionMetadata).where(ReflectionMetadata.id == reflection_id),
         ).first()
         return dict(row.metadata_json) if row and row.metadata_json else None
+
+
+def _decode_sidecar_metadata(raw: Any) -> dict[str, Any]:
+    """Decode a raw sidecar ``metadata`` column value to a dict."""
+    if isinstance(raw, dict):
+        return dict(raw)
+    if isinstance(raw, str | bytes | bytearray):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return {}
+        return dict(parsed) if isinstance(parsed, dict) else {}
+    return {}
+
+
+def read_all_task_metadata(
+    engine: Engine,
+    metadata_filter: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Return ``{reflection_id: metadata}`` for matching sidecar rows.
+
+    ``metadata_filter`` applies the same all-pairs-equality semantics as
+    ``find_tasks_by_metadata``, pushed down into SQL with ``json_extract``
+    so only the matching rows are returned and JSON-parsed. Callers that
+    need each candidate's metadata (the ``tasks_next`` scan) use this
+    instead of ``find_tasks_by_metadata`` followed by one
+    ``read_task_metadata`` per row — that was N+1 SQLite reads per poll.
+    """
+    ensure_metadata_schema(engine)
+    table = inspect(ReflectionMetadata).local_table
+    metadata_col = table.c["metadata"].name
+    clauses: list[str] = []
+    params: dict[str, Any] = {}
+    for index, (key, value) in enumerate((metadata_filter or {}).items()):
+        if not _METADATA_FILTER_KEY.fullmatch(key):
+            raise ValueError(f"invalid metadata filter key {key!r}")
+        param = f"filter_{index}"
+        clauses.append(f"json_extract({metadata_col}, '$.{key}') = :{param}")
+        params[param] = value
+    sql = f"SELECT id, {metadata_col} FROM {table.name}"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    with engine.connect() as conn:
+        rows = conn.execute(text(sql), params).fetchall()
+    return {
+        str(row[0]): _decode_sidecar_metadata(row[1])
+        for row in rows
+        if isinstance(row[0], str)
+    }
+
+
+def find_reflection_id_by_task_id(
+    engine: Engine,
+    task_id: str,
+    *,
+    require_kind: bool = True,
+) -> str | None:
+    """Return the reflection id whose sidecar metadata carries ``task_id``.
+
+    Backed by the ``json_extract`` expression index created in
+    ``ensure_metadata_schema`` so every mutation's lookup is one indexed
+    query rather than a full-table read with a Python JSON filter.
+
+    ``require_kind=False`` drops the ``kind='task'`` predicate for the
+    defensive lookup of a stray task row that lost its discriminator; it
+    is still one indexed id-only query, never a full document scan.
+    """
+    ensure_metadata_schema(engine)
+    table = inspect(ReflectionMetadata).local_table
+    metadata_col = table.c["metadata"].name
+    kind_clause = (
+        f"json_extract({metadata_col}, '$.kind') = 'task' AND " if require_kind else ""
+    )
+    sql = (
+        f"SELECT id FROM {table.name} "
+        f"WHERE {kind_clause}"
+        f"json_extract({metadata_col}, '$.task_id') = :task_id "
+        "LIMIT 1"
+    )
+    with engine.connect() as conn:
+        row = conn.execute(text(sql), {"task_id": task_id}).first()
+    if row is None or not isinstance(row[0], str):
+        return None
+    return row[0]
 
 
 def delete_task_metadata(
@@ -313,13 +518,16 @@ def is_task_reflection(
 
 __all__ = [
     "ReflectionMetadata",
+    "TaskWriteConflictError",
     "create_metadata_engine",
     "delete_task_metadata",
     "ensure_metadata_schema",
+    "find_reflection_id_by_task_id",
     "find_tasks_by_metadata",
     "get_engine",
     "is_task_reflection",
     "persist_task_metadata",
+    "read_all_task_metadata",
     "read_task_metadata",
     "set_engine",
 ]

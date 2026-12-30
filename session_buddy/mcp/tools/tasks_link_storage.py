@@ -58,6 +58,10 @@ LINK_OUTCOME_ALREADY_LINKED = "already_linked"
 #: exist (or its metadata was deleted).
 LINK_OUTCOME_NOT_FOUND = "not_found"
 
+#: The stored metadata revision is ahead of the writer's base revision —
+#: another mutator won; the caller re-reads and retries.
+LINK_OUTCOME_CONFLICT = "conflict"
+
 
 def link_task_workflow(
     engine: Engine,
@@ -68,6 +72,8 @@ def link_task_workflow(
     linked_by: str,
     updated_at: str,
     history: list[dict[str, Any]],
+    revision: int | None = None,
+    expected_revision: int | None = None,
 ) -> str:
     """Bind ``reflection_id``'s task to ``workflow_id``, atomically.
 
@@ -92,15 +98,16 @@ def link_task_workflow(
         ``LINK_OUTCOME_NOT_FOUND`` when there is no such task row.
     """
     ensure_metadata_schema(engine)
-    patch = json.dumps(
-        {
-            "workflow_id": workflow_id,
-            "workflow_linked_at": linked_at,
-            "workflow_linked_by": linked_by,
-            "updated_at": updated_at,
-            "history": history,
-        },
-    )
+    patch_doc: dict[str, Any] = {
+        "workflow_id": workflow_id,
+        "workflow_linked_at": linked_at,
+        "workflow_linked_by": linked_by,
+        "updated_at": updated_at,
+        "history": history,
+    }
+    if revision is not None:
+        patch_doc["revision"] = revision
+    patch = json.dumps(patch_doc)
     # ``inspect(...).local_table`` rather than ``ReflectionMetadata.__table__``:
     # the declarative ``__table__`` attribute is injected by the metaclass at
     # runtime, so a static checker cannot see it on the class.
@@ -115,7 +122,7 @@ def link_task_workflow(
         # dedicated ``UpdateBase`` overload that returns a ``CursorResult``,
         # which is the type that carries ``rowcount``. ``Session.execute`` is
         # deprecated in SQLModel and widens to a plain ``Result``.
-        result = session.exec(
+        stmt = (
             update(table)
             .where(table.c.id == reflection_id)
             .where(
@@ -124,7 +131,14 @@ def link_task_workflow(
                     func.json_extract(metadata_col, "$.workflow_id") == workflow_id,
                 ),
             )
-            .values(
+        )
+        if expected_revision is not None:
+            stmt = stmt.where(
+                func.coalesce(func.json_extract(metadata_col, "$.revision"), 0)
+                <= expected_revision,
+            )
+        result = session.exec(
+            stmt.values(
                 {
                     metadata_col: func.json_patch(
                         func.coalesce(metadata_col, "{}"),
@@ -140,10 +154,8 @@ def link_task_workflow(
     if affected:
         return LINK_OUTCOME_LINKED
 
-    # Zero rows: either there is no such task, or it is bound to a
-    # different workflow. Distinguish them so the caller can answer
-    # "not found" rather than "already linked" for a task that never
-    # existed.
+    # Zero rows: either there is no such task, it is bound to a different
+    # workflow, or its revision moved ahead of this writer's base.
     with Session(engine) as session:
         # ``select`` is SQLModel's, not SQLAlchemy's: SQLModel's returns a
         # ``SelectOfScalar``, so ``exec(...).first()`` yields the ORM instance
@@ -154,4 +166,8 @@ def link_task_workflow(
         ).first()
     if existing is None:
         return LINK_OUTCOME_NOT_FOUND
+    if expected_revision is not None and isinstance(existing.metadata_json, dict):
+        stored_rev = existing.metadata_json.get("revision", 0)
+        if isinstance(stored_rev, int) and stored_rev > expected_revision:
+            return LINK_OUTCOME_CONFLICT
     return LINK_OUTCOME_ALREADY_LINKED

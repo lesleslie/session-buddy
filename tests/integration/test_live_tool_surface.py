@@ -34,8 +34,14 @@ TASK_SYSTEM_TOOLS = frozenset(
         "session_buddy_tasks_get",
         "session_buddy_tasks_update",
         "session_buddy_tasks_complete",
+        "session_buddy_tasks_link_workflow",
         "session_buddy_tasks_search",
         "session_buddy_tasks_history",
+        "session_buddy_tasks_claim",
+        "session_buddy_tasks_renew",
+        "session_buddy_tasks_release",
+        "session_buddy_tasks_next",
+        "session_buddy_tasks_comment",
     }
 )
 

@@ -27,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from oneiric.core.logging import get_logger
 
@@ -97,8 +97,11 @@ MAX_METADATA_BYTES = 262_144
 #: email inside it. Rewriting the owner to ``user:[REDACTED-EMAIL]``
 #: collapses the task's access control: every authorization decision
 #: compares the owner against the caller's identity, and a redacted
-#: owner matches nobody. So the screen skips these keys entirely,
-#: at any depth.
+#: owner matches nobody. So the screen skips these keys — but ONLY in
+#: the server-built parts of the document (the top-level document and
+#: its history entries/diffs). A caller's metadata bag is nested under
+#: its own key and is screened at every depth, so ``{"commit": ...}``
+#: in a caller bag is still screened rather than trusted by name.
 _PROTECTED_METADATA_KEYS = frozenset(
     {
         # principals
@@ -107,6 +110,18 @@ _PROTECTED_METADATA_KEYS = frozenset(
         "completed_by",
         "workflow_linked_by",
         "actor",
+        # claim-lease principals and provenance
+        "claimed_by",
+        "lease_token_hash",
+        "claimed_from_status",
+        "claimed_at",
+        "lease_expires_at",
+        "lease_ttl_seconds",
+        "owner_set_by_claim",
+        "completion_commit",
+        "commit",
+        "revision",
+        "timestamp",
         # identifiers and discriminators
         "kind",
         "task_id",
@@ -137,6 +152,19 @@ _HISTORY_KEY = "history"
 #: not be written at all (an injection). ``None`` cannot be the sentinel
 #: because ``None`` is a legitimate JSON value.
 _DROP = object()
+
+#: Where in the document :func:`_screen_metadata_value` currently is.
+#: Only the server-built shapes exempt ``_PROTECTED_METADATA_KEYS``:
+#:
+#: - ``"document"``   the top-level server-built task document
+#: - ``"history"``    the list of append-only history entries
+#: - ``"entry"``      one server-built history entry
+#: - ``"diff"``       the entry's ``{field: value}`` diff map
+#: - ``"none"``       anything else — including every level of the
+#:                    caller-supplied metadata bag, where a protected
+#:                    key NAME would otherwise shield a caller value
+#:                    from the screen
+_ProtectScope = Literal["none", "document", "history", "entry", "diff"]
 
 
 def _contains_injection(text: str) -> bool:
@@ -185,6 +213,7 @@ def _screen_metadata_value(
     value: Any,
     *,
     drop_injections: bool = True,
+    scope: _ProtectScope = "none",
 ) -> tuple[Any, GuardAction]:
     """Screen one metadata value, recursing into containers.
 
@@ -212,17 +241,29 @@ def _screen_metadata_value(
         screened: dict[Any, Any] = {}
         action = GuardAction.ALLOW
         for key, item in value.items():
-            if isinstance(key, str) and key in _PROTECTED_METADATA_KEYS:
-                # A principal, identifier or timestamp: never rewritten.
+            if (
+                scope in ("document", "entry", "diff")
+                and isinstance(key, str)
+                and key in _PROTECTED_METADATA_KEYS
+            ):
+                # A server-set principal, identifier or timestamp: never
+                # rewritten. Caller-supplied bags run with scope="none"
+                # and never reach this branch.
                 screened[key] = item
                 continue
             new_key, key_action = _screen_metadata_key(key)
             action = _stronger(action, key_action)
             if new_key is _DROP:
                 continue
+            child_scope: _ProtectScope = "none"
+            if scope == "document" and key == _HISTORY_KEY:
+                child_scope = "history"
+            elif scope == "entry" and key == "diff":
+                child_scope = "diff"
             new_item, item_action = _screen_metadata_value(
                 item,
                 drop_injections=drop_injections and key != _HISTORY_KEY,
+                scope=child_scope,
             )
             action = _stronger(action, item_action)
             if new_item is _DROP:
@@ -232,10 +273,12 @@ def _screen_metadata_value(
     if isinstance(value, list | tuple):
         screened_list: list[Any] = []
         action = GuardAction.ALLOW
+        item_scope: _ProtectScope = "entry" if scope == "history" else "none"
         for item in value:
             new_item, item_action = _screen_metadata_value(
                 item,
                 drop_injections=drop_injections,
+                scope=item_scope,
             )
             action = _stronger(action, item_action)
             if new_item is _DROP:
@@ -461,19 +504,23 @@ class MemoryGuardAdapter:
         if not metadata:
             return MetadataGuardDecision(action=GuardAction.ALLOW, metadata={})
 
+        screened, action = _screen_metadata_value(metadata, scope="document")
+        if action == GuardAction.ALLOW:
+            # The hash is only ever read for a quarantine tag or a
+            # security event, both of which belong to the non-ALLOW
+            # branches. Skipping the full ``json.dumps`` + SHA-256 on
+            # the clean path keeps the read-path screen cheap (a clean
+            # task document is screened once per cold ``tasks_next``
+            # scan and carries up to 200 history entries).
+            return MetadataGuardDecision(
+                action=GuardAction.ALLOW,
+                metadata=metadata,
+            )
+
         serialized = json.dumps(metadata, sort_keys=True, default=str)
         content_hash = hashlib.sha256(
             serialized.encode("utf-8", errors="replace"),
         ).hexdigest()[:16]
-
-        screened, action = _screen_metadata_value(metadata)
-        if action == GuardAction.ALLOW:
-            return MetadataGuardDecision(
-                action=GuardAction.ALLOW,
-                metadata=metadata,
-                content_hash=content_hash,
-            )
-
         rule = (
             "prompt_injection"
             if action == GuardAction.QUARANTINE

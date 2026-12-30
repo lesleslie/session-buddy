@@ -19,7 +19,9 @@ dependency conflicts.
 
 ## Task System
 
-The session-buddy task system is the typed, persistent replacement for the built-in `TodoWrite`/`TaskCreate` tool family that Anthropic's upstream API does not advertise for `MiniMax-M*` models served through `https://api.minimax.io/anthropic` (server-side `tengu_vellum_ash` gate; verified 2026-09-29 against the issue trackers linked from the spec). All seven tools live under the `mcp__session-buddy__*` namespace.
+The session-buddy task system is the typed, persistent replacement for the built-in `TodoWrite`/`TaskCreate` tool family that Anthropic's upstream API does not advertise for `MiniMax-M*` models served through `https://api.minimax.io/anthropic` (server-side `tengu_vellum_ash` gate; verified 2026-09-29 against the issue trackers linked from the spec). All thirteen tools live under the `mcp__session-buddy__*` namespace.
+
+Claim leases, comments, and commit-linked completion are documented in [`docs/task-claim-leases.md`](docs/task-claim-leases.md).
 
 ### Tools
 
@@ -29,9 +31,15 @@ The session-buddy task system is the typed, persistent replacement for the built
 | `tasks_list(status=None, owner=None, tag=None, parent_task_id=None, include_legacy=False, k=20, cursor=None)` | Filter by status/owner/tag with cursor pagination. Server-side: `owner` is **forced** to `caller_identity` regardless of caller input. `include_legacy=False` by default; legacy `tags=["todo"]` rows are excluded unless the caller opts in. |
 | `tasks_get(task_id)` | Fetch by id; 404 (not 403) on missing or invisible — no info leak. |
 | `tasks_update(task_id, request: UpdateTaskRequest)` | Mutate mutable fields. Caller-supplied `owner` / `created_by` / `completed_by` are **rejected** with `owner_mutation_forbidden`. `workflow_id` is server-set ONLY by the handoff tool. |
-| `tasks_complete(task_id, result_notes=None)` | Mark as done; owner-only (non-owners get 404). **No implicit dispatch** — even if `result_notes` starts with `"HANDOFF: "`, no workflow is triggered. Use the mahavishnu handoff tool for that. |
+| `tasks_complete(task_id, result_notes=None, commit=None)` | Mark as done; owner-only (active lease holder on public/queue tasks may also complete). Optional `commit` must match `^[0-9a-fA-F]{7,64}$` and is stored as `completion_commit` (invalid → `invalid_commit`). Clears lease fields. **No implicit dispatch** — even if `result_notes` starts with `"HANDOFF: "` or a commit is supplied, no workflow is triggered. Use the mahavishnu handoff tool for that. |
+| `tasks_link_workflow(task_id, workflow_id)` | Bind a task to its dispatched workflow (link-once, owner/service-principal only). |
 | `tasks_search(query, project=None, min_score=None, k=10)` | Semantic search with `quick_search` parity (kind=task gate → visibility → min_score). |
-| `tasks_history(task_id, k=50, cursor=None)` | Cursor-paginated change log; returns `{items: list[TaskEvent], next_cursor: str \| None}`. |
+| `tasks_history(task_id, k=50, cursor=None)` | Cursor-paginated change log; returns `{items: list[TaskEvent], next_cursor: str \| None}` with stored event types (`claimed`, `lease_renewed`, `lease_released`, `commented`, `completed`) and legacy `updated` entries. |
+| `tasks_claim(task_id, ttl_seconds=86400)` | Claim with a bounded TTL lease (1..86400 s). Sets `claimed_by` / lease fields, transitions `open → in_progress`, records `claimed_from_status`, sets owner only when unset, and returns a one-time `lease_token` (only its hash is stored). Conflict → `already_claimed`. |
+| `tasks_renew(task_id, ttl_seconds=86400, lease_token=None)` | Extend the caller's active lease. Expired → `lease_expired`; non-holder → `not_owner`. |
+| `tasks_release(task_id, lease_token=None)` | Clear the lease, restore `claimed_from_status` when still `in_progress`, clear a claim-set owner, reset claim provenance. |
+| `tasks_next(k=1, cursor=None, status=None, owner=None, tag=None, parent_task_id=None)` | Read-only: visible claimable (`open`/`blocked`, no active lease, unowned or owned-by-caller or public/queue) tasks ordered by priority then `created_at`. No event published. |
+| `tasks_comment(task_id, body, lease_token=None)` | Append a 1..2000-char screened comment (`commented` history entry). Owner or active claimant only; comment bodies are never published on the task event bus. |
 
 ### Spec and skill
 
@@ -213,6 +221,7 @@ MCP Layer (server.py)
 ```python
 # Configure DI container (server startup)
 from session_buddy.di import configure, get_sync_typed, reset
+
 configure()  # Registers all singletons
 
 # Get typed instance
@@ -237,9 +246,11 @@ class SessionLifecycleManager:
     def __init__(self, quality_scorer: QualityScorer | None = None):
         self.quality_scorer = quality_scorer or get_sync_typed(QualityScorer)
 
+
 # Pattern 2: Direct DI lookup (utilities)
 def some_function():
     manager = get_sync_typed(SessionLifecycleManager)
+
 
 # Pattern 3: Testing with mocks
 manager = SessionLifecycleManager(quality_scorer=Mock(spec=QualityScorer))
@@ -252,7 +263,9 @@ manager = SessionLifecycleManager(quality_scorer=Mock(spec=QualityScorer))
 ```python
 class QualityScorer(ABC):
     @abstractmethod
-    async def calculate_quality_score(self, project_dir: Path | None = None) -> dict[str, Any]:
+    async def calculate_quality_score(
+        self, project_dir: Path | None = None
+    ) -> dict[str, Any]:
         pass
 ```
 
@@ -260,8 +273,11 @@ class QualityScorer(ABC):
 
 ```python
 class MCPQualityScorer(QualityScorer):
-    async def calculate_quality_score(self, project_dir: Path | None = None) -> dict[str, Any]:
+    async def calculate_quality_score(
+        self, project_dir: Path | None = None
+    ) -> dict[str, Any]:
         from session_buddy.mcp.server import calculate_quality_score
+
         return await calculate_quality_score(project_dir=project_dir)
 ```
 
@@ -269,7 +285,9 @@ class MCPQualityScorer(QualityScorer):
 
 ```python
 class DefaultQualityScorer(QualityScorer):
-    async def calculate_quality_score(self, project_dir: Path | None = None) -> dict[str, Any]:
+    async def calculate_quality_score(
+        self, project_dir: Path | None = None
+    ) -> dict[str, Any]:
         return {"overall": 75, "metrics": {}, "recommendations": []}
 ```
 
@@ -341,6 +359,7 @@ reflection_tools.py - Compatibility wrapper
 async def generate_embedding(text: str) -> np.ndarray:
     loop = asyncio.get_event_loop()
     return await loop.run_in_executor(None, _sync_embedding_generation, text)
+
 
 # ❌ Avoid: Blocking the event loop
 async def bad_embedding(text: str) -> np.ndarray:
@@ -520,7 +539,7 @@ storage:
 
 ## Available MCP Tools
 
-**Total: 227 MCP tools** across 32 tool groups when `SESSION_BUDDY_TOOL_PROFILE=full` (verified 2026-12-21, measured against the live surface via `session_buddy.server_optimized.build_live_server()`). The profile is applied by the launcher when the server starts; see [README.md](README.md#available-mcp-tools) for complete list.
+**Total: 232 MCP tools** across 32 tool groups when `SESSION_BUDDY_TOOL_PROFILE=full` (verified 2026-12-29, measured against the live surface via `session_buddy.server_optimized.build_live_server()`). The profile is applied by the launcher when the server starts; see [README.md](README.md#available-mcp-tools) for complete list.
 
 ### Tool Profile System
 

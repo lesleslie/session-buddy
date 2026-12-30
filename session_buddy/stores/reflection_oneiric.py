@@ -3164,6 +3164,112 @@ class ReflectionDatabaseAdapterOneiric:
             "metadata": _decode_metadata_column(result[5], str(result[0])),
         }
 
+    async def get_reflections_by_ids(
+        self,
+        reflection_ids: list[str],
+    ) -> list[dict[str, t.Any]]:
+        """Batch-fetch reflection rows by id in ONE query.
+
+        Used by the ``tasks_next`` scan so a cold scan does not issue one
+        DuckDB read per task row.
+        """
+        ids = list(dict.fromkeys(reflection_ids))
+        if not ids:
+            return []
+        if not self._initialized:
+            await self.initialize()
+
+        rows = self.conn.execute(
+            f"""
+            SELECT id, content, tags, created_at, updated_at, metadata
+            FROM {self._table("reflections")}
+            WHERE id IN (SELECT unnest(?::VARCHAR[]))
+            """,
+            [ids],
+        ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "content": row[1],
+                "tags": list(row[2]) if row[2] else [],
+                "created_at": row[3].isoformat() if row[3] else None,
+                "updated_at": row[4].isoformat() if row[4] else None,
+                "metadata": _decode_metadata_column(row[5], str(row[0])),
+            }
+            for row in rows
+        ]
+
+    async def list_reflections_by_tag(
+        self,
+        tag: str,
+        limit: int = 1000,
+    ) -> list[dict[str, t.Any]]:
+        """Return full reflection rows carrying ``tag`` (one query).
+
+        The task system uses this to find task rows in the canonical store
+        whose SQLite sidecar metadata was lost across a restart. Rows come
+        back NEWEST FIRST so the limit window keeps the most recently
+        created tasks (oldest-first filled the window with old rows and
+        dropped every newer DuckDB-only task). Rows whose status is
+        terminal (``done`` / ``cancelled``) are excluded — the scan never
+        builds them, so they must not crowd live tasks out of the window.
+        """
+        if not self._initialized:
+            await self.initialize()
+
+        rows = self.conn.execute(
+            f"""
+            SELECT id, content, tags, created_at, updated_at, metadata
+            FROM {self._table("reflections")}
+            WHERE list_contains(tags, ?)
+              AND NOT list_contains(tags, 'status:done')
+              AND NOT list_contains(tags, 'status:cancelled')
+              AND COALESCE(json_extract_string(metadata, '$.status'), '')
+                  NOT IN ('done', 'cancelled')
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            [tag, limit],
+        ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "content": row[1],
+                "tags": list(row[2]) if row[2] else [],
+                "created_at": row[3].isoformat() if row[3] else None,
+                "updated_at": row[4].isoformat() if row[4] else None,
+                "metadata": _decode_metadata_column(row[5], str(row[0])),
+            }
+            for row in rows
+        ]
+
+    async def find_reflection_id_by_metadata(
+        self,
+        key: str,
+        value: str,
+    ) -> str | None:
+        """Return the id of a reflection whose ``metadata[key] == value``.
+
+        Used as the fallback lookup for task rows whose sidecar metadata is
+        missing.
+        """
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            raise ValueError(f"invalid metadata key {key!r}")
+        if not self._initialized:
+            await self.initialize()
+
+        result = self.conn.execute(
+            f"""
+            SELECT id FROM {self._table("reflections")}
+            WHERE json_extract_string(metadata, '$.{key}') = ?
+            LIMIT 1
+            """,
+            [value],
+        ).fetchone()
+        if not result:
+            return None
+        return str(result[0])
+
     async def update_reflection(
         self,
         reflection_id: str,
@@ -3171,6 +3277,8 @@ class ReflectionDatabaseAdapterOneiric:
         content: str | None = None,
         tags: list[str] | None = None,
         metadata: dict[str, t.Any] | None = None,
+        expected_revision: int | None = None,
+        metadata_prescreened: bool = False,
     ) -> bool:
         """Update an existing reflection's content and/or tags.
 
@@ -3195,7 +3303,12 @@ class ReflectionDatabaseAdapterOneiric:
         if content is not None:
             sets.append("content = ?")
             params.append(content)
-        metadata, tags = self._screen_metadata_document(metadata, tags)
+        if not metadata_prescreened:
+            # ``metadata_prescreened=True`` is an internal fast path: the
+            # task mutation path already ran the screen (and added the
+            # quarantine tags when it quarantined) over this exact
+            # document, so one write does not re-screen it at every layer.
+            metadata, tags = self._screen_metadata_document(metadata, tags)
         if tags is not None:
             sets.append("tags = ?")
             params.append(json.dumps(tags))
@@ -3209,6 +3322,17 @@ class ReflectionDatabaseAdapterOneiric:
             SET {", ".join(sets)}
             WHERE id = ?
         """
+        if expected_revision is not None:
+            # Conditional task-metadata revision CAS: refuse the write when
+            # the stored revision is AHEAD of the one this write is based on
+            # (stored <= expected lets a lagging mirror heal). Task metadata
+            # documents carry ``revision``; other reflections (NULL metadata)
+            # coalesce to 0.
+            sql += (
+                " AND COALESCE(TRY_CAST(json_extract_string(metadata, "
+                "'$.revision') AS BIGINT), 0) <= ?"
+            )
+            params.append(expected_revision)
         cur = self.conn.execute(sql, params)
         return cur.rowcount > 0
 

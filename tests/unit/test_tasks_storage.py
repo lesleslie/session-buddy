@@ -20,7 +20,7 @@ between cases so the production on-disk sidecar never opens.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -77,8 +77,12 @@ def test_persist_task_metadata_updates_existing(engine: Any) -> None:
 
 def test_find_tasks_by_metadata_filters_correctly(engine: Any) -> None:
     """Insert three rows with different metadata; query by ``kind=task``."""
-    tasks_storage.persist_task_metadata(engine, "ref-1", {"kind": "task", "owner": "u1"})
-    tasks_storage.persist_task_metadata(engine, "ref-2", {"kind": "task", "owner": "u2"})
+    tasks_storage.persist_task_metadata(
+        engine, "ref-1", {"kind": "task", "owner": "u1"}
+    )
+    tasks_storage.persist_task_metadata(
+        engine, "ref-2", {"kind": "task", "owner": "u2"}
+    )
     tasks_storage.persist_task_metadata(engine, "ref-3", {"kind": "note"})
 
     matches = tasks_storage.find_tasks_by_metadata(engine, {"kind": "task"})
@@ -87,20 +91,83 @@ def test_find_tasks_by_metadata_filters_correctly(engine: Any) -> None:
 
 def test_find_tasks_by_metadata_combined_filter(engine: Any) -> None:
     """Query with two key/value pairs AND-matches both."""
-    tasks_storage.persist_task_metadata(engine, "ref-1", {"kind": "task", "owner": "user:les"})
+    tasks_storage.persist_task_metadata(
+        engine, "ref-1", {"kind": "task", "owner": "user:les"}
+    )
     tasks_storage.persist_task_metadata(
         engine,
         "ref-2",
         {"kind": "task", "owner": "user:alice"},
     )
-    tasks_storage.persist_task_metadata(engine, "ref-3", {"kind": "task", "owner": "user:les"})
-    tasks_storage.persist_task_metadata(engine, "ref-4", {"kind": "note", "owner": "user:les"})
+    tasks_storage.persist_task_metadata(
+        engine, "ref-3", {"kind": "task", "owner": "user:les"}
+    )
+    tasks_storage.persist_task_metadata(
+        engine, "ref-4", {"kind": "note", "owner": "user:les"}
+    )
 
     matches = tasks_storage.find_tasks_by_metadata(
         engine,
         {"kind": "task", "owner": "user:les"},
     )
     assert sorted(matches) == ["ref-1", "ref-3"]
+
+
+def test_read_all_task_metadata_returns_one_filtered_map(engine: Any) -> None:
+    """The scan reads every sidecar row in one query, filtered like find."""
+    tasks_storage.persist_task_metadata(engine, "ref-1", {"kind": "task", "a": 1})
+    tasks_storage.persist_task_metadata(engine, "ref-2", {"kind": "task", "a": 2})
+    tasks_storage.persist_task_metadata(engine, "ref-3", {"kind": "note"})
+
+    rows = tasks_storage.read_all_task_metadata(engine, {"kind": "task"})
+
+    assert set(rows) == {"ref-1", "ref-2"}
+    assert rows["ref-1"]["a"] == 1
+    assert tasks_storage.read_all_task_metadata(engine)["ref-3"]["kind"] == "note"
+
+
+def test_find_reflection_id_by_task_id_is_indexed(engine: Any) -> None:
+    """The by-id lookup uses the task_id expression index."""
+    from sqlalchemy import text
+
+    tasks_storage.persist_task_metadata(
+        engine, "ref-1", {"kind": "task", "task_id": "t-abc"}
+    )
+    tasks_storage.persist_task_metadata(
+        engine, "ref-2", {"kind": "note", "task_id": "t-abc"}
+    )
+
+    assert tasks_storage.find_reflection_id_by_task_id(engine, "t-abc") == "ref-1"
+    assert tasks_storage.find_reflection_id_by_task_id(engine, "t-missing") is None
+    with engine.connect() as conn:
+        names = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type = 'index'")
+            )
+        }
+    assert "idx_reflections_task_id" in names
+
+
+def test_ensure_metadata_schema_runs_create_all_once_per_engine(
+    engine: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``create_all`` reflects the schema, so it must not run per call."""
+    from sqlmodel import SQLModel
+
+    calls: list[int] = []
+    original = SQLModel.metadata.create_all
+
+    def _counting(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        original(*args, **kwargs)
+
+    monkeypatch.setattr(SQLModel.metadata, "create_all", _counting)
+    tasks_storage.ensure_metadata_schema(engine)
+    tasks_storage.ensure_metadata_schema(engine)
+    tasks_storage.read_task_metadata(engine, "missing")
+
+    assert len(calls) == 1
 
 
 # ----------------------------------------------------------------------
@@ -199,3 +266,168 @@ def test_persist_task_metadata_bounds_the_document(engine: Any) -> None:
             "ref-1",
             {"blob": "x" * 2_000_000},
         )
+
+
+# ----------------------------------------------------------------------
+# File-backed sidecar: WAL, busy_timeout, revision CAS, deletion
+# ----------------------------------------------------------------------
+
+
+def test_file_backed_engine_enables_wal_and_busy_timeout(tmp_path: Any) -> None:
+    from sqlalchemy import text
+
+    engine = tasks_storage.create_metadata_engine(tmp_path / "sidecar.sqlite")
+    try:
+        with engine.connect() as conn:
+            journal = conn.execute(text("PRAGMA journal_mode")).scalar()
+            busy = conn.execute(text("PRAGMA busy_timeout")).scalar()
+        assert str(journal).lower() == "wal"
+        assert int(busy) == 5000
+    finally:
+        engine.dispose()
+
+
+def test_persist_task_metadata_revision_cas_conflict(engine: Any) -> None:
+    tasks_storage.persist_task_metadata(
+        engine, "ref-cas", {"kind": "task", "revision": 2}
+    )
+    # A stale writer based on revision 1 must be refused (stored 2 > 1).
+    with pytest.raises(tasks_storage.TaskWriteConflictError):
+        tasks_storage.persist_task_metadata(
+            engine, "ref-cas", {"kind": "task", "revision": 2}
+        )
+    # A writer based on the current revision 2 succeeds and advances to 3.
+    tasks_storage.persist_task_metadata(
+        engine, "ref-cas", {"kind": "task", "revision": 3}
+    )
+    stored = tasks_storage.read_task_metadata(engine, "ref-cas")
+    assert stored is not None and stored["revision"] == 3
+
+
+def test_delete_task_metadata_removes_history_from_the_sidecar(engine: Any) -> None:
+    tasks_storage.persist_task_metadata(
+        engine,
+        "ref-del",
+        {
+            "kind": "task",
+            "history": [
+                {
+                    "event_type": "commented",
+                    "actor": "user:a@example.com",
+                    "timestamp": "2026-12-27T00:00:00+00:00",
+                    "notes": "secret",
+                    "diff": None,
+                }
+            ],
+        },
+    )
+    assert tasks_storage.delete_task_metadata(engine, "ref-del") is True
+    assert tasks_storage.read_task_metadata(engine, "ref-del") is None
+
+
+@pytest.mark.asyncio
+async def test_persist_task_metadata_maps_concurrent_insert_to_write_conflict(
+    engine: Any,
+) -> None:
+    """A lost INSERT race reports the CAS error, not a raw IntegrityError."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlmodel import Session
+
+    with (
+        patch.object(
+            Session,
+            "commit",
+            side_effect=IntegrityError("INSERT", {}, Exception("UNIQUE")),
+        ),
+        pytest.raises(tasks_storage.TaskWriteConflictError),
+    ):
+        tasks_storage.persist_task_metadata(engine, "ref-race", {"kind": "task"})
+    assert tasks_storage.read_task_metadata(engine, "ref-race") is None
+
+
+def test_persist_task_metadata_prescreened_skips_the_screen(engine: Any) -> None:
+    from session_buddy.security.memory_guard import MemoryGuardAdapter
+
+    original = MemoryGuardAdapter.screen_metadata
+    calls: list[Any] = []
+
+    def _spy(self: Any, metadata: dict[str, Any] | None) -> Any:
+        calls.append(metadata)
+        return original(self, metadata)
+
+    with patch.object(MemoryGuardAdapter, "screen_metadata", new=_spy):
+        tasks_storage.persist_task_metadata(
+            engine,
+            "ref-prescreened",
+            {"kind": "task", "owner": "user:les@example.com"},
+            already_screened=True,
+        )
+
+    assert calls == []
+    stored = tasks_storage.read_task_metadata(engine, "ref-prescreened")
+    assert stored is not None and stored["owner"] == "user:les@example.com"
+
+
+def test_task_id_lookup_without_kind_is_indexed_and_id_only(engine: Any) -> None:
+    task_id = "t-" + "c" * 32
+    tasks_storage.persist_task_metadata(engine, "ref-no-kind", {"task_id": task_id})
+
+    assert tasks_storage.find_reflection_id_by_task_id(engine, task_id) is None
+    assert (
+        tasks_storage.find_reflection_id_by_task_id(engine, task_id, require_kind=False)
+        == "ref-no-kind"
+    )
+
+
+async def test_reflection_store_task_scan_helpers(tmp_path: Any) -> None:
+    """Batch read, tag listing, and metadata lookup back tasks_next / claim."""
+    pytest.importorskip("duckdb")
+    from session_buddy.stores import reflection_oneiric as reflection_module
+    from session_buddy.stores.settings import ReflectionAdapterSettings
+
+    adapter = reflection_module.ReflectionDatabaseAdapterOneiric(
+        settings=ReflectionAdapterSettings(
+            database_path=tmp_path / "helpers.duckdb",
+            enable_embeddings=False,
+            enable_vss=False,
+            enable_hnsw_index=False,
+        )
+    )
+    await adapter.initialize()
+    try:
+        rid1 = await adapter.store_reflection(
+            "task one",
+            tags=["task"],
+            metadata={"kind": "task", "task_id": "t-1"},
+        )
+        rid2 = await adapter.store_reflection(
+            "task two",
+            tags=["task"],
+            metadata={"kind": "task", "task_id": "t-2"},
+        )
+        await adapter.store_reflection("note", tags=["note"])
+
+        batch = await adapter.get_reflections_by_ids([rid1, rid2, "missing"])
+        assert {row["id"] for row in batch} == {rid1, rid2}
+        assert await adapter.get_reflections_by_ids([]) == []
+
+        listed = await adapter.list_reflections_by_tag("task")
+        assert {row["id"] for row in listed} == {rid1, rid2}
+
+        # Terminal rows are excluded and the window is newest-first.
+        await adapter.store_reflection(
+            "task done",
+            tags=["task", "status:done"],
+            metadata={"kind": "task", "task_id": "t-3", "status": "done"},
+        )
+        listed_open = await adapter.list_reflections_by_tag("task")
+        assert {row["id"] for row in listed_open} == {rid1, rid2}
+        newest_first = await adapter.list_reflections_by_tag("task", limit=1)
+        assert [row["id"] for row in newest_first] == [rid2]
+
+        assert await adapter.find_reflection_id_by_metadata("task_id", "t-2") == rid2
+        assert await adapter.find_reflection_id_by_metadata("task_id", "nope") is None
+        with pytest.raises(ValueError):
+            await adapter.find_reflection_id_by_metadata("bad key", "x")
+    finally:
+        await adapter.aclose()

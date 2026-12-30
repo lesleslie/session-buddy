@@ -50,12 +50,12 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The live FULL surface serves 227 tools, measured against
+# The live FULL surface serves 232 tools, measured against
 # ``session_buddy.server_optimized.build_live_server()``.
 # The golden fixture ``tests/fixtures/full/tool_names.json`` holds the same
-# 227 names; regenerate it with ``scripts/capture_profile_fixtures.py full``
+# 232 names; regenerate it with ``scripts/capture_profile_fixtures.py full``
 # whenever the surface changes.
-EXPECTED_FULL_TOOL_COUNT = 227
+EXPECTED_FULL_TOOL_COUNT = 232
 
 
 def _list_full_profile_tools() -> list[str]:

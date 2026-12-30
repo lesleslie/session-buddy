@@ -109,7 +109,7 @@ async def _persist(
     written: dict[str, Any] = {}
     tags: list[str] = []
 
-    def _capture(_engine, _reflection_id, metadata):
+    def _capture(_engine, _reflection_id, metadata, **_kwargs):
         written.update(metadata)
 
     async def _capture_reflection(**kwargs):

@@ -65,12 +65,15 @@ class RateLimitError(Exception):
 def enforce_visibility_filter(caller: str, task: Task) -> bool:
     """Return True iff ``caller`` is allowed to read ``task`` under its visibility.
 
-    - private: caller must match ``task.owner``
+    - private: caller must match ``task.owner`` (or hold its active claim)
     - team: treated as private in v1 (no team ACL yet; v1.1 follow-up)
     - public: anyone
+    - queue: anyone — a shared, unowned work queue whose tasks are claimable
+      by any visible caller (req: REQ-TASKLEASE-001)
     """
-    if task.visibility == "public":
+    if task.visibility in ("public", "queue"):
         return True
-    if task.visibility == "team":
-        return caller == task.owner
-    return caller == task.owner
+    if caller == task.owner:
+        return True
+    # An expired claimant loses visibility once the lease expires.
+    return caller == task.claimed_by and not task.lease_expired

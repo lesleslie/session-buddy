@@ -14,7 +14,7 @@ MINIMAL
     ``server_optimized.py`` still registers some groups at import time,
     outside this dispatch; those are served at every tier.
 STANDARD
-    Daily-development essentials on top of MINIMAL.  ~15 tools
+    Daily-development essentials on top of MINIMAL.  ~19 tools
     (``STANDARD_REGISTRATIONS``).
 FULL
     Every register function in ``REGISTRATION_MAP`` (~35 tools) via
@@ -320,11 +320,12 @@ REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
     # cheap, fail-open, and required by the checkpoint subsystem.
     "register_subagent_marker_tools": register_subagent_marker_tools,
     # Task system (spec docs/superpowers/specs/2026-09-29-task-system-design.md
-    # v1.1). Exposes the seven ``tasks_*`` MCP tools — tasks_create,
-    # tasks_list, tasks_get, tasks_update, tasks_complete, tasks_search,
-    # tasks_history — implemented at module level in
-    # ``session_buddy/mcp/tools/tasks_tools.py`` (T4-T9). T12 wires the
-    # registration. Marked mandatory below so the tools are reachable
+    # v1.1 + docs/plans/2026-12-27-kata-inspired-task-leases.md). Exposes the
+    # thirteen ``tasks_*`` MCP tools — tasks_create, tasks_list, tasks_get,
+    # tasks_update, tasks_complete, tasks_link_workflow, tasks_search,
+    # tasks_history, tasks_claim, tasks_renew, tasks_release, tasks_next,
+    # tasks_comment — implemented at module level in
+    # ``session_buddy/mcp/tools/tasks_tools.py``. Marked mandatory below so the tools are reachable
     # at every profile tier (parallel to ``register_agents_tools`` /
     # ``register_skills_signer_tools``).
     "register_tasks_tools": register_tasks_tools,
@@ -380,7 +381,7 @@ SESSION_BUDDY_MANDATORY_GROUPS: set[str] = {
     "register_agents_tools",
     # Task system (T12) — ``register_tasks_tools`` MUST be reachable
     # at every tier so MINIMAL/STANDARD deployments still expose the
-    # seven ``tasks_*`` tools (the system is part of the v1 contract,
+    # thirteen ``tasks_*`` tools (the system is part of the v1 contract,
     # not a FULL-tier add-on). Same rationale as
     # ``register_agents_tools``: omitting it from MINIMAL would
     # silently drop the task-system surface from any MINIMAL

@@ -74,9 +74,7 @@ def test_task_id_pattern_rejects_non_uuid7() -> None:
     # Too short.
     assert not re.match(TASK_ID_PATTERN, "t-0190a3b4c5d6")
     # Too long (33 hex chars).
-    assert not re.match(
-        TASK_ID_PATTERN, "t-0190a3b4c5d6e7f80190a3b4c5d6e7f80"
-    )
+    assert not re.match(TASK_ID_PATTERN, "t-0190a3b4c5d6e7f80190a3b4c5d6e7f80")
 
 
 def test_owner_pattern_accepts_user_form() -> None:
@@ -172,9 +170,7 @@ def test_task_due_at_rejects_naive_datetime() -> None:
 
 def test_task_due_at_accepts_aware_datetime() -> None:
     """Aware datetimes are accepted."""
-    task = Task(
-        **_make_task_kwargs(due_at=datetime(2026, 12, 31, 12, 0, tzinfo=UTC))
-    )
+    task = Task(**_make_task_kwargs(due_at=datetime(2026, 12, 31, 12, 0, tzinfo=UTC)))
     assert task.due_at is not None
     assert task.due_at.tzinfo is not None
 
@@ -275,9 +271,7 @@ def test_update_request_cannot_set_id() -> None:
 def test_update_request_cannot_set_created_at() -> None:
     """``created_at`` is immutable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
-        UpdateTaskRequest(
-            created_at=datetime(2026, 1, 1, tzinfo=UTC)
-        )
+        UpdateTaskRequest(created_at=datetime(2026, 1, 1, tzinfo=UTC))
 
 
 def test_update_request_cannot_set_created_by() -> None:
@@ -289,9 +283,7 @@ def test_update_request_cannot_set_created_by() -> None:
 def test_update_request_cannot_set_completed_at() -> None:
     """``completed_at`` is server-set by ``tasks_complete``; not user-mutable."""
     with pytest.raises(ValidationError, match="Extra inputs"):
-        UpdateTaskRequest(
-            completed_at=datetime(2026, 1, 1, tzinfo=UTC)
-        )
+        UpdateTaskRequest(completed_at=datetime(2026, 1, 1, tzinfo=UTC))
 
 
 # ---------------------------------------------------------------------------
@@ -475,3 +467,118 @@ def test_legacy_row_rejects_unknown_field() -> None:
             tags=["todo"],
             unknown="value",
         )
+
+
+# ---------------------------------------------------------------------------
+# Task claim/lease fields (req: REQ-TASKLEASE-001, REQ-TASKLEASE-004)
+# ---------------------------------------------------------------------------
+
+
+def _base_task_fields() -> dict[str, object]:
+    now = datetime.now(UTC)
+    return {
+        "id": new_task_id(),
+        "content": "a task",
+        "tags": ["task"],
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def test_task_claim_fields_default_for_old_records() -> None:
+    """Old task records without claim keys deserialize with safe defaults."""
+    task = Task(**_base_task_fields())
+    assert task.claimed_by is None
+    assert task.claimed_at is None
+    assert task.lease_expires_at is None
+    assert task.lease_ttl_seconds is None
+    assert task.claimed_from_status is None
+    assert task.owner_set_by_claim is False
+    assert task.completion_commit is None
+    assert task.lease_expired is False
+
+
+def test_task_lease_expired_is_computed_from_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``lease_expired`` is computed lazily from the injected clock, never stored."""
+    from session_buddy.mcp.tools import tasks_models
+
+    now = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(tasks_models, "_utc_now", lambda: now)
+    task = Task(
+        **_base_task_fields(),
+        claimed_by="user:les@example.com",
+        claimed_at=now,
+        lease_expires_at=now.replace(hour=13),
+        lease_ttl_seconds=3600,
+        claimed_from_status="open",
+    )
+    assert task.lease_expired is False
+    after = now.replace(hour=14)
+    monkeypatch.setattr(tasks_models, "_utc_now", lambda: after)
+    assert task.lease_expired is True
+    # Computed, never stored in the persisted field set.
+    assert "lease_expired" in task.model_dump()
+    assert "lease_expired" not in task.model_dump(exclude={"lease_expired"})
+
+
+def test_task_rejects_out_of_range_lease_ttl() -> None:
+    with pytest.raises(ValidationError):
+        Task(**_base_task_fields(), lease_ttl_seconds=0)
+    with pytest.raises(ValidationError):
+        Task(**_base_task_fields(), lease_ttl_seconds=86401)
+
+
+def test_task_lease_timestamps_must_be_tz_aware() -> None:
+    naive = datetime(2026, 12, 27, 12, 0, tzinfo=UTC).replace(tzinfo=None)
+    with pytest.raises(ValidationError):
+        Task(**_base_task_fields(), claimed_at=naive)
+    with pytest.raises(ValidationError):
+        Task(**_base_task_fields(), lease_expires_at=naive)
+
+
+def test_task_accepted_claim_fields_and_claimed_by_pattern() -> None:
+    now = datetime.now(UTC)
+    task = Task(
+        **_base_task_fields(),
+        claimed_by="agent:worker-1",
+        claimed_at=now,
+        lease_expires_at=now,
+        lease_ttl_seconds=86400,
+        claimed_from_status="blocked",
+        owner_set_by_claim=True,
+        completion_commit="abcdef1234567",
+    )
+    assert task.claimed_by == "agent:worker-1"
+    assert task.claimed_from_status == "blocked"
+    assert task.completion_commit == "abcdef1234567"
+    with pytest.raises(ValidationError):
+        Task(**_base_task_fields(), claimed_by="not-an-owner")
+
+
+def test_task_completion_commit_validation() -> None:
+    """Short/full SHA-1 and SHA-256 hex accepted; malformed values rejected."""
+    assert Task(**_base_task_fields(), completion_commit="abcdef0").completion_commit
+    sha256 = "a" * 64
+    assert Task(**_base_task_fields(), completion_commit=sha256).completion_commit
+    for bad in ("abc12", "z" * 40, "abcdef0\n", "a" * 65, "abc def1"):
+        with pytest.raises(ValidationError):
+            Task(**_base_task_fields(), completion_commit=bad)
+
+
+def test_task_event_accepts_claim_and_comment_event_types() -> None:
+    now = datetime.now(UTC)
+    for event_type in (
+        "claimed",
+        "lease_renewed",
+        "lease_released",
+        "commented",
+    ):
+        event = TaskEvent(
+            task_id=new_task_id(),
+            event_type=event_type,
+            actor="user:les@example.com",
+            timestamp=now,
+        )
+        assert event.event_type == event_type
