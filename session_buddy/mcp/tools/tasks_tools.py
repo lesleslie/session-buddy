@@ -697,40 +697,10 @@ def _read_task_metadata(
     and "a shorter history" looks exactly like "a task with no
     history".
     """
-    merged: dict[str, Any] = {}
     reflection_meta = (
         reflection.get("metadata") if isinstance(reflection, dict) else None
     )
-    # If the sidecar carries a strictly newer revision than the reflection
-    # document (a mirror write failed after a sidecar-first operation such as
-    # the workflow link), the sidecar is the fresher copy and wins per key.
-    # With equal/absent revisions the reflection store stays authoritative.
-    sidecar_ahead = (
-        isinstance(sidecar_meta, dict)
-        and isinstance(reflection_meta, dict)
-        and 0 < _doc_revision(reflection_meta) < _doc_revision(sidecar_meta)
-    )
-    if sidecar_ahead:
-        merged.update(reflection_meta)
-        merged.update(sidecar_meta)
-    else:
-        if isinstance(sidecar_meta, dict):
-            merged.update(sidecar_meta)
-        if isinstance(reflection_meta, dict):
-            merged.update(reflection_meta)
-    if isinstance(sidecar_meta, dict) and sidecar_meta.get("workflow_id") is not None:
-        for key in ("workflow_id", "workflow_linked_at", "workflow_linked_by"):
-            if key in sidecar_meta:
-                merged[key] = sidecar_meta[key]
-    freshest_history = _freshest_history(
-        sidecar_meta.get("history") if isinstance(sidecar_meta, dict) else None,
-        reflection_meta.get("history") if isinstance(reflection_meta, dict) else None,
-    )
-    # Only override when there IS a history. Adding an empty ``history``
-    # key to a document that never had one would make the drift
-    # reconciler report every such row as divergent.
-    if freshest_history:
-        merged["history"] = freshest_history
+    merged = _merge_metadata_documents(reflection_meta, sidecar_meta)
 
     if not screen:
         # The caller is about to screen the mutated document itself (the
@@ -738,17 +708,100 @@ def _read_task_metadata(
         # would screen the same document twice per mutation.
         return merged
 
+    return _screen_merged_metadata(merged, reflection_meta, sidecar_meta, cache_key)
+
+
+def _merge_metadata_documents(
+    reflection_meta: dict[str, Any] | None,
+    sidecar_meta: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge the reflection document (authoritative) with the sidecar fallback.
+
+    The reflection store wins per key, so a stale sidecar field can never
+    override a fresher one, except where a rule says otherwise:
+
+    * a strictly newer sidecar revision (a mirror write failed after a
+      sidecar-first operation such as the workflow link) wins per key;
+    * the write-once workflow link is carried from the sidecar untouched;
+    * ``history`` is append-only, so the longer of the two lists is the
+      fresher one (see :func:`_freshest_history`).
+    """
+    reflection_doc = reflection_meta if isinstance(reflection_meta, dict) else {}
+    sidecar_doc = sidecar_meta if isinstance(sidecar_meta, dict) else {}
+    merged: dict[str, Any] = {}
+    if _sidecar_is_ahead(reflection_doc, sidecar_doc):
+        merged.update(reflection_doc)
+        merged.update(sidecar_doc)
+    else:
+        merged.update(sidecar_doc)
+        merged.update(reflection_doc)
+    _carry_workflow_link(merged, sidecar_doc)
+    freshest_history = _freshest_history(
+        sidecar_doc.get("history"),
+        reflection_doc.get("history"),
+    )
+    # Only override when there IS a history. Adding an empty ``history``
+    # key to a document that never had one would make the drift
+    # reconciler report every such row as divergent.
+    if freshest_history:
+        merged["history"] = freshest_history
+    return merged
+
+
+def _sidecar_is_ahead(
+    reflection_doc: dict[str, Any],
+    sidecar_doc: dict[str, Any],
+) -> bool:
+    """True when the sidecar carries a strictly newer revision than the reflection document.
+
+    A mirror write can fail after a sidecar-first operation such as the
+    workflow link, leaving the sidecar fresher than the reflection row.
+    With equal/absent revisions the reflection store stays authoritative.
+    """
+    return 0 < _doc_revision(reflection_doc) < _doc_revision(sidecar_doc)
+
+
+def _carry_workflow_link(
+    merged: dict[str, Any],
+    sidecar_doc: dict[str, Any],
+) -> None:
+    """Copy the write-once workflow link keys from the sidecar onto ``merged``.
+
+    ``workflow_id`` is write-once: ``tasks_link_workflow`` is its only
+    writer, and the sidecar write is the atomic conditional UPDATE that
+    enforces link-once. A reflection document that says "no link"
+    therefore cannot override a sidecar that holds one; otherwise a
+    failed mirror into the reflection store would make the binding
+    invisible, and the next ``tasks_update`` would merge that "no link"
+    back over the sidecar and erase it.
+    """
+    if sidecar_doc.get("workflow_id") is None:
+        return
+    for key in ("workflow_id", "workflow_linked_at", "workflow_linked_by"):
+        if key in sidecar_doc:
+            merged[key] = sidecar_doc[key]
+
+
+def _screen_merged_metadata(
+    merged: dict[str, Any],
+    reflection_meta: Any,
+    sidecar_meta: dict[str, Any] | None,
+    cache_key: str | None,
+) -> dict[str, Any]:
+    """Screen the merged document, reusing the cached result when its fingerprint matches.
+
+    The MERGED document is screened on the read path too. The merge
+    fills gaps from the sidecar, so a store that still holds a value
+    the screen dropped (written before the screen existed, or by a
+    path that skipped it) would otherwise hand the value back — the
+    read path is where that resurrection would happen.
+    """
     signature = _screen_signature(reflection_meta, sidecar_meta)
     if cache_key is not None:
         cached = _read_screen_cache.get(cache_key)
         if cached is not None and cached[0] == signature:
             return dict(cached[1])
 
-    # The MERGED document is screened on the read path too. The merge
-    # fills gaps from the sidecar, so a store that still holds a value
-    # the screen dropped (written before the screen existed, or by a
-    # path that skipped it) would otherwise hand the value back — the
-    # read path is where that resurrection would happen.
     from session_buddy.security.memory_guard import MemoryGuardAdapter
 
     screened = MemoryGuardAdapter().screen_metadata(merged).metadata
@@ -1477,64 +1530,9 @@ async def _persist_task_update(
         else fresh_revision
     )
     new_meta["revision"] = base_revision + 1
-    new_meta["status"] = task.status
-    new_meta["priority"] = task.priority
-    new_meta["effort"] = task.effort
-    if getattr(task, "visibility", None) is not None:
-        new_meta["visibility"] = task.visibility
-    new_meta["due_at"] = task.due_at.isoformat() if task.due_at is not None else None
-    new_meta["parent_task_id"] = task.parent_task_id
-    new_meta["updated_at"] = task.updated_at.isoformat()
-    # Completion fields. ``_build_task`` reads these back from the blob,
-    # so without writing them here the values the tools compute are
-    # returned to the caller and then dropped: the task comes back with
-    # ``completed_by=None`` on the next read. They are written only when
-    # set, so an update to a task that was never completed cannot blank
-    # a completion recorded earlier.
-    if task.completed_at is not None:
-        new_meta["completed_at"] = task.completed_at.isoformat()
-    if task.completed_by is not None:
-        new_meta["completed_by"] = task.completed_by
-    if task.result_notes is not None:
-        new_meta["result_notes"] = task.result_notes
-    # Owner + claim/lease fields. Written unconditionally (including None) so
-    # releasing or completing a lease clears the stored claim rather than
-    # leaving stale values behind. req: REQ-TASKLEASE-001
-    new_meta["owner"] = task.owner
-    new_meta["claimed_by"] = task.claimed_by
-    new_meta["claimed_at"] = (
-        task.claimed_at.isoformat() if task.claimed_at is not None else None
-    )
-    new_meta["lease_expires_at"] = (
-        task.lease_expires_at.isoformat() if task.lease_expires_at is not None else None
-    )
-    new_meta["lease_ttl_seconds"] = task.lease_ttl_seconds
-    new_meta["claimed_from_status"] = task.claimed_from_status
-    new_meta["owner_set_by_claim"] = task.owner_set_by_claim
-    new_meta["lease_token_hash"] = task.lease_token_hash
-    new_meta["completion_commit"] = task.completion_commit
-    # Caller-supplied metadata is part of the task contract -- it is
-    # accepted by the request model and was then dropped on the floor.
-    # It is stored under its own blob key, never merged into the top
-    # level, so it cannot forge a server-set field such as ``kind`` or
-    # ``owner``. Written unconditionally: an update to ``metadata={}``
-    # must clear the stored bag, not leave the old values behind.
-    new_meta["metadata"] = task.metadata.copy()
+    _apply_task_fields(new_meta, task)
 
-    synced_tags = task.tags.copy()
-    for diff in diff_events:
-        if diff.field == "priority":
-            synced_tags = _sync_tags_after_field_change(
-                synced_tags, "priority", diff.after
-            )
-        elif diff.field == "status":
-            synced_tags = _sync_tags_after_field_change(
-                synced_tags, "status", diff.after
-            )
-        elif diff.field == "effort":
-            synced_tags = _sync_tags_after_field_change(
-                synced_tags, "effort", diff.after
-            )
+    synced_tags = _synced_tags(task.tags, diff_events)
 
     # ``history`` is append-only: extend the STORED list with this
     # update's entries. The base above already carries the stored
@@ -1577,17 +1575,89 @@ async def _persist_task_update(
         tags=synced_tags,
         metadata=new_meta,
     )
+    _write_task_sidecar(reflection_id, new_meta)
+    _invalidate_tasks_cache()
+
+
+def _apply_task_fields(new_meta: dict[str, Any], task: Task) -> None:
+    """Write this update's Task fields onto the sidecar document in place.
+
+    Sidecar fields mirror the Task fields that T4 wrote at create time:
+    ``priority``, ``effort``, ``due_at``, ``parent_task_id``, plus a
+    refreshed ``updated_at``.
+
+    Completion fields are written only when set, so an update to a task
+    that was never completed cannot blank a completion recorded earlier:
+    ``_build_task`` reads them back from the blob, so without writing
+    them here the values the tools compute are returned to the caller and
+    then dropped (the task comes back with ``completed_by=None`` on the
+    next read).
+
+    Owner + claim/lease fields are written unconditionally (including
+    ``None``) so releasing or completing a lease clears the stored claim
+    rather than leaving stale values behind. req: REQ-TASKLEASE-001
+
+    Caller-supplied ``metadata`` is part of the task contract -- it is
+    accepted by the request model and was then dropped on the floor. It
+    is stored under its own blob key, never merged into the top level, so
+    it cannot forge a server-set field such as ``kind`` or ``owner``.
+    Written unconditionally: an update to ``metadata={}`` must clear the
+    stored bag, not leave the old values behind.
+    """
+    new_meta["status"] = task.status
+    new_meta["priority"] = task.priority
+    new_meta["effort"] = task.effort
+    if getattr(task, "visibility", None) is not None:
+        new_meta["visibility"] = task.visibility
+    new_meta["due_at"] = task.due_at.isoformat() if task.due_at is not None else None
+    new_meta["parent_task_id"] = task.parent_task_id
+    new_meta["updated_at"] = task.updated_at.isoformat()
+    if task.completed_at is not None:
+        new_meta["completed_at"] = task.completed_at.isoformat()
+    if task.completed_by is not None:
+        new_meta["completed_by"] = task.completed_by
+    if task.result_notes is not None:
+        new_meta["result_notes"] = task.result_notes
+    new_meta["owner"] = task.owner
+    new_meta["claimed_by"] = task.claimed_by
+    new_meta["claimed_at"] = (
+        task.claimed_at.isoformat() if task.claimed_at is not None else None
+    )
+    new_meta["lease_expires_at"] = (
+        task.lease_expires_at.isoformat() if task.lease_expires_at is not None else None
+    )
+    new_meta["lease_ttl_seconds"] = task.lease_ttl_seconds
+    new_meta["claimed_from_status"] = task.claimed_from_status
+    new_meta["owner_set_by_claim"] = task.owner_set_by_claim
+    new_meta["lease_token_hash"] = task.lease_token_hash
+    new_meta["completion_commit"] = task.completion_commit
+    new_meta["metadata"] = task.metadata.copy()
+
+
+def _synced_tags(tags: list[str], diff_events: list[FieldDiff]) -> list[str]:
+    """Return ``tags`` with the priority/status/effort tag prefixes synced to the diffs."""
+    synced = tags.copy()
+    for diff in diff_events:
+        if diff.field in ("priority", "status", "effort"):
+            synced = _sync_tags_after_field_change(synced, diff.field, diff.after)
+    return synced
+
+
+def _write_task_sidecar(reflection_id: str, new_meta: dict[str, Any]) -> None:
+    """Write the fallback sidecar document, healing a diverged revision.
+
+    The authoritative reflection write already landed and passed its own
+    CAS. A sidecar revision conflict here means the mirror holds a
+    diverged revision; heal it to the committed document instead of
+    reporting failure for a mutation that committed (a claim would
+    otherwise hide its own lease token).
+    """
     engine = tasks_storage.get_engine()
     try:
         tasks_storage.persist_task_metadata(
             engine, reflection_id, new_meta, already_screened=True
         )
     except tasks_storage.TaskWriteConflictError:
-        # The authoritative reflection write already landed and passed its
-        # own CAS. A sidecar revision conflict here means the mirror holds
-        # a diverged revision; heal it to the committed document instead
-        # of reporting failure for a mutation that committed (a claim
-        # would otherwise hide its own lease token).
         logger.warning(
             "tasks sidecar revision conflict after authoritative write for "
             "reflection_id=%s; resyncing the mirror",
@@ -1600,7 +1670,6 @@ async def _persist_task_update(
             ignore_revision=True,
             already_screened=True,
         )
-    _invalidate_tasks_cache()
 
 
 def _history_entries(
@@ -2950,7 +3019,7 @@ async def _list_store_task_rows(limit: int = 1000) -> list[dict[str, Any]]:
             "tasks_next: reflection store task scan unavailable", exc_info=True
         )
         return []
-    return [row for row in rows or [] if isinstance(row, dict)]
+    return [row for row in rows if isinstance(row, dict)]
 
 
 async def _read_reflections_batched(
@@ -3075,7 +3144,7 @@ async def _scan_tasks_for_next() -> list[Task]:
             tasks.append(task)
     _next_scan_cache["engine"] = engine
     _next_scan_cache["generation"] = _tasks_cache_generation
-    _next_scan_cache["tasks"] = list(tasks)
+    _next_scan_cache["tasks"] = tasks.copy()
     _next_scan_cache["cached_at"] = time.monotonic()
     return tasks
 

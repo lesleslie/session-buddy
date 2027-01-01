@@ -254,7 +254,7 @@ def _register_agents_tools(server: FastMCP) -> None:
     )
 
 
-REGISTRATION_MAP: dict[str, Callable[[FastMCP], Any]] = {
+REGISTRATION_MAP: dict[str, Callable] = {
     "register_access_log_tools": register_access_log_tools,
     "register_admin_shell_tracking_tools": register_admin_shell_tracking_tools,
     # Phase 3 — server-published agents tools (plan §5 Phase 3 task #1-2).

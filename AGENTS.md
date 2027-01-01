@@ -605,8 +605,7 @@ Session-Buddy uses MiniMax as the primary cloud LLM provider:
 
 **Key files**:
 
-- `session_buddy/llm_providers.py` — LLMManager with multi-provider support
-- `session_buddy/llm/security.py` — API key validation and masking
+- `session_buddy/llm_providers.py` — LLMManager with multi-provider support; API key validation and masking (`get_masked_api_key`, `validate_llm_api_keys_at_startup`)
 - `session_buddy/settings.py` — MiniMax and ZAI settings fields in SessionBuddySettings
 - `tests/integration/test_zai_fallback_chain.py` — Integration tests for provider fallback chain
 

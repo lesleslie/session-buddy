@@ -15,6 +15,34 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+## [0.44.0] - 2027-01-01
+
+### Added
+
+- Accept explicit_files through the checkpoint tool
+
+### Changed
+
+- Feat/pax-capture-hooks-2026-12-28 -> main
+- Feat/rank5-phase2-extraction-outcomes -> main
+- Feat/rank5-phase4-delete-legacy-llm -> main
+- Feat/rank8-task-leases-2026-12-29 -> main
+- Feat/sb-akosha-sync-dry-run-2026-12-28 -> main
+- Feat/session-buddy-annotations-health-2026-12-29 -> main
+- Feat/tool-annotations-2026-12-28 -> main
+- Fix/dead-claude-links-2026-12-28 -> main
+- Fix/sb-embedding-oneiric-chain -> main
+
+### Documentation
+
+- schema: Add repo-local topic vocabulary supplement
+
+### Internal
+
+- hostint: Remove Claude merge adapter for Phase 5
+- instructions: Remove repository-level CLAUDE.md/QWEN.md files
+- logging: Raise structlog floor to 26.1.0
+
 ## [0.43.0] - 2026-12-27
 
 ### Added

@@ -229,63 +229,103 @@ def _screen_metadata_value(
     with an explicit marker instead.
     """
     if isinstance(value, str):
-        if _contains_injection(value):
-            if drop_injections:
-                return _DROP, GuardAction.QUARANTINE
-            return "[REDACTED-INJECTION]", GuardAction.QUARANTINE
-        redacted = _redact_text(value)
-        if redacted != value:
-            return redacted, GuardAction.REDACT
-        return value, GuardAction.ALLOW
+        return _screen_string_value(value, drop_injections=drop_injections)
     if isinstance(value, dict):
-        screened: dict[Any, Any] = {}
-        action = GuardAction.ALLOW
-        for key, item in value.items():
-            if (
-                scope in ("document", "entry", "diff")
-                and isinstance(key, str)
-                and key in _PROTECTED_METADATA_KEYS
-            ):
-                # A server-set principal, identifier or timestamp: never
-                # rewritten. Caller-supplied bags run with scope="none"
-                # and never reach this branch.
-                screened[key] = item
-                continue
-            new_key, key_action = _screen_metadata_key(key)
-            action = _stronger(action, key_action)
-            if new_key is _DROP:
-                continue
-            child_scope: _ProtectScope = "none"
-            if scope == "document" and key == _HISTORY_KEY:
-                child_scope = "history"
-            elif scope == "entry" and key == "diff":
-                child_scope = "diff"
-            new_item, item_action = _screen_metadata_value(
-                item,
-                drop_injections=drop_injections and key != _HISTORY_KEY,
-                scope=child_scope,
-            )
-            action = _stronger(action, item_action)
-            if new_item is _DROP:
-                continue
-            screened[new_key] = new_item
-        return screened, action
+        return _screen_dict_value(value, drop_injections=drop_injections, scope=scope)
     if isinstance(value, list | tuple):
-        screened_list: list[Any] = []
-        action = GuardAction.ALLOW
-        item_scope: _ProtectScope = "entry" if scope == "history" else "none"
-        for item in value:
-            new_item, item_action = _screen_metadata_value(
-                item,
-                drop_injections=drop_injections,
-                scope=item_scope,
-            )
-            action = _stronger(action, item_action)
-            if new_item is _DROP:
-                continue
-            screened_list.append(new_item)
-        return screened_list, action
+        return _screen_sequence_value(
+            value, drop_injections=drop_injections, scope=scope
+        )
     return value, GuardAction.ALLOW
+
+
+def _screen_string_value(
+    value: str,
+    *,
+    drop_injections: bool,
+) -> tuple[Any, GuardAction]:
+    """Screen one string: an injection drops, or (opt-in) redacts; a match redacts."""
+    if _contains_injection(value):
+        if drop_injections:
+            return _DROP, GuardAction.QUARANTINE
+        return "[REDACTED-INJECTION]", GuardAction.QUARANTINE
+    redacted = _redact_text(value)
+    if redacted != value:
+        return redacted, GuardAction.REDACT
+    return value, GuardAction.ALLOW
+
+
+def _protected_metadata_key(key: Any, scope: _ProtectScope) -> bool:
+    """True when ``key`` is a server-set field exempt from the screen in this scope."""
+    return (
+        scope in ("document", "entry", "diff")
+        and isinstance(key, str)
+        and key in _PROTECTED_METADATA_KEYS
+    )
+
+
+def _child_scope(scope: _ProtectScope, key: Any) -> _ProtectScope:
+    """Return the screen scope for the value nested under ``key``."""
+    if scope == "document" and key == _HISTORY_KEY:
+        return "history"
+    if scope == "entry" and key == "diff":
+        return "diff"
+    return "none"
+
+
+def _screen_dict_value(
+    value: dict[Any, Any],
+    *,
+    drop_injections: bool,
+    scope: _ProtectScope,
+) -> tuple[dict[Any, Any], GuardAction]:
+    """Screen a mapping: both keys and values, dropping injections."""
+    screened: dict[Any, Any] = {}
+    action = GuardAction.ALLOW
+    for key, item in value.items():
+        if _protected_metadata_key(key, scope):
+            # A server-set principal, identifier or timestamp: never
+            # rewritten. Caller-supplied bags run with scope="none"
+            # and never reach this branch.
+            screened[key] = item
+            continue
+        new_key, key_action = _screen_metadata_key(key)
+        action = _stronger(action, key_action)
+        if new_key is _DROP:
+            continue
+        new_item, item_action = _screen_metadata_value(
+            item,
+            drop_injections=drop_injections and key != _HISTORY_KEY,
+            scope=_child_scope(scope, key),
+        )
+        action = _stronger(action, item_action)
+        if new_item is _DROP:
+            continue
+        screened[new_key] = new_item
+    return screened, action
+
+
+def _screen_sequence_value(
+    value: list[Any] | tuple[Any, ...],
+    *,
+    drop_injections: bool,
+    scope: _ProtectScope,
+) -> tuple[list[Any], GuardAction]:
+    """Screen a list/tuple of metadata items, dropping injections."""
+    screened: list[Any] = []
+    action = GuardAction.ALLOW
+    item_scope: _ProtectScope = "entry" if scope == "history" else "none"
+    for item in value:
+        new_item, item_action = _screen_metadata_value(
+            item,
+            drop_injections=drop_injections,
+            scope=item_scope,
+        )
+        action = _stronger(action, item_action)
+        if new_item is _DROP:
+            continue
+        screened.append(new_item)
+    return screened, action
 
 
 # ---------------------------------------------------------------------------

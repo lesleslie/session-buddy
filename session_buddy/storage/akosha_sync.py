@@ -342,7 +342,7 @@ class HttpSyncMethod(SyncMethod):
         logger.info(f"Starting HTTP sync to Akosha: {akosha_url}")
 
         stats = self._init_sync_stats(dry_run=dry_run)
-        previous_sync_state = dict(self._last_sync_timestamp)
+        previous_sync_state = self._last_sync_timestamp.copy()
 
         try:
             async with AkoshaMCPClient(
@@ -739,7 +739,7 @@ class HttpSyncMethod(SyncMethod):
         for reflection in reflections:
             try:
                 serialized = self._serialize_reflection(reflection)
-                arguments: dict[str, Any] = dict(serialized)
+                arguments: dict[str, Any] = serialized.copy()
                 if dry_run:
                     arguments["dry_run"] = True
                 result = await self._call_mcp_tool(
