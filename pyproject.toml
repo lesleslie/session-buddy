@@ -48,7 +48,7 @@ dependencies = [
     # Broader SQLModel adoption is out of scope for this fix round; the
     # rest of session-buddy keeps its existing raw-SQL adapter.
     "sqlmodel>=0.0.16",
-    "structlog>=25.5.0",
+    "structlog>=26.1.0",
     "typer>=0.26.6",
     "crackerjack>=0.97.1",
     "prometheus-client>=0.25.0",
